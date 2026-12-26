@@ -1209,6 +1209,7 @@ func _test_stage_select() -> void:
 func _test_sound_limits() -> void:
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
+	_check("every sound has a file", _missing_sound_files(), [])
 
 	_silent_sounds()
 	for i in 100:
@@ -1341,6 +1342,13 @@ func _music_muffled() -> bool:
 	for i in 2:
 		await get_tree().process_frame
 	return AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(&"Music"), 0)
+
+func _missing_sound_files() -> Array:
+	var files := Sound.EFFECTS.keys()
+	for track in Sound.MUSIC:
+		for layer in Sound.MUSIC[track]:
+			files.append(layer[0])
+	return files.filter(func(file: String) -> bool: return Sound._load_file(file) == null)
 
 func _actions_without_sound() -> Array:
 	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
