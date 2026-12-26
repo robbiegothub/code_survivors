@@ -28,12 +28,16 @@ var kill_count: int = 0
 @export var overheal_decay_percent_per_sec: float = 5.0   # % of max HP lost per second while above max
 var _overheal_accumulator: float = 0.0
 
+var _dead: bool = false  # set once by die(); nothing changes the run's stats after that
+
 
 
 
 
 
 func register_kill() -> void:
+	if _dead:
+		return
 	kill_count += 1
 	kills_changed.emit(kill_count)
 	enemy_killed.emit()
@@ -62,7 +66,7 @@ func _physics_process(delta: float) -> void:
 	_process_overheal(delta)
 
 func take_damage(amount: int) -> void:
-	if amount <= 0:
+	if amount <= 0 or _dead:
 		return
 	current_health = maxi(0, current_health - amount)
 	health_changed.emit(current_health, max_health)
@@ -72,16 +76,22 @@ func take_damage(amount: int) -> void:
 		die()
 
 func heal(amount: int) -> void:
+	if _dead:
+		return
 	current_health = mini(max_health, current_health + amount)
 	health_changed.emit(current_health, max_health)
 
 # Heal that can exceed max_health (temporary buffer), up to the overheal cap.
 func add_overheal(amount: int) -> void:
+	if _dead:
+		return
 	var cap := int(max_health * overheal_cap_multiplier)
 	current_health = mini(cap, current_health + amount)
 	health_changed.emit(current_health, max_health)
 
 func gain_xp(amount: int) -> void:
+	if _dead:
+		return
 	current_xp += amount
 	while current_xp >= xp_needed:
 		current_xp -= xp_needed
@@ -95,6 +105,9 @@ func level_up() -> void:
 	leveled_up.emit(current_level)
 
 func die() -> void:
+	if _dead:
+		return
+	_dead = true
 	print("Player died!")
 	# Brief pause so the death actually feels like something happened.
 	# We'll replace this with a proper death animation/screen later.

@@ -18,6 +18,11 @@ const FLOW_RETURN := 2  # stop the whole event program
 # Set each tick from the player's complexity tier. 0 = O(1), loops don't run.
 var max_loop_depth: int = 99
 
+# Most times one While may run its body. Conditions rarely change mid-event (shots land
+# later), so an uncapped While would spin until MAX_STEPS and fire ~1000 shots at once.
+# Set each event from the player's Number cap, which also limits a Repeat's constant.
+var max_while_iterations: int = MAX_STEPS
+
 var _program: WeaponProgram
 var _wc: WeaponController
 var _steps := 0
@@ -92,9 +97,11 @@ func _run_statement(node: BlockNode) -> void:
 				return
 			var body := _program.get_exec_target(node.id, &"body")
 			_loop_depth += 1
-			while _resolve_bool(node, &"cond"):
+			var iterations := 0
+			while iterations < max_while_iterations and _resolve_bool(node, &"cond"):
 				if _steps >= MAX_STEPS:
-					break  # MAX_STEPS is the safety net against an infinite while
+					break
+				iterations += 1
 				_steps += 1
 				_run_sequence(body)
 				if _flow == FLOW_BREAK:

@@ -9,6 +9,7 @@ signal choice_selected(choice_id: StringName)
 # Make the screen process even while the game is paused
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("pausing_overlay")
 
 func show_choices(choices: Array) -> void:
 	# Clear any leftover buttons from a previous level up
