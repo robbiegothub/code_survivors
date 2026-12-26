@@ -41,6 +41,7 @@ func _run() -> void:
 	await _test_logic_and_maths_blocks()
 	await _test_enemy_data_blocks()
 	await _test_action_blocks()
+	await _test_threads()
 	await _test_timer()
 	await _test_overlays()
 	await _test_duplicate_event_warning()
@@ -124,13 +125,19 @@ func _test_offers_are_usable() -> void:
 		func(t: StringName) -> bool: return not seen.has(t))
 	# These two are owned from the start, and a second copy of either would do nothing.
 	_check("every other block can be offered", never, [&"on_fire_tick", &"find_nearest_enemy"])
-	_check("the compute upgrade can be offered", seen.has(BlockCatalog.GRANT_COMPLEXITY), true)
+	_check("both upgrades can be offered", seen.has(BlockCatalog.GRANT_COMPLEXITY) and seen.has(BlockCatalog.GRANT_THREADS), true)
 	BlockCatalog.reset()
 
 # Judged from the ports alone, separately from the rules the catalog uses.
 func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 	if type == BlockCatalog.GRANT_COMPLEXITY:
 		return ""
+	if type == BlockCatalog.GRANT_THREADS:
+		var actions := 0
+		for t in BlockCatalog.get_owned_types():
+			if BlockCatalog.is_action(t):
+				actions += BlockCatalog.get_owned(t)
+		return "" if actions >= BlockCatalog.threads + 1 else "no action for the new thread"
 	var others := BlockCatalog.get_owned_types()
 	for t in added:
 		others.append(StringName(t))
@@ -157,9 +164,10 @@ func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 func _test_cards_fit() -> void:
 	await _fresh_run()
 	var cards: Array = []
-	for type in BlockCatalog._specs.keys() + [BlockCatalog.GRANT_COMPLEXITY]:
+	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS]
+	for type in BlockCatalog._specs.keys() + upgrades:
 		var grant: Array = [type]
-		if type != BlockCatalog.GRANT_COMPLEXITY and type != &"on_fire_tick":
+		if not upgrades.has(type) and type != &"on_fire_tick":
 			var bundle: Array = BlockCatalog._bundle_for(type)
 			grant = bundle if not bundle.is_empty() else grant
 		cards.append(BlockCatalog._grant_card(grant))
@@ -255,6 +263,96 @@ func _test_action_blocks() -> void:
 	_check("Train raises damage", halfway > untrained, true)
 	_check("the first 50 Trains help more than the rest", halfway - untrained > untrained * 2 - halfway, true)
 	_check("Train never passes double damage", weapon._current_damage() <= untrained * 2, true)
+
+# Splitting one output into several branches needs a thread for each.
+func _test_threads() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for offset in [Vector2(100, 0), Vector2(0, 200), Vector2(-300, 0)]:
+		_spawn(offset)
+	for type in [&"damage_area", &"cluster_center", &"enemy_count", &"shoot_k_nearest"]:
+		BlockCatalog.apply_grant(type)
+	editor.open()
+	var area := _place(&"damage_area", Vector2(500, 300))
+	var cluster := _place(&"cluster_center", Vector2(150, 400))
+	var count := _place(&"enemy_count", Vector2(200, 550))
+	var knn := _place(&"shoot_k_nearest", Vector2(520, 500))
+	editor._on_connection_request(cluster, 0, area, 1)
+	editor._on_connection_request(count, 0, area, 2)
+	editor._on_connection_request(count, 0, knn, 1)
+	_check("one value can feed several blocks", editor._error_panel.visible, false)
+
+	editor._on_connection_request(&"hat", 0, area, 0)
+	_check("one thread: a second branch is refused", _branches_from_hat(), 1)
+	_check("one thread: the editor says why", "One thread" in editor._error_label.text, true)
+	editor._on_connection_request(&"shoot", 0, area, 0)
+	editor._on_connection_request(area, 0, knn, 0)
+	_check("the message clears after the next edit", editor._error_panel.visible, false)
+	_check("a chain of 3 shows its reload time", "Reload: 1.4s " in editor._status.text, true)
+	editor._on_apply()
+	weapon.execute()
+	_check("chained: all three actions run", [_count_shots(), _count_hurt() > 0], [4, true])
+	_check("chained: reload is as shown", is_equal_approx(weapon._reload, 1.4), true)
+
+	# The same program split three ways: same work, done sooner.
+	BlockCatalog.apply_grant(BlockCatalog.GRANT_THREADS)
+	BlockCatalog.apply_grant(BlockCatalog.GRANT_THREADS)
+	_check("each Multithreading adds a thread", BlockCatalog.threads, 3)
+	for p in projectiles.get_children():
+		p.free()
+	editor.open()
+	editor._on_connection_request(&"hat", 0, area, 0)
+	editor._on_connection_request(&"hat", 0, knn, 0)
+	_check("three threads: three branches are allowed", _branches_from_hat(), 3)
+	_check("three threads: the shown reload is shorter", "Reload: 1.0s " in editor._status.text, true)
+	editor._on_apply()
+	var health_before: int = enemies.get_children().map(func(e: Node) -> int: return e.current_health).reduce(func(x: int, y: int) -> int: return x + y)
+	weapon.execute()
+	var health_after: int = enemies.get_children().map(func(e: Node) -> int: return e.current_health).reduce(func(x: int, y: int) -> int: return x + y)
+	_check("three threads: every branch runs", [_count_shots(), health_after < health_before], [4, true])
+	_check("three threads: reload is as shown", is_equal_approx(weapon._reload, 1.0), true)
+
+	# The fire timer really uses it.
+	weapon._timer = 0.0
+	weapon._process(0.01)
+	_check("the next shot waits for the reload", is_equal_approx(weapon._timer, 1.0), true)
+
+	await _fresh_run()
+	_spawn(Vector2(200, 0))
+	_use_program(_BOOST_BLOCKS, _BOOST_WIRES + [
+		[&"hat", &"next", &"boost", &"exec"], [&"hat", &"next", &"shoot", &"exec"]])
+	weapon.execute()
+	_check("a boost doesn't reach other branches", projectiles.get_child(-1).damage, 13)
+	_use_program(_BOOST_BLOCKS, _BOOST_WIRES + [
+		[&"hat", &"next", &"boost", &"exec"], [&"boost", &"next", &"shoot", &"exec"]])
+	weapon.execute()
+	_check("a boost reaches later blocks on its branch", projectiles.get_child(-1).damage, 26)
+
+	_use_program({&"hat": &"on_fire_tick", &"stop": &"return", &"train": &"train"},
+		[[&"hat", &"next", &"stop", &"exec"], [&"hat", &"next", &"train", &"exec"]])
+	weapon.execute()
+	_check("Return leaves other branches running", weapon._training > 0.0, true)
+
+	_use_program({&"hat": &"on_fire_tick", &"loop": &"repeat", &"five": &"number", &"train": &"train"},
+		[[&"hat", &"next", &"loop", &"exec"], [&"five", &"value", &"loop", &"times"], [&"loop", &"body", &"train", &"exec"]], 5)
+	weapon.execute()
+	_check("each action in a loop takes time", is_equal_approx(weapon._reload, 1.8), true)
+
+const _BOOST_BLOCKS := {
+	&"hat": &"on_fire_tick", &"boost": &"boost_damage", &"hp": &"player_health_percent",
+	&"shoot": &"shoot_toward", &"near": &"find_nearest_enemy",
+}
+const _BOOST_WIRES := [[&"hp", &"percent", &"boost", &"percent"], [&"near", &"enemy", &"shoot", &"target"]]
+
+func _branches_from_hat() -> int:
+	return editor.graph.get_connection_list().filter(func(c: Dictionary) -> bool: return c["from_node"] == &"hat").size()
+
+# Damage Area's flash shares the container, so count only the shots.
+func _count_shots() -> int:
+	return projectiles.get_children().filter(func(p: Node) -> bool: return p is Area2D).size()
+
+func _count_hurt() -> int:
+	return enemies.get_children().filter(func(e: Node) -> bool: return e.current_health < e.max_health).size()
 
 func _test_timer() -> void:
 	await _fresh_run()
@@ -484,6 +582,13 @@ func _spawn(offset: Vector2) -> Node2D:
 	enemy.position = player.global_position + offset
 	enemies.add_child(enemy)
 	return enemy
+
+# Add a block in the open editor at a position, returning its id.
+func _place(type: StringName, at: Vector2) -> StringName:
+	editor._add_block(type)
+	var block: GraphNode = editor.graph.get_children().filter(func(c: Node) -> bool: return c is GraphNode).back()
+	block.position_offset = at
+	return block.name
 
 # blocks: id -> type. wires: [from_node, from_port, to_node, to_port].
 func _use_program(blocks: Dictionary, wires: Array, number := 1) -> void:

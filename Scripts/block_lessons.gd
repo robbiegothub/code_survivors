@@ -37,6 +37,7 @@ const LESSONS := {
 	&"break": [&"coding", "Leave a loop early, like stopping a search once you find the answer."],
 	&"return": [&"coding", "Leave a function early and skip the rest of it."],
 	&"upgrade_complexity": [&"coding", "Big-O describes how work grows with data. A loop inside a loop is O(n²)."],
+	&"upgrade_threads": [&"coding", "Multithreading: split up work so the parts run at the same time."],
 	# Data science
 	&"find_nearest_enemy": [&"data", "A linear search: check every item and keep the closest."],
 	&"weakest_enemy": [&"data", "Finding the minimum: the smallest value in your data."],

@@ -4,7 +4,7 @@ class_name BlockInterpreter
 # Runs a WeaponProgram each fire tick. Walks execution wires from the hat block,
 # resolves each statement's data inputs on demand, and dispatches to the
 # WeaponController's op_* primitives. Control-flow blocks (repeat/if) run nested
-# bodies via _run_sequence. No game logic lives here -- only the wiring.
+# bodies via _run_branches. No game logic lives here -- only the wiring.
 
 const MAX_STEPS := 2000      # total statements per tick; bounds loops/recursion so we never hang the frame
 const MAX_AMOUNT := 1000.0   # largest quantity any action accepts
@@ -31,23 +31,27 @@ var _steps := 0
 var _data_depth := 0
 var _loop_depth := 0
 var _flow := FLOW_NONE
+var _actions := 0  # actions done so far on this thread, i.e. how long it has taken
 
 func _init(program: WeaponProgram, weapon_controller: WeaponController) -> void:
 	_program = program
 	_wc = weapon_controller
 
 # Run the chain hanging off the hat for `event_type` (e.g. the fire tick, a kill,
-# taking damage). Does nothing if the program has no hat for that event.
-func run(event_type: StringName = &"on_fire_tick") -> void:
+# taking damage). Does nothing if the program has no hat for that event. Returns how many
+# actions the slowest thread did, which is how long the program takes.
+func run(event_type: StringName = &"on_fire_tick") -> int:
 	if _program == null:
-		return
+		return 0
 	var hat := _program.find_hat(event_type)
 	if hat == null:
-		return
+		return 0
 	_steps = 0
 	_loop_depth = 0
 	_flow = FLOW_NONE
-	_run_sequence(_program.get_exec_target(hat.id, &"next"))
+	_actions = 0
+	_run_branches(_program.get_exec_targets(hat.id, &"next"))
+	return _actions
 
 # Walk a chain of statements via their &"next" exec wires until it runs out, or until
 # a break/return interrupts the flow.
@@ -58,9 +62,37 @@ func _run_sequence(start: BlockNode) -> void:
 		_run_statement(current)
 		if _flow != FLOW_NONE:  # break/return interrupts this sequence
 			return
-		current = _program.get_exec_target(current.id, &"next")
+		var next := _program.get_exec_targets(current.id, &"next")
+		if next.size() > 1:
+			_run_branches(next)
+			return
+		current = null if next.is_empty() else next[0]
+
+# Run the chain wired to a port. Several chains are threads that run side by side: each
+# starts from the same boosts, can't affect the others, and only the slowest one counts
+# towards the time taken. A break or return stops its own thread, then carries on up.
+func _run_branches(starts: Array[BlockNode]) -> void:
+	if starts.size() == 1:
+		_run_sequence(starts[0])
+		return
+	var actions_before := _actions
+	var modifiers := _wc.get_modifiers()
+	var slowest := _actions
+	var strongest_flow := FLOW_NONE
+	for start in starts:
+		_actions = actions_before
+		_flow = FLOW_NONE
+		_wc.set_modifiers(modifiers)
+		_run_sequence(start)
+		slowest = maxi(slowest, _actions)
+		strongest_flow = maxi(strongest_flow, _flow)
+	_actions = slowest
+	_flow = strongest_flow
+	_wc.set_modifiers(modifiers)
 
 func _run_statement(node: BlockNode) -> void:
+	if BlockCatalog.is_action(node.type):
+		_actions += 1
 	match node.type:
 		&"shoot_toward":
 			var target: Variant = _resolve_input(node, &"target")
@@ -89,13 +121,13 @@ func _run_statement(node: BlockNode) -> void:
 			if _loop_depth >= max_loop_depth:
 				return
 			var times := mini(int(_resolve_amount(node, &"times")), max_loop_iterations)
-			var body := _program.get_exec_target(node.id, &"body")
+			var body := _program.get_exec_targets(node.id, &"body")
 			_loop_depth += 1
 			for i in times:
 				if _steps >= MAX_STEPS:
 					break
 				_steps += 1  # count the loop iteration itself, so empty bodies still cost budget
-				_run_sequence(body)
+				_run_branches(body)
 				if _flow == FLOW_BREAK:
 					_flow = FLOW_NONE  # this loop consumes the break
 					break
@@ -105,7 +137,7 @@ func _run_statement(node: BlockNode) -> void:
 		&"while":
 			if _loop_depth >= max_loop_depth:
 				return
-			var body := _program.get_exec_target(node.id, &"body")
+			var body := _program.get_exec_targets(node.id, &"body")
 			_loop_depth += 1
 			var iterations := 0
 			while iterations < max_loop_iterations and _resolve_bool(node, &"cond"):
@@ -113,7 +145,7 @@ func _run_statement(node: BlockNode) -> void:
 					break
 				iterations += 1
 				_steps += 1
-				_run_sequence(body)
+				_run_branches(body)
 				if _flow == FLOW_BREAK:
 					_flow = FLOW_NONE
 					break
@@ -123,9 +155,9 @@ func _run_statement(node: BlockNode) -> void:
 		&"if":
 			# 'then' when the condition holds, otherwise 'else' (either may be unwired).
 			if _resolve_bool(node, &"cond"):
-				_run_sequence(_program.get_exec_target(node.id, &"body"))
+				_run_branches(_program.get_exec_targets(node.id, &"body"))
 			else:
-				_run_sequence(_program.get_exec_target(node.id, &"else"))
+				_run_branches(_program.get_exec_targets(node.id, &"else"))
 		&"break":
 			_flow = FLOW_BREAK
 		&"return":

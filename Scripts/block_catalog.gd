@@ -22,6 +22,8 @@ const COMPLEXITY_TIER_START := 2    # 2 = O(n): a single loop works out of the b
 
 # Special grant id (not a block) for the Big-O compute-budget upgrade.
 const GRANT_COMPLEXITY := &"upgrade_complexity"
+# Special grant id for one more thread.
+const GRANT_THREADS := &"upgrade_threads"
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
 
@@ -47,6 +49,7 @@ var _owned: Dictionary = {}      # StringName type -> count the player has earne
 
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
+var threads: int = 1             # how many branches one output may split into
 var _last_offer: Array = []      # card ids from the previous level-up, to avoid repeats
 
 func _ready() -> void:
@@ -61,9 +64,14 @@ func reset() -> void:
 	_owned[&"shoot_toward"] = 1
 	number_cap = NUMBER_CAP_START
 	complexity_tier = COMPLEXITY_TIER_START
+	threads = 1
 
 func get_spec(type: StringName) -> Dictionary:
 	return _specs.get(type, {})
+
+# Actions are the blocks that take time to run.
+func is_action(type: StringName) -> bool:
+	return get_spec(type).get("category", &"") == &"verb"
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -97,11 +105,13 @@ func big_o_label(tier: int) -> String:
 
 # --- Level-up grants ---
 
-# Apply a chosen card. Its id is a block type, several joined with "+", or the
-# complexity upgrade. Each block is +1 owned, and a Number also raises the cap.
+# Apply a chosen card. Its id is a block type, several joined with "+", or an upgrade. Each block is +1 owned, and a Number also raises the cap.
 func apply_grant(id: StringName) -> void:
 	if id == GRANT_COMPLEXITY:
 		complexity_tier += 1
+		return
+	if id == GRANT_THREADS:
+		threads += 1
 		return
 	for part in String(id).split("+"):
 		var type := StringName(part)
@@ -146,6 +156,8 @@ func _usable_grants_by_topic() -> Dictionary:
 				grants.append(bundle)
 	if get_owned(&"repeat") + get_owned(&"while") > max_loop_depth():
 		grants.append([GRANT_COMPLEXITY])  # only useful with more loops than can be nested
+	if _count_actions([]) > threads:
+		grants.append([GRANT_THREADS])     # only useful with an action for the new thread
 	grants.shuffle()
 
 	var fresh := grants.filter(func(g: Array) -> bool: return not _last_offer.has(_grant_id(g)))
@@ -221,7 +233,7 @@ func _missing_partners(type: StringName, bundle: Array) -> Array:
 func _count_actions(bundle: Array) -> int:
 	var total := 0
 	for type in _specs:
-		if _specs[type]["category"] == &"verb":
+		if is_action(type):
 			total += get_owned(type) + bundle.count(type)
 	return total
 
@@ -254,6 +266,12 @@ func _grant_card(grant: Array) -> Dictionary:
 		card["title"] = "Compute Budget +"
 		card["description"] = "Lets loops nest one level deeper."
 		card["note"] = "%s → %s" % [big_o_label(complexity_tier), big_o_label(complexity_tier + 1)]
+		return card
+
+	if type == GRANT_THREADS:
+		card["title"] = "Multithreading"
+		card["description"] = "Lets an output split into one more branch. Your weapon only waits for the slowest branch."
+		card["note"] = "Threads %d → %d" % [threads, threads + 1]
 		return card
 
 	card["title"] = _specs[type]["display_name"]
@@ -290,7 +308,7 @@ func _build_specs() -> Dictionary:
 		# --- Starters: always available, mirror the default weapon program ---
 		&"on_fire_tick": {
 			"display_name": "On Fire Tick",
-			"description": "Runs every time the weapon fires. The start of your program.",
+			"description": "Runs every time the weapon fires. Each action after the first makes the next shot take a little longer.",
 			"category": &"event", "starter": true, "deletable": false,
 			"rows": [
 				{ "label": "start  ▶", "left": {}, "right": exec_out },
@@ -384,7 +402,7 @@ func _build_specs() -> Dictionary:
 		},
 		&"return": {
 			"display_name": "Return",
-			"description": "Stop the whole program for this event (a guard clause).",
+			"description": "Stop here: nothing after this runs for this event. Other branches still finish.",
 			"category": &"control", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "return", "left": exec_in, "right": {} },

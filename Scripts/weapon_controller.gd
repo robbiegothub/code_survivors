@@ -10,7 +10,10 @@ class_name WeaponController
 
 const AOE_RADIUS_SCALE := 25.0  # a Damage Area's "radius" number is in these pixel units
 
+const ACTION_TIME := 0.2         # seconds each action after the first adds to the reload
+
 var _timer: float = 0.0
+var _reload: float = 0.0         # set by each fire tick from how long its program took
 var _player: Node2D
 var _projectiles_container: Node2D
 var _program: WeaponProgram
@@ -56,7 +59,7 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:
 		execute()
-		_timer = fire_interval
+		_timer = _reload
 
 # === The "program" ===
 # The weapon's behavior lives in a WeaponProgram (a graph of blocks). Each game event
@@ -98,7 +101,21 @@ func _run_event(event_type: StringName) -> void:
 	_pierce = 0
 	_interpreter.max_loop_depth = BlockCatalog.max_loop_depth()
 	_interpreter.max_loop_iterations = BlockCatalog.number_cap
-	_interpreter.run(event_type)
+	var actions := _interpreter.run(event_type)
+	if event_type == &"on_fire_tick":
+		_reload = reload_time(actions)
+
+# Time until the next fire tick, given how many actions the slowest thread did.
+func reload_time(actions: int) -> float:
+	return fire_interval + ACTION_TIME * maxi(actions - 1, 0)
+
+# The boosts that build up along one thread.
+func get_modifiers() -> Array:
+	return [_damage_mult, _pierce]
+
+func set_modifiers(modifiers: Array) -> void:
+	_damage_mult = modifiers[0]
+	_pierce = modifiers[1]
 
 # The starting program, hand-built in code. It reproduces the original behavior:
 #   on_fire_tick -> shoot_toward( find_nearest_enemy )
