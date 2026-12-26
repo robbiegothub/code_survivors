@@ -1214,10 +1214,7 @@ func _test_stage_select() -> void:
 func _test_sound_limits() -> void:
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
-	# These wait for the user's approval.
-	var waiting := [&"sort", &"binary_search", &"hash_table", &"shortest_path", &"kill_big", &"swap", &"jump_mark", &"jump",
-		&"boss_input", "worst_case_base", "worst_case_more", "worst_case_most"]
-	_check("every other sound has a file", _missing_sound_files(), waiting)
+	_check("every sound has a file", _missing_sound_files(), [])
 
 	_silent_sounds()
 	for i in 100:
