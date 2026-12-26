@@ -68,6 +68,8 @@ func _build_ui() -> void:
 	# keeps the GraphEdit's own zoom controls clear of our toolbar (no overlap).
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The project's pixel-art filter chips text when the window is scaled.
+	vbox.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(vbox)
 
 	var bar := PanelContainer.new()
@@ -135,6 +137,7 @@ func _build_ui() -> void:
 	_unapplied_dialog.confirmed.connect(_on_apply)
 	_unapplied_dialog.custom_action.connect(_on_unapplied_dialog_action)
 	add_child(_unapplied_dialog)
+	get_viewport().size_changed.connect(_recentre_dialog)
 
 # How many of `type` are still free to place (owned minus already in the graph).
 func _available(type: StringName) -> int:
@@ -206,6 +209,11 @@ func _request_close() -> void:
 	if _signature(_build_program_from_graph()) == _opened_signature:
 		_close()
 	else:
+		_unapplied_dialog.popup_centered()
+
+# Popups are only centred when they open, so do it again if the window is resized.
+func _recentre_dialog() -> void:
+	if _unapplied_dialog.visible:
 		_unapplied_dialog.popup_centered()
 
 func _on_unapplied_dialog_action(action: StringName) -> void:

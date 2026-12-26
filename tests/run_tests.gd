@@ -18,6 +18,12 @@ var editor: CanvasLayer
 var pause_menu: CanvasLayer
 var _failures := 0
 
+# 16:9 at several scales, ultrawide, 4:3, tiny and portrait.
+const WINDOW_SIZES: Array[Vector2i] = [
+	Vector2i(1152, 648), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440),
+	Vector2i(1024, 768), Vector2i(640, 360), Vector2i(720, 1280),
+]
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -33,6 +39,7 @@ func _run() -> void:
 	await _test_overlays()
 	await _test_duplicate_event_warning()
 	await _test_unapplied_changes()
+	await _test_layouts()
 	await _test_death()
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
@@ -178,6 +185,51 @@ func _test_unapplied_changes() -> void:
 	_check("changing a number asks first", dialog.visible, true)
 	dialog.hide()
 
+# Every screen must be centred and fully visible at any window size, including when the
+# window is resized while that screen is open.
+func _test_layouts() -> void:
+	var original := get_window().size
+	await _fresh_run()
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		var player_pos: Vector2 = player.get_global_transform_with_canvas().origin
+		var health := (main.find_child("HealthBar", true, false) as Control).get_global_rect()
+		_check("%s: health bar is centred on the player" % size, absf(health.get_center().x - player_pos.x) <= 1.0, true)
+		_check("%s: health bar is just below the player" % size, health.position.y > player_pos.y + 32 and health.end.y < player_pos.y + 120, true)
+		_check("%s: kill counter is on screen" % size, _on_screen(main.find_child("KillCounter", true, false)), true)
+
+	pause_menu.toggle()
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check_centred("%s: pause menu" % size, pause_menu.get_node("Buttons"))
+	pause_menu.toggle()
+
+	player.gain_xp(10)
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		var choices := level_up.get_node("Panel/Content/Choices")
+		_check_centred("%s: level-up screen" % size, level_up.get_node("Panel/Content"))
+		_check("%s: every upgrade card is on screen" % size, choices.get_children().all(_on_screen), true)
+	level_up._on_choice_pressed(&"number")
+
+	editor._add_block(&"number")
+	editor._request_close()
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		var screen := get_viewport().get_visible_rect()
+		var layout: Control = editor.graph.get_parent()
+		_check("%s: editor fills the window" % size, layout.get_global_rect().is_equal_approx(screen), true)
+		var dialog: ConfirmationDialog = editor._unapplied_dialog
+		_check("%s: unapplied-changes dialog is centred" % size,
+			(Vector2(dialog.position) + dialog.size / 2.0).distance_to(screen.get_center()) < 24.0, true)
+	editor._unapplied_dialog.hide()
+
+	SceneManager.go_to_menu()
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check_centred("%s: main menu" % size, get_tree().current_scene.get_node("MenuContainer"))
+	await _resize(original)
+
 func _test_death() -> void:
 	await _fresh_run()
 	player.take_damage(LETHAL)
@@ -215,6 +267,19 @@ func _fresh_run() -> void:
 	weapon.set_process(false)
 	for leftover in enemies.get_children() + projectiles.get_children():
 		leftover.free()
+
+func _resize(size: Vector2i) -> void:
+	get_window().size = size
+	for i in 3:
+		await get_tree().process_frame
+
+func _on_screen(control: Control) -> bool:
+	return get_viewport().get_visible_rect().encloses(control.get_global_rect())
+
+func _check_centred(what: String, control: Control) -> void:
+	var offset := control.get_global_rect().get_center() - get_viewport().get_visible_rect().get_center()
+	_check(what + " is centred", offset.length() <= 2.0, true)
+	_check(what + " is on screen", _on_screen(control), true)
 
 func _spawn(offset: Vector2) -> Node2D:
 	var enemy := ENEMY.instantiate()
