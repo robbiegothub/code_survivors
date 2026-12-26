@@ -63,6 +63,7 @@ var _ranks: Dictionary = {}      # character upgrade id -> rank
 
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
+var stage: int = 0               # the stage being played; later ones add blocks to the offers
 var threads: int = 1             # how many branches one output may split into
 var _last_offer: Array = []      # card ids from the previous level-up, to avoid repeats
 

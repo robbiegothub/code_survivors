@@ -8,19 +8,15 @@ signal new_kind_arrived(kind: Dictionary)
 
 @export var enemy_scene: PackedScene
 
-@export_group("Pacing")
-@export var stage_minutes: float = 10.0        # the numbers below reach "end" here
-@export var spawns_per_second_start: float = 0.4
-@export var spawns_per_second_end: float = 3.5
-@export var health_multiplier_end: float = 2.0
-@export var speed_multiplier_end: float = 1.35
 @export var max_alive: int = 150               # keeps crowds readable and the game smooth
 
+const PACING_SECONDS := 600.0  # a stage reaches its hardest after this long
 const EDGE_MARGIN := 50.0      # how far outside the screen enemies appear
 const LEFT_BEHIND := 1.6       # beyond this many half-screens, an enemy comes back in at the edge
 
 var stage_time: float = 0.0
 var kinds: Array = []          # what joins the basic enemy; see stages.gd
+var pacing := {}               # see stages.gd
 var _kinds_seen := {}
 var crowd: float = 1.0         # share of the usual number of enemies to send
 var _due: float = 1.0          # enemies owed; one is sent for each whole number
@@ -30,6 +26,16 @@ var _enemies_container: Node2D
 func _ready() -> void:
 	_player = get_tree().get_first_node_in_group("player")
 	_enemies_container = get_parent().get_node("Enemies")
+
+# Start over for a new stage.
+func begin(stage: Dictionary) -> void:
+	kinds = stage["enemies"]
+	pacing = stage["pacing"]
+	stage_time = 0.0
+	crowd = 1.0
+	_due = 1.0
+	_kinds_seen.clear()
+	set_process(true)
 
 func _process(delta: float) -> void:
 	if _player == null or enemy_scene == null:
@@ -45,21 +51,24 @@ func _process(delta: float) -> void:
 
 # 0 at the start of the stage, 1 at the end of it and after.
 func progress() -> float:
-	return clampf(stage_time / (stage_minutes * 60.0), 0.0, 1.0)
+	return clampf(stage_time / PACING_SECONDS, 0.0, 1.0)
 
 func spawns_per_second() -> float:
-	return lerpf(spawns_per_second_start, spawns_per_second_end, progress()) * crowd
+	return _paced("spawns") * crowd
+
+func _paced(what: String) -> float:
+	return lerpf(pacing[what][0], pacing[what][1], progress())
 
 # Returns how much of the spawn budget it used up.
 func _spawn_enemy() -> float:
 	var kind := _pick_kind()
 	if kind.is_empty():
-		_add_enemy(enemy_scene, edge_position())
+		add_enemy(enemy_scene, edge_position())
 		return 1.0
 	var at := edge_position()
-	_add_enemy(load(kind["scene"]), at)
+	add_enemy(load(kind["scene"]), at)
 	if kind.get("pair", false):
-		_add_enemy(load(kind["scene"]), 2.0 * _player.global_position - at)
+		add_enemy(load(kind["scene"]), 2.0 * _player.global_position - at)
 	if not _kinds_seen.has(kind["name"]):
 		_kinds_seen[kind["name"]] = true
 		new_kind_arrived.emit(kind)
@@ -75,11 +84,11 @@ func _pick_kind() -> Dictionary:
 				return kind
 	return {}
 
-func _add_enemy(scene: PackedScene, at: Vector2) -> void:
+func add_enemy(scene: PackedScene, at: Vector2) -> void:
 	var enemy := scene.instantiate()
 	enemy.position = at
-	enemy.max_health = int(enemy.max_health * lerpf(1.0, health_multiplier_end, progress()))
-	enemy.speed *= lerpf(1.0, speed_multiplier_end, progress())
+	enemy.max_health = int(enemy.max_health * _paced("health"))
+	enemy.speed *= _paced("speed")
 	_enemies_container.add_child(enemy)
 
 # The player can outrun enemies. Ones left far behind would fill up max_alive for nothing.

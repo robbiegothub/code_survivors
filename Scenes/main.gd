@@ -30,6 +30,7 @@ func _ready() -> void:
 	stage.cleared.connect(_end_run.bind(true, player))
 	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
 		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
+	end_screen.continue_pressed.connect(_continue_run.bind(player))
 	stage.boss_warning.connect(func() -> void:
 		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))
 	stage.boss_arrived.connect(func(boss: Node2D) -> void:
@@ -52,7 +53,7 @@ func _end_run(won: bool, player: Node) -> void:
 	# Take the numbers now: the game keeps moving for a moment.
 	var next: int = SceneManager.stage_index + 1
 	var unlocked := won and Progress.unlock(next)
-	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next if unlocked else -1]
+	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next, unlocked]
 	_close_overlays()  # e.g. a level-up from the same kill
 	if won:
 		for threat in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_shots"):
@@ -61,6 +62,22 @@ func _end_run(won: bool, player: Node) -> void:
 	await get_tree().create_timer(CLEARED_PAUSE if won else DEATH_PAUSE).timeout
 	_close_overlays()
 	end_screen.show_result.callv(result)
+
+# Take this run, with everything in it, into the next stage.
+func _continue_run(player: Node) -> void:
+	SceneManager.stage_index += 1
+	for leftover in $Projectiles.get_children():
+		leftover.queue_free()
+	player.heal(player.max_health)
+	hud.hide_boss()
+	hud.show_banner("Stage %d: %s" % [SceneManager.stage_index + 1, stage.Stages.ALL[SceneManager.stage_index]["title"]],
+		stage.Stages.ALL[SceneManager.stage_index]["about"])
+	stage.begin(SceneManager.stage_index)
+	_ended = false
+	get_tree().paused = false
+	# Levels gained from the last boss, whose cards were held back by the end screen.
+	if _pending_level_ups > 0:
+		_offer_grants()
 
 func _close_overlays() -> void:
 	for overlay in [level_up_screen, block_editor, $PauseMenu]:
