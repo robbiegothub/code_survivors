@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # The way out of an Infinite Loop. Any attack can hit it. It isn't a real enemy: it does no
 # damage, gives no reward, and the player can walk through it.
 
+const Look := preload("res://Scripts/look.gd")
+
 func _init() -> void:
 	is_boss = true  # can't be frozen, pushed around or pruned
 
@@ -17,9 +19,6 @@ func die() -> void:
 	died.emit()
 
 func _draw() -> void:
-	var pulse := 1.0 if Settings.reduce_flashing else 1.0 + 0.12 * sin(Time.get_ticks_msec() / 120.0)
-	draw_circle(Vector2.ZERO, 24.0 * pulse, Color(0.3, 1.0, 0.5, 0.3))
-	# A doorway.
-	draw_rect(Rect2(-13, -17, 26, 34), Color(0.03, 0.2, 0.08))
-	draw_rect(Rect2(-9, -13, 18, 30), Color(0.4, 1.0, 0.55))
-	draw_circle(Vector2(4, 3), 2.5, Color(0.03, 0.2, 0.08))
+	var pulse := 0.5 if Settings.reduce_flashing else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+	draw_circle(Vector2.ZERO, 30.0 + 5.0 * pulse, Color(Look.MINT, 0.25))
+	draw_arc(Vector2.ZERO, 30.0 + 5.0 * pulse, 0.0, TAU, 40, Look.MINT, 2.5, true)

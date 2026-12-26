@@ -46,6 +46,8 @@ func _run() -> void:
 		_test_cards_fit,
 		_test_loop_caps,
 		_test_logic_and_maths_blocks,
+		_test_value_circles,
+		_test_value_chains,
 		_test_enemy_data_blocks,
 		_test_action_blocks,
 		_test_threads,
@@ -58,6 +60,11 @@ func _run() -> void:
 		_test_new_enemies,
 		_test_infinite_loop,
 		_test_stage_select,
+		_test_continuing,
+		_test_algorithm_enemies,
+		_test_worst_case,
+		_test_algorithm_blocks,
+		_test_pretrained_models,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -69,6 +76,7 @@ func _run() -> void:
 		_test_color_filter,
 		_test_changing_keys,
 		_test_saved_keys,
+		_test_shown_keys,
 		_test_larger_text,
 		_test_reduced_flashing,
 		_test_death,
@@ -145,6 +153,10 @@ func _test_level_up_picks() -> void:
 func _test_offers_are_usable() -> void:
 	var problems := {}
 	var seen := {}
+	BlockCatalog.reset()
+	BlockCatalog.stage = 0
+	_check("later stages' blocks aren't offered in the first", BlockCatalog._usable_grants().any(func(g: Array) -> bool: return g.has(&"sort")), false)
+	BlockCatalog.stage = 99  # everything
 	for run in 60:
 		BlockCatalog.reset()
 		var last_ids: Array = []
@@ -254,8 +266,9 @@ func _check_cards_fit(text_size: String) -> void:
 	var too_tall: Array = []
 	for btn in level_up.choices_container.get_children():
 		if btn.get_child(0).get_combined_minimum_size().y > btn.custom_minimum_size.y:
-			too_tall.append(btn.get_child(0).get_child(0).get_child(1).text)
+			too_tall.append(btn.get_child(0).get_child(0).get_child(2).text)
 	_check("%s: the text fits on all %d cards" % [text_size, cards.size()], too_tall, [])
+	_check("every card has a picture", cards.filter(func(c: Dictionary) -> bool: return not ResourceLoader.exists(c["picture"])).map(func(c: Dictionary) -> String: return c["title"]), [])
 	level_up.visible = false
 	get_tree().paused = false
 
@@ -293,6 +306,95 @@ func _test_logic_and_maths_blocks() -> void:
 	weapon.variable = 99.5
 	weapon.execute()
 	_check("x stops at 100", weapon.variable, 100.0)
+
+# A value wired back into itself used to freeze the game.
+func _test_value_circles() -> void:
+	for types in [[&"add", &"multiply"], [&"or", &"and"]]:
+		await _fresh_run()
+		for type in types + [&"number", &"coin_flip", &"heal_self", &"if"]:
+			BlockCatalog.apply_grant(type)
+		editor.open()
+		var first := _place(types[0], Vector2(100, 400))
+		var second := _place(types[1], Vector2(400, 400))
+		var source := _place(&"number" if types[0] == &"add" else &"coin_flip", Vector2(100, 600))
+		editor._on_connection_request(first, 0, first, 0)
+		_check("%s can't feed itself" % types[0], editor.graph.is_node_connected(first, 0, first, 0), false)
+		_check("the editor says why", "circle" in editor._error_label.text, true)
+		editor._on_connection_request(first, 0, second, 0)
+		editor._on_connection_request(first, 0, second, 1)
+		_check("%s can feed both inputs of %s" % types, [editor.graph.get_connection_count(first, 0), "circle" in editor._error_label.text], [2, false])
+		editor._on_connection_request(source, 0, first, 1)
+		editor._on_connection_request(second, 0, first, 1)
+		_check("%s can't feed back into %s" % [types[1], types[0]], [editor.graph.is_node_connected(second, 0, first, 1), "circle" in editor._error_label.text], [false, true])
+		_check("the refused wire leaves the old one", editor.graph.is_node_connected(source, 0, first, 1), true)
+		editor._on_apply()
+
+	# Should a circle get into a program some other way, it still has to finish.
+	for types in [[&"add", &"add", &"heal_self", &"amount"], [&"or", &"or", &"if", &"cond"]]:
+		_use_program({&"hat": &"on_fire_tick", &"a": types[0], &"b": types[1], &"user": types[2]}, [
+			[&"hat", &"next", &"user", &"exec"], [&"a", &"result", &"user", types[3]],
+			[&"a", &"result", &"b", &"a"], [&"a", &"result", &"b", &"b"],
+			[&"b", &"result", &"a", &"a"], [&"b", &"result", &"a", &"b"],
+		])
+		_check("a circle of %s finishes" % types[0], _time_event_ms() < 1000, true)
+
+# Each block feeding both inputs of the next must not double the work every time.
+func _test_value_chains() -> void:
+	await _fresh_run()
+	var blocks := {&"hat": &"on_fire_tick", &"set": &"set_variable", &"tiny": &"number"}
+	var wires := [[&"hat", &"next", &"set", &"exec"]]
+	var last := [&"tiny", &"value"]
+	for i in 40:
+		var id := StringName("add_%d" % i)
+		blocks[id] = &"add"
+		wires += [[last[0], last[1], id, &"a"], [last[0], last[1], id, &"b"]]
+		last = [id, &"result"]
+	_use_program(blocks, wires + [[last[0], last[1], &"set", &"value"]])
+	_check("a chain of 40 A + B is quick", _time_event_ms() < 1000, true)
+	_check("each block in it is worked out once", weapon._interpreter._data_reads, 41)
+	_check("and it gives the right answer", weapon.variable, 100.0)
+	weapon.execute()
+	_check("the count starts again each event", weapon._interpreter._data_reads, 41)
+
+	# x changes during the event, so what one statement read can't be reused by the next.
+	weapon.variable = 1.0
+	_use_program({&"hat": &"on_fire_tick", &"first": &"change_variable", &"second": &"change_variable", &"x": &"variable"}, [
+		[&"hat", &"next", &"first", &"exec"], [&"first", &"next", &"second", &"exec"],
+		[&"x", &"value", &"first", &"amount"], [&"x", &"value", &"second", &"amount"],
+	])
+	weapon.execute()
+	_check("each statement reads x again", weapon.variable, 4.0)
+
+	# One coin wired into both sides is still two flips: heads twice is 25%, not 50%.
+	var program := WeaponProgram.new()
+	var both := program.add_node(BlockNode.new(&"both", &"and"))
+	program.add_node(BlockNode.new(&"coin", &"coin_flip"))
+	for side in [&"a", &"b"]:
+		program.connect_ports(&"coin", &"heads", &"both", side)
+	var heads := 0
+	for i in 4000:
+		heads += int(BlockInterpreter.new(program, weapon)._eval_data(both, &""))
+	_check("a coin is flipped for every read", absf(heads / 4000.0 - 0.25) < 0.05, true)
+
+	# So a chain that depends on a coin does double its work each time, up to a limit. All
+	# of these are false, which makes every OR read both of its sides.
+	blocks = {&"hat": &"on_fire_tick", &"if": &"if", &"coin": &"coin_flip", &"never": &"and"}
+	wires = [[&"hat", &"next", &"if", &"exec"], [&"coin", &"heads", &"never", &"a"]]
+	last = [&"never", &"result"]
+	for i in 25:
+		var id := StringName("or_%d" % i)
+		blocks[id] = &"or"
+		wires += [[last[0], last[1], id, &"a"], [last[0], last[1], id, &"b"]]
+		last = [id, &"result"]
+	_use_program(blocks, wires + [[last[0], last[1], &"if", &"cond"]])
+	_check("a chain of 25 random ORs is quick", _time_event_ms() < 1000, true)
+	_check("because it stops at the limit", weapon._interpreter._data_reads, BlockInterpreter.MAX_DATA_READS)
+
+# How long one event takes, in milliseconds.
+func _time_event_ms() -> int:
+	var started := Time.get_ticks_msec()
+	weapon.execute()
+	return Time.get_ticks_msec() - started
 
 func _test_enemy_data_blocks() -> void:
 	await _fresh_run()
@@ -947,7 +1049,7 @@ func _test_options_menu() -> void:
 		await get_tree().process_frame
 	var menu := get_tree().current_scene
 	_check("the keyboard starts on Play", menu.play_button.has_focus(), true)
-	await _press(KEY_DOWN)
+	await _press(KEY_RIGHT)
 	await _press(KEY_ENTER)
 	var options: Control = menu.get_child(-1)
 	_check("Options opens with the keyboard", options.get_script() == menu.OptionsMenu, true)
@@ -1116,6 +1218,28 @@ func _test_changing_keys() -> void:
 	_check("reset brings the old key back", editor.visible, true)
 	editor._close()
 
+func _test_shown_keys() -> void:
+	await _fresh_run()
+	var shown := func() -> Array: return pause_menu._key_labels.map(func(l: Label) -> String: return l.text)
+	_check("the pause menu shows the keys", shown.call(), ["W A S D", "B", "Esc"])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	Settings.change_key(&"move_up", 0, KEY_R)
+	_check("and the player's own keys once changed", shown.call(), ["R A S D", "E", "Esc"])
+	Settings.reset()
+
+	# Tab goes round inside the options here too.
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu._options
+	await get_tree().process_frame
+	var strayed := false
+	for i in 20:
+		await _press(KEY_TAB, i >= 10)
+		strayed = strayed or not options.is_ancestor_of(get_viewport().gui_get_focus_owner())
+	_check("Tab stays in the options over the pause menu", strayed, false)
+	options.close()
+	pause_menu.toggle()
+
 func _test_saved_keys() -> void:
 	var save: String = Settings._path
 	var other := save.replace(".cfg", "_2.cfg")
@@ -1138,8 +1262,8 @@ func _test_larger_text() -> void:
 		await _fresh_run()
 		var goal_top: float = main.hud.goal.offset_top
 		Settings.change("text_size", text_size)
-		_check("%d%%: a size set in a scene grows" % text_size, main.hud.timer.get_theme_font_size("font_size"), roundi(30 * text_size / 100.0))
-		_check("%d%%: the usual size grows" % text_size, pause_menu.resume_button.get_theme_font_size("font_size"), roundi(16 * text_size / 100.0))
+		_check("%d%%: a size set in a scene grows" % text_size, main.hud.timer.get_theme_font_size("font_size"), roundi(22 * text_size / 100.0))
+		_check("%d%%: the usual size grows" % text_size, editor._status.get_theme_font_size("font_size"), roundi(16 * text_size / 100.0))
 		await get_tree().process_frame
 		_check("%d%%: the goal stays under the timer" % text_size, main.hud.goal.offset_top > goal_top, true)
 		main.hud.show_boss(_add_enemy_scene("res://Scenes/infinite_loop.tscn", Vector2(400, 0)), "Boss")
@@ -1147,6 +1271,15 @@ func _test_larger_text() -> void:
 		await get_tree().process_frame
 		_check("%d%%: the banner is clear of the boss bar" % text_size,
 			main.hud.banner.get_global_rect().intersects(main.hud.boss_bar.get_global_rect()), false)
+		editor.open()
+		await _resize(WINDOW_SIZES[0])
+		_check("%d%%: the editor's toolbar fits" % text_size, _on_screen(editor.graph.get_parent()), true)
+		editor._close()
+		pause_menu.toggle()
+		await get_tree().process_frame
+		_check_centred("%d%%: pause menu" % text_size, pause_menu.get_node("Buttons"))
+		_check("%d%%: the hero sits in its middle" % text_size, absf(pause_menu._hero.position.x - pause_menu.get_node("Buttons").size.x / 2.0) < 1.0, true)
+		pause_menu.toggle()
 		var late := Label.new()
 		late.add_theme_font_size_override("font_size", 20)
 		main.add_child(late)
@@ -1159,7 +1292,7 @@ func _test_larger_text() -> void:
 		BlockCatalog.reset()
 		for type in longest.slice(0, 3):
 			BlockCatalog.apply_grant(type)
-		main.end_screen.show_result(true, main.stage.data, 600, 999, 30, 1)
+		main.end_screen.show_result(true, main.stage.data, 600, 999, 30, 1, true)
 		await _resize(WINDOW_SIZES[0])
 		_check_centred("%d%%: end screen" % text_size, main.end_screen.content)
 
@@ -1264,7 +1397,7 @@ func _test_stage() -> void:
 	await get_tree().create_timer(1.8).timeout
 	_check("beating the boss wins the run", _end_text().contains("Stage complete!") and _end_text().contains("You beat Infinite Loop"), true)
 	_check("the win screen teaches the boss's idea", _end_text().contains(stage.data["boss"]["lesson"]), true)
-	_check("the win screen explains blocks from the run", _end_text().contains("Train: "), true)
+	_check("the win screen explains blocks from the run", _end_text().contains(BlockCatalog.BlockLessons.lesson_of(&"train")), true)
 	_check("winning unlocks the next stage", [_end_text().contains("New stage unlocked: Algorithms"), Progress.unlocked], [true, 2])
 	for size in WINDOW_SIZES:
 		await _resize(size)
@@ -1412,6 +1545,7 @@ func _test_stage_select() -> void:
 	await _open_stages()
 	var select := get_tree().current_scene
 	_check("only the first stage can be played", select.cards.map(func(c: Button) -> bool: return not c.disabled), [true, false, false, false, false, false, false, false])
+	SceneManager.stage_index = 0
 	for size in WINDOW_SIZES:
 		await _resize(size)
 		_check("%s: every stage is on screen" % size, _on_screen(select.content), true)
@@ -1426,7 +1560,10 @@ func _test_stage_select() -> void:
 	Progress.use_file(other)
 	_check("unlocks are kept between sessions", Progress.unlocked, 2)
 	await _open_stages()
-	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[1].disabled, true)
+	_check("an unlocked stage can be started", get_tree().current_scene.cards[1].disabled, false)
+	Progress.unlocked = 3
+	await _open_stages()
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[2].disabled, true)
 	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
 		var file := FileAccess.open(other, FileAccess.WRITE)
 		file.store_string(broken)
@@ -1450,6 +1587,148 @@ func _open_stages() -> void:
 	for i in 3:
 		await get_tree().process_frame
 
+# Beat stage 1 and carry on: everything the run has earned must come along.
+func _test_continuing() -> void:
+	await _fresh_run()
+	BlockCatalog.apply_grant(&"train")
+	BlockCatalog.apply_grant(&"weights")
+	player.current_health = 40
+	main.run_time = 700.0
+	var spawner := main.get_node("Spawner")
+	spawner.stage_time = 700.0
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss._break_loop()
+	weapon.op_breakpoint()
+	player.current_xp = player.xp_needed - 1  # the kill also earns a level
+	boss.take_damage(LETHAL)
+	await get_tree().create_timer(1.8).timeout
+	_check("winning offers to continue", _end_text().contains("Continue to Algorithms"), true)
+	_end_button("Continue to Algorithms").pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("continuing starts the next stage from the beginning", [main.stage.data["title"], main.stage.state, spawner.stage_time < 1.0, main.stage.goal_value()],
+		["Algorithms", main.stage.State.GOAL, true, 0.0])
+	_check("continuing keeps the run", [BlockCatalog.get_owned(&"train"), BlockCatalog.bonus(&"weights"), player.current_level, main.run_time >= 700.0], [1, 0.2, 3, true])
+	_check("continuing heals and clears the field", [player.current_health, projectiles.get_child_count(), main.hud.boss_bar.visible], [player.max_health, 0, false])
+	var picks := 0
+	while level_up.visible and picks < 5:
+		level_up._on_choice_pressed(&"weights")
+		picks += 1
+	_check("both levels earned from the boss still get their cards", picks, 2)
+	_check("the game goes on", [get_tree().paused, main.end_screen.visible], [false, false])
+	player.level_up()
+	_check("later level-ups work too", level_up.visible, true)
+	level_up._on_choice_pressed(&"weights")
+
+	player.take_damage(LETHAL)
+	await get_tree().create_timer(1.3).timeout
+	_check("dying later names the stage it happened in", _end_text().contains("Stage: Algorithms") and not _end_text().contains("Stage complete!"), true)
+	SceneManager.stage_index = 0
+
+func _test_algorithm_enemies() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	var bubble := _add_enemy_scene("res://Scenes/bubble.tscn", Vector2(300, 0))
+	var ahead := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(200, 0))
+	var boss := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(150, 0))
+	boss.is_boss = true
+	bubble._swap_forward()
+	_check("Bubble swaps with the enemy ahead, but never a boss", [bubble.position, ahead.position, boss.position], [Vector2(200, 0), Vector2(300, 0), Vector2(150, 0)])
+	bubble._swap_forward()
+	_check("Bubble stays put at the front", bubble.position, Vector2(200, 0))
+
+	_clear_enemies()
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", Vector2(400, 0))
+	searcher.speed = 0.0
+	var distances: Array = []
+	for i in 4:
+		searcher._jump_in = 0.4
+		await _physics(2)
+		_check("Binary Searcher shows where it will land (%d)" % i, searcher._landing != null, i < 3)
+		searcher._jump_in = 0.0
+		await _physics(2)
+		distances.append(roundi(searcher.position.length()))
+	_check("Binary Searcher halves the distance until it's close", distances, [200, 100, 50, 50])
+
+func _test_worst_case() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	SceneManager.stage_index = 1
+	main.stage.begin(1)
+	main.get_node("Spawner").set_process(false)
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.set_physics_process(false)
+	var full: int = boss.current_health
+	boss.take_damage(100)
+	_check("Worst Case: a small input blocks nothing", full - boss.current_health, 100)
+	for i in 40:
+		_spawn(Vector2(400, 0))
+	boss.take_damage(100)
+	_check("Worst Case: a big input blocks 80%", full - boss.current_health, 120)
+	_check("Worst Case: says what n is", boss.status_text().contains("n = 40") and boss.status_text().contains("80%"), true)
+	boss._add_input()
+	_check("Worst Case: adds to its input", boss.input_size(), 47)
+	boss._burst()
+	_check("Worst Case: shots are capped", get_tree().get_nodes_in_group("enemy_shots").size(), 18)
+	player.max_health = 9999
+	player.current_health = 9999
+	boss.set_physics_process(true)
+	await _physics(5)
+	boss.take_damage(LETHAL * 10)
+	_check("Worst Case: beating it clears the stage", main.stage.state, main.stage.State.CLEARED)
+	await get_tree().create_timer(1.8).timeout
+	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
+	SceneManager.stage_index = 0
+
+func _test_algorithm_blocks() -> void:
+	# The strongest is hit hardest, so check the order through the damage.
+	await _action_scene(&"sort", [Vector2(100, 0), Vector2(200, 0), Vector2(300, 0)], [300, 100, 200])
+	_check("Sort hits harder up the order", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [300 - 15, 100 - 7, 200 - 11])
+
+	await _action_scene(&"binary_search", [Vector2(100, 0), Vector2(200, 0)], [100, 201])
+	_check("Binary Search halves the healthiest", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [100, 100])
+	enemies.get_child(1).is_boss = true
+	enemies.get_child(1).current_health = 1000
+	weapon.op_binary_search()
+	_check("Binary Search doesn't halve a boss", enemies.get_child(1).current_health, 1000 - 19)
+
+	await _action_scene(&"hash_table", [Vector2(400, 0)])
+	_check("Hash Table hits at once", _count_hurt(), 1)
+
+	# Three in a row lead to the far one; the fourth is off to the side.
+	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
+	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
+
+func _test_pretrained_models() -> void:
+	SceneManager.stage_index = 1
+	var models: Dictionary = main.Pretrained.MODELS
+	for id in models:
+		await _fresh_run()
+		var title: String = models[id]["title"]
+		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
+		for btn in level_up.choices_container.get_children():
+			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(2).text],
+				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
+		level_up._on_choice_pressed(id)
+		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
+		var placed := {}
+		for node in weapon.get_program().nodes:
+			placed[node.type] = placed.get(node.type, 0) + 1
+		var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
+		_check("%s: every block is owned and used" % title, spare, [])
+		_check("%s: starts at level 30" % title, [player.current_level, player.xp_needed, main.stage.goal_value()], [30, 300, 0.0])
+		editor._on_apply()
+		for i in 3:
+			_spawn(Vector2(150 + i * 60, 0)).current_health = 500
+		weapon.execute()
+		await _physics(40)
+		_check("%s: does damage" % title, enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
+	SceneManager.stage_index = 0
+	await _fresh_run()
+	_check("the first stage starts with nothing", [level_up.visible, player.current_level], [false, 1])
+
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()
 	enemy.position = at
@@ -1457,10 +1736,12 @@ func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	return enemy
 
 func _end_text() -> String:
-	return "\n".join(main.end_screen.content.get_children().map(func(c: Control) -> String: return c.text))
+	var content: Control = main.end_screen.content
+	var parts := content.find_children("*", "Label", true, false) + content.find_children("*", "Button", true, false)
+	return "\n".join(parts.map(func(c: Control) -> String: return c.text))
 
 func _end_button(text: String) -> Button:
-	return main.end_screen.content.get_children().filter(func(c: Control) -> bool: return c is Button and c.text == text)[0]
+	return main.end_screen.content.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == text)[0]
 
 # === Helpers ===
 

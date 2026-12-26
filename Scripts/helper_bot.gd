@@ -2,6 +2,8 @@ extends Node2D
 
 # Dropped by the Background Bot action: shoots the nearest enemy by itself for a while.
 
+const Look := preload("res://Scripts/look.gd")
+const ART := preload("res://Assets/art/helper_bot.svg")
 const LIFETIME := 8.0
 const FIRE_INTERVAL := 0.8
 
@@ -24,7 +26,4 @@ func _physics_process(delta: float) -> void:
 			shot.pierce = int(BlockCatalog.bonus(&"pipeline"))  # not the program's own Pierce
 
 func _draw() -> void:
-	draw_rect(Rect2(-14, -12, 28, 24), Color(0.15, 0.2, 0.3))
-	draw_rect(Rect2(-11, -9, 22, 18), Color(0.45, 0.75, 1.0))
-	draw_rect(Rect2(-7, -4, 4, 6), Color(0.1, 0.1, 0.15))
-	draw_rect(Rect2(3, -4, 4, 6), Color(0.1, 0.1, 0.15))
+	Look.draw_art(self, ART)

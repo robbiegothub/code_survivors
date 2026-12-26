@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 
+const Backdrop := preload("res://Scripts/backdrop.gd")
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const LABEL_WIDTH := 400.0
 const INPUT_WIDTH := 240.0
@@ -31,10 +32,11 @@ var _waiting_for_key: Array = []  # [action, slot] while listening for a new key
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var background := ColorRect.new()
-	background.color = Color.BLACK
-	background.set_anchors_preset(PRESET_FULL_RECT)
-	add_child(background)
+	var backdrop := Backdrop.new()
+	backdrop.light_radius = 1.0  # keeps the board quiet behind the words
+	backdrop.modulate = Color(0.7, 0.7, 0.7)
+	backdrop.threats = false
+	add_child(backdrop)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(center)
@@ -112,7 +114,7 @@ func _build_accessibility(tab: VBoxContainer) -> void:
 		inputs["color_filter_strength"].editable = Settings.color_filter != "off")
 	_add_color_samples(tab)
 	_add_list(tab, "text_size", "Text size", { 100: "Normal", 115: "Large", 130: "Larger" })
-	_add_switch(tab, "reduce_flashing", "Reduce flashing", "Attacks look fainter and don't fill in.")
+	_add_switch(tab, "reduce_flashing", "Reduce flashing", "Fainter attacks, and nothing flickers.")
 
 # Colors that mean something in the game, to judge the color blindness setting by.
 func _add_color_samples(tab: VBoxContainer) -> void:
@@ -139,6 +141,7 @@ func _build_controls(tab: VBoxContainer) -> void:
 		key_buttons[action] = []
 		for slot in 2:
 			var button := Button.new()
+			button.theme_type_variation = "SmallKey"
 			button.size_flags_horizontal = SIZE_EXPAND_FILL
 			button.pressed.connect(_on_key_button_pressed.bind(action, slot))
 			if Settings.is_fixed_key(action, slot):
@@ -202,10 +205,10 @@ func _add_slider(tab: VBoxContainer, option: String, title: String, hint := "") 
 	pair.add_child(number)
 	_add_row(tab, title, pair, hint, [slider])
 	inputs[option] = slider
-	# Godot's own sign that a slider is selected is hard to see, so give it a button's outline.
+	# Godot's own sign that a slider is selected is hard to see, so give it a list's outline.
 	slider.draw.connect(func() -> void:
 		if slider.has_focus(true):
-			slider.draw_style_box(slider.get_theme_stylebox("focus", "Button"), Rect2(Vector2.ZERO, slider.size).grow(5.0)))
+			slider.draw_style_box(slider.get_theme_stylebox("focus", "OptionButton"), Rect2(Vector2.ZERO, slider.size).grow(5.0)))
 	slider.value_changed.connect(func(value: float) -> void: Settings.change(option, int(value)))
 	_refreshers.append(func() -> void:
 		slider.set_value_no_signal(Settings.get(option))
@@ -257,18 +260,9 @@ func _refresh() -> void:
 func _show_keys() -> void:
 	for action in key_buttons:
 		for slot in 2:
-			key_buttons[action][slot].text = _key_name(Settings.keys[action][slot])
+			key_buttons[action][slot].text = Settings.key_name(Settings.keys[action][slot])
 	if not _waiting_for_key.is_empty():
 		key_buttons[_waiting_for_key[0]][_waiting_for_key[1]].text = "Press a key"
-
-func _key_name(physical: Key) -> String:
-	if physical == KEY_NONE:
-		return "-"
-	# What is printed on that key on the player's own keyboard layout.
-	var label := physical
-	if DisplayServer.get_name() != "headless":
-		label = DisplayServer.keyboard_get_label_from_physical(physical)
-	return OS.get_keycode_string(label if label != KEY_NONE else physical)
 
 func _on_key_button_pressed(action: StringName, slot: int) -> void:
 	_waiting_for_key = [action, slot]
@@ -283,12 +277,12 @@ func _on_key_chosen(key: Key) -> void:
 		return
 	var before := Settings.find_key(key)
 	if not Settings.change_key(action, slot, key):
-		_stop_waiting("%s is the only key for \"%s\", so it can't be used here." % [_key_name(key), ACTIONS[before[0]]])
+		_stop_waiting("%s is the only key for \"%s\", so it can't be used here." % [Settings.key_name(key), ACTIONS[before[0]]])
 	elif not before.is_empty() and before[0] != action:
-		var message := "%s was used for \"%s\" and moved here." % [_key_name(key), ACTIONS[before[0]]]
+		var message := "%s was used for \"%s\" and moved here." % [Settings.key_name(key), ACTIONS[before[0]]]
 		var instead: Key = Settings.keys[before[0]][before[1]]
 		if instead != KEY_NONE:
-			message = "%s was used for \"%s\", which is now %s." % [_key_name(key), ACTIONS[before[0]], _key_name(instead)]
+			message = "%s was used for \"%s\", which is now %s." % [Settings.key_name(key), ACTIONS[before[0]], Settings.key_name(instead)]
 		_stop_waiting(message)
 	else:
 		_stop_waiting("")

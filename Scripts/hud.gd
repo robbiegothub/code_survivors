@@ -1,5 +1,6 @@
 extends Control
 
+const Look := preload("res://Scripts/look.gd")
 const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the sprite
 
 @onready var bars: Control = $BarsContainer
@@ -36,6 +37,7 @@ func _ready() -> void:
 		return
 	_player = player
 	
+	health_bar.draw.connect(_draw_health_cells)
 	player.health_changed.connect(_on_health_changed)
 	player.xp_changed.connect(_on_xp_changed)
 	player.leveled_up.connect(_on_leveled_up)
@@ -61,6 +63,11 @@ func _process(delta: float) -> void:
 		boss_bar.get_node("Status").text = _boss.status_text() if alive else ""
 	bars.position = (player_pos + Vector2(-bars.size.x * bars.scale.x / 2.0, BARS_GAP)).round()
 
+# Ten cells, so health reads at a glance without a number.
+func _draw_health_cells() -> void:
+	for i in range(1, 10):
+		health_bar.draw_rect(Rect2(health_bar.size.x * i / 10.0 - 1.0, 0.0, 2.0, health_bar.size.y), Look.INK)
+
 func _on_health_changed(current: int, max_hp: int) -> void:
 	health_bar.max_value = max_hp
 	health_bar.value = current
@@ -85,6 +92,10 @@ func show_banner(title: String, hint: String) -> void:
 	banner.get_node("Hint").text = hint
 	banner.visible = true
 	_banner_left = BANNER_SECONDS
+
+func hide_boss() -> void:
+	_boss = null
+	boss_bar.visible = false
 
 func show_boss(boss: Node2D, boss_name: String) -> void:
 	_boss = boss

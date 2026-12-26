@@ -207,6 +207,20 @@ func find_key(key: Key) -> Array:
 			return [action, keys[action].find(key)]
 	return []
 
+# What's printed on a key on the player's own keyboard.
+func key_name(physical: Key) -> String:
+	if physical == KEY_NONE:
+		return "-"
+	if physical == KEY_ESCAPE:
+		return "Esc"
+	var label := physical
+	if DisplayServer.get_name() != "headless":
+		label = DisplayServer.keyboard_get_label_from_physical(physical)
+	return OS.get_keycode_string(label if label != KEY_NONE else physical)
+
+func first_key_name(action: StringName) -> String:
+	return key_name(keys[action][0] if keys[action][0] != KEY_NONE else keys[action][1])
+
 # Esc always pauses, so there is a way out whatever the other keys are.
 func is_fixed_key(action: StringName, slot: int) -> bool:
 	return action == &"pause" and slot == 0

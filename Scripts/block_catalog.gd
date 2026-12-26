@@ -63,6 +63,7 @@ var _ranks: Dictionary = {}      # character upgrade id -> rank
 
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
+var stage: int = 0               # the stage being played; later ones add blocks to the offers
 var threads: int = 1             # how many branches one output may split into
 var _last_offer: Array = []      # card ids from the previous level-up, to avoid repeats
 
@@ -91,7 +92,7 @@ func is_action(type: StringName) -> bool:
 func bonus(id: StringName) -> float:
 	return _ranks.get(id, 0) * Upgrades.ALL[id]["step"]
 
-# Up to `count` random blocks and upgrades picked this run, as { title, topic, lesson }.
+# Up to `count` random blocks and upgrades picked this run, as { title, topic, lesson, picture }.
 func get_run_lessons(count: int) -> Array:
 	var ids: Array = _ranks.keys()
 	for type in _owned:
@@ -102,7 +103,13 @@ func get_run_lessons(count: int) -> Array:
 		"title": Upgrades.ALL[id]["title"] if Upgrades.ALL.has(id) else _specs[id]["display_name"],
 		"topic": BlockLessons.topic_of(id),
 		"lesson": BlockLessons.lesson_of(id),
+		"picture": picture_of(id),
 	})
+
+# The picture on its card, or its stage's picture until it has one.
+func picture_of(id: StringName) -> String:
+	var path := "res://Assets/art/cards/%s.svg" % id
+	return path if ResourceLoader.exists(path) else "res://Assets/art/stages/%d.svg" % (get_spec(id).get("stage", 0) + 1)
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -197,6 +204,8 @@ func _same_blocks(a: Array, b: Array) -> bool:
 func _usable_grants() -> Array:
 	var grants: Array = []
 	for type in _specs:
+		if _specs[type].get("stage", 0) > stage:
+			continue
 		if type != &"on_fire_tick" and not _is_redundant(type):  # that hat is always present
 			var bundle := _bundle_for(type)
 			if not bundle.is_empty():
@@ -303,6 +312,7 @@ func _grant_card(grant: Array) -> Dictionary:
 		"id": _grant_id(grant),
 		"topic": BlockLessons.topic_of(type),
 		"lesson": BlockLessons.lesson_of(type),
+		"picture": picture_of(type),
 	}
 	if type == GRANT_COMPLEXITY:
 		card["title"] = "Compute Budget +"
@@ -838,6 +848,41 @@ func _build_specs() -> Dictionary:
 			"display_name": "Regression Line",
 			"description": "Fires a beam along the line that best fits all nearby enemies.",
 			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+
+		# --- Algorithms: offered from the second stage on ---
+		&"sort": {
+			"display_name": "Sort",
+			"description": "Hits up to 5 nearby enemies from weakest to strongest. Each hit is harder than the last.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"binary_search": {
+			"display_name": "Binary Search",
+			"description": "Halves the health of the enemy with the most health. Bosses just take a strong hit.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"hash_table": {
+			"display_name": "Hash Table",
+			"description": "Hits an enemy instantly, wherever it is. Nothing can block it.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"shortest_path": {
+			"display_name": "Shortest Path",
+			"description": "Lightning takes the quickest route through the crowd to a far enemy, hitting everything on the way.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
 			],

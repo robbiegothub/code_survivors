@@ -1,5 +1,7 @@
 extends Node2D
 
+const Pretrained := preload("res://Scripts/pretrained.gd")
+
 @onready var level_up_screen: CanvasLayer = $LevelUpScreen
 @onready var block_editor: CanvasLayer = $BlockEditor
 @onready var hud: Control = $Hud/HUD
@@ -23,6 +25,13 @@ func _ready() -> void:
 		push_error("Main couldn't find the player!")
 		return
 
+	# Starting past the first stage: catch up with what a carried run would have by now.
+	if SceneManager.stage_index > 0:
+		player.start_at_level(Pretrained.START_LEVEL)
+		stage.begin(SceneManager.stage_index)  # so goals count from this level
+		level_up_screen.show_choices(Pretrained.cards(),
+			"Choose a pretrained model\nIt has already learned, so you don't start from zero")
+
 	player.leveled_up.connect(_on_player_leveled_up.bind(player))
 	level_up_screen.choice_selected.connect(_on_choice_selected.bind(player))
 
@@ -30,6 +39,7 @@ func _ready() -> void:
 	stage.cleared.connect(_end_run.bind(true, player))
 	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
 		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
+	end_screen.continue_pressed.connect(_continue_run.bind(player))
 	stage.boss_warning.connect(func() -> void:
 		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))
 	stage.boss_arrived.connect(func(boss: Node2D) -> void:
@@ -52,7 +62,7 @@ func _end_run(won: bool, player: Node) -> void:
 	# Take the numbers now: the game keeps moving for a moment.
 	var next: int = SceneManager.stage_index + 1
 	var unlocked := won and Progress.unlock(next)
-	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next if unlocked else -1]
+	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next, unlocked]
 	_close_overlays()  # e.g. a level-up from the same kill
 	if won:
 		for threat in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_shots"):
@@ -61,6 +71,22 @@ func _end_run(won: bool, player: Node) -> void:
 	await get_tree().create_timer(CLEARED_PAUSE if won else DEATH_PAUSE).timeout
 	_close_overlays()
 	end_screen.show_result.callv(result)
+
+# Take this run, with everything in it, into the next stage.
+func _continue_run(player: Node) -> void:
+	SceneManager.stage_index += 1
+	for leftover in $Projectiles.get_children():
+		leftover.queue_free()
+	player.heal(player.max_health)
+	hud.hide_boss()
+	hud.show_banner("Stage %d: %s" % [SceneManager.stage_index + 1, stage.Stages.ALL[SceneManager.stage_index]["title"]],
+		stage.Stages.ALL[SceneManager.stage_index]["about"])
+	stage.begin(SceneManager.stage_index)
+	_ended = false
+	get_tree().paused = false
+	# Levels gained from the last boss, whose cards were held back by the end screen.
+	if _pending_level_ups > 0:
+		_offer_grants()
 
 func _close_overlays() -> void:
 	for overlay in [level_up_screen, block_editor, $PauseMenu]:
@@ -83,7 +109,11 @@ func _offer_grants() -> void:
 		return
 	level_up_screen.show_choices(grants)
 
-func _on_choice_selected(choice_id: StringName, _player: Node) -> void:
+func _on_choice_selected(choice_id: StringName, player: Node) -> void:
+	if Pretrained.MODELS.has(choice_id):
+		player.get_node("WeaponController").set_program(Pretrained.load_model(choice_id))
+		block_editor.open()  # a look at how it's built
+		return
 	BlockCatalog.apply_grant(choice_id)
 	if not BlockCatalog.Upgrades.ALL.has(choice_id):
 		_has_new_gear = true

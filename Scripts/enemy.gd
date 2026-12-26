@@ -105,9 +105,9 @@ func _process_effects(delta: float) -> void:
 			_leak_left -= amount
 			take_damage(amount)
 	if _sleep_time > 0.0:
-		modulate = Color(0.55, 0.75, 1.6)
+		modulate = Color(0.62, 0.95, 1.7)
 	elif _leak_left > 0:
-		modulate = Color(0.6, 1.5, 0.6)
+		modulate = Color(0.72, 1.45, 1.1)
 	else:
 		modulate = Color.WHITE
 
@@ -121,6 +121,12 @@ func fall_asleep(seconds: float) -> void:
 	if is_boss:
 		return
 	_sleep_time = maxf(_sleep_time, seconds)
+
+func is_asleep() -> bool:
+	return _sleep_time > 0.0
+
+func is_leaking() -> bool:
+	return _leak_left > 0
 
 # Take `damage` spread over the next few seconds. Repeat leaks add up.
 func leak(damage: int) -> void:

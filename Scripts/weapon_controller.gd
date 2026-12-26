@@ -8,6 +8,7 @@ class_name WeaponController
 @export var projectile_count: int = 1
 @export var spread_angle_degrees: float = 15.0  # Angle between projectiles when count > 1
 
+const Look := preload("res://Scripts/look.gd")
 const AoeFlash := preload("res://Scripts/aoe_flash.gd")
 const LineFlash := preload("res://Scripts/line_flash.gd")
 const HelperBot := preload("res://Scripts/helper_bot.gd")
@@ -332,18 +333,19 @@ func enemies_near(center: Vector2, radius: float) -> Array:
 	return get_tree().get_nodes_in_group("enemies").filter(func(e: Node2D) -> bool:
 		return center.distance_to(e.global_position) <= radius + e.extra_reach)
 
-func _flash_circle(center: Vector2, radius: float, color := Color(1.0, 0.6, 0.15)) -> void:
+func _flash_circle(center: Vector2, radius: float, color := Look.MINT) -> void:
 	var flash := AoeFlash.new()
 	flash.position = center
 	flash.radius = radius
 	flash.color = color
 	_projectiles_container.add_child(flash)
 
-func _flash_line(points: PackedVector2Array, color: Color, width := 4.0) -> void:
+func _flash_line(points: PackedVector2Array, color: Color, width := 2.5, traced := true) -> void:
 	var flash := LineFlash.new()
 	flash.points = points
 	flash.color = color
 	flash.width = width
+	flash.traced = traced
 	_projectiles_container.add_child(flash)
 
 # --- Actions with no inputs, or just a target ---
@@ -436,6 +438,67 @@ func op_top_three() -> void:
 		_flash_line([_player.global_position, e.global_position], Color(0.45, 0.9, 0.6))
 		e.take_damage(_scaled_damage(1.2))
 
+func op_sort() -> void:
+	var enemies := enemies_near(_player.global_position, ACTION_RANGE)
+	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return _player.global_position.distance_squared_to(a.global_position) < _player.global_position.distance_squared_to(b.global_position))
+	enemies = enemies.slice(0, 5)
+	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.current_health < b.current_health)
+	for i in enemies.size():
+		_flash_line([_player.global_position, enemies[i].global_position], Color(1.0, 0.6, 0.35), 2.0 + i)
+		enemies[i].take_damage(_scaled_damage(0.6 + 0.3 * i))
+
+func op_binary_search() -> void:
+	var strongest: Node2D = null
+	for e in enemies_near(_player.global_position, ACTION_RANGE):
+		if strongest == null or e.current_health > strongest.current_health:
+			strongest = e
+	if strongest == null:
+		return
+	_flash_circle(strongest.global_position, 40.0, Color(1.0, 0.6, 0.35))
+	var hit := _scaled_damage(1.5)
+	strongest.take_damage(hit if strongest.is_boss else maxi(hit, ceili(strongest.current_health / 2.0)))
+
+func op_hash_table(target: Node2D) -> void:
+	_flash_line([_player.global_position, target.global_position], Color(1.0, 0.6, 0.35))
+	target.take_damage(_scaled_damage(1.3))
+
+# Dijkstra's algorithm, from the player to the farthest enemy nearby. Using the square of
+# each distance makes several short hops cheaper than one long one, so it goes through
+# the crowd instead of straight across.
+func op_shortest_path() -> void:
+	var enemies := enemies_near(_player.global_position, ACTION_RANGE)
+	if enemies.is_empty():
+		return
+	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return _player.global_position.distance_squared_to(a.global_position) < _player.global_position.distance_squared_to(b.global_position))
+	enemies = enemies.slice(0, 40)  # plenty, and it keeps big crowds quick
+	var cost: Array[float] = []
+	var previous: Array[int] = []
+	for e in enemies:
+		cost.append(_player.global_position.distance_squared_to(e.global_position))
+		previous.append(-1)
+	var open := range(enemies.size())
+	while not open.is_empty():
+		var current: int = open[0]
+		for i in open:
+			if cost[i] < cost[current]:
+				current = i
+		open.erase(current)
+		for i in open:
+			var through: float = cost[current] + enemies[current].global_position.distance_squared_to(enemies[i].global_position)
+			if through < cost[i]:
+				cost[i] = through
+				previous[i] = current
+	var points: PackedVector2Array = []
+	var step := enemies.size() - 1
+	while step >= 0:
+		points.append(enemies[step].global_position)
+		enemies[step].take_damage(_scaled_damage(0.8))
+		step = previous[step]
+	points.append(_player.global_position)
+	_flash_line(points, Color(1.0, 0.6, 0.35))
+
 func op_monte_carlo() -> void:
 	for i in 6:
 		var offset := Vector2.RIGHT.rotated(randf() * TAU) * sqrt(randf()) * 250.0  # even over the circle
@@ -468,4 +531,4 @@ func op_regression_line() -> void:
 	for e in enemies:
 		if absf(along.cross(e.global_position - center)) <= 35.0:
 			e.take_damage(_current_damage())
-	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 10.0)
+	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 6.0, false)
