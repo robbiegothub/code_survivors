@@ -5,6 +5,7 @@ extends "res://Scripts/enemy.gd"
 
 signal acted(what: String)  # charge
 
+const Look := preload("res://Scripts/look.gd")
 const STRETCH_PER_SECOND := 0.7
 const MAX_STRETCH := 4.0
 const MAX_SPEED := 420.0
@@ -32,10 +33,15 @@ func _wanted_velocity(_direction: Vector2) -> Vector2:
 func push_by(offset: Vector2) -> void:
 	super(offset.dot(heading) * heading)
 
+# A shaft that stretches with its speed, and a dashed line to where it's heading.
 func _draw() -> void:
-	var side := heading.orthogonal()
-	var length := 12.0 + 7.0 * stretch
-	draw_line(heading * length, heading * 400.0, Color(1.0, 0.5, 0.75, 0.25), 2.0)
-	draw_line(heading * -length, heading * (length - 8.0), Color(0.25, 0.05, 0.15), 11.0)
-	draw_line(heading * -(length - 2.0), heading * (length - 8.0), Color(1.0, 0.5, 0.75), 6.0)
-	draw_colored_polygon([heading * (length + 6.0), heading * (length - 9.0) + side * 14.0, heading * (length - 9.0) - side * 14.0], Color(1.0, 0.5, 0.75))
+	$Sprite2D.rotation = heading.angle()
+	draw_set_transform(Vector2.ZERO, heading.angle())
+	for i in range(3, 3 + int(6.0 * stretch)):
+		draw_line(Vector2(i * 16.0, 0), Vector2(i * 16.0 + 9.0, 0), Color(Look.HOT, 0.6), 2.5)
+	var length := 14.0 + 13.0 * stretch
+	draw_rect(Rect2(-length - 2.0, -6.5, length, 13.0), Look.INK)
+	draw_rect(Rect2(-length, -4.5, length, 9.0), Look.THREAT)
+	draw_rect(Rect2(-length, 1.5, length, 3.0), Color("93264f"))
+	for i in int((length - 10.0) / 10.0):
+		draw_rect(Rect2(-18.0 - i * 10.0, -4.5, 3.0, 9.0), Color("ff8c9a"))

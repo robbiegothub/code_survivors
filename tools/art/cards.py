@@ -2,7 +2,7 @@
 import math, random
 from shapes import *
 
-TOPIC = {"coding": "#73bfff", "algorithms": "#ff9959", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
+TOPIC = {"coding": "#73bfff", "algorithms": "#ff9959", "linear_algebra": "#e3d2a0", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
 W, H = 236, 84
 
 def pictures(C):
@@ -101,6 +101,21 @@ def pictures(C):
     s = "".join(line((at[p], at[q]), M, 1.8) for p, q in ("sa", "ad", "df", "be", "cd", "ac", "et", "ce"))
     s += line([at[k] for k in "sbcft"], C, 4) + "".join(dot(*at[k], 5.6, C if k in "bcf" else M) for k in n)
     out["shortest_path"] = s + me(-88, 0, 1.2) + foe(88, 4, 1.3)
+    # --- linear algebra
+    out["projection"] = (L((-96, 26), (96, 26), c=M, w=2) + L((-58, 26), (38, 26), w=7) + arrow(-62, 20, 30, -22, w=3) + dash((38, -10), (38, 22), c=HOT)
+                         + L((31, 22), (31, 15), (38, 15), c=HOT, w=1.8) + me(-78, 13, 1.25) + foe(42, -25, 1.25))
+    def grid(turn, c, w=2):
+        k = math.radians(turn)
+        q = lambda u, v: (u * math.cos(k) - v * math.sin(k), u * math.sin(k) + v * math.cos(k))
+        s = "".join(L(q(u, -22), q(u, 22), c=c, w=w) + L(q(-22, u), q(22, u), c=c, w=w) for u in (-22, 0, 22))
+        return s + "".join(dot(*q(u, v), 3.6, C if c == M else BONE) for u in (-22, 0, 22) for v in (-22, 0, 22))
+    out["transform"] = g(grid(0, M), "translate(-62,0)") + arrow(-22, 0, 20, 0, w=3) + g(grid(30, C, 2.4), "translate(62,0)")
+    out["scale"] = arrow(-70, -16, -4, -16, w=4) + L((-70, 16), (46, 16), w=8) + head(50, 16, 0, s=2) + "".join(L((x, 28), (x, 36), c=M, w=2) for x in (-70, -4, 62)) + word("X2", 76, -24, 5, HOT, 2.6)
+    def pair(x, a, mark):       # two vectors from one point, and their dot product above them
+        t, up = math.radians(a), 7 if a == 0 else 0
+        return (arrow(x, 22, x + 36, 22, M, 3.4) + arrow(x, 22 - up, x + 36 * math.cos(t), 22 - up - 36 * math.sin(t), C, 3.4) + dot(x, 22, 4, BONE) + mark)
+    out["dot_product"] = (pair(-100, 0, word("1", -88, -28, 6, HOT, 3.2)) + pair(-18, 90, word("0", 0, -30, 6, HOT, 3.2)) + pair(72, 180, word("-1", 56, -28, 6, HOT, 3.2))
+                          + L((-18, 11), (-7, 11), (-7, 22), c=M, w=2))
     # --- data science
     def grid(x, holes, c): return "".join(rect(x + i % 4 * 15, -28 + i // 4 * 15, 12, 12, "none" if i in holes else c, f'stroke="{M}" stroke-width="1.4"' if i in holes else "") for i in range(16))
     out["data_cleaning"] = grid(-88, (2, 5, 11, 12), M) + arrow(-18, 0, 16, 0) + grid(30, (), C)

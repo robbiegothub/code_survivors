@@ -38,7 +38,7 @@ func _ready() -> void:
 	stage.cleared.connect(_end_run.bind(true, player))
 	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
 		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
-	$Puzzle.said.connect(hud.show_banner)
+	$Puzzle.said.connect(hud.show_banner.bind(hud.Look.MINT))  # good news, so not in a threat's red
 	end_screen.continue_pressed.connect(_continue_run.bind(player))
 	stage.boss_warning.connect(func() -> void:
 		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))

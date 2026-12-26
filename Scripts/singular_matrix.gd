@@ -10,6 +10,8 @@ extends "res://Scripts/enemy.gd"
 
 signal acted(what: String)  # warn or squash
 
+const Look := preload("res://Scripts/look.gd")
+const VectorPuzzle := preload("res://Scripts/vector_puzzle.gd")
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 const LineFlash := preload("res://Scripts/line_flash.gd")
 
@@ -21,12 +23,20 @@ const LINE_LENGTH := 620.0
 const LINE_HALF_WIDTH := 42.0
 const SQUASH_DAMAGE := 24
 const SHOT_SECONDS := 2.8
-const ARROW_LENGTH := 36.0
+const ARROW_LENGTH := 42.0
 
 var first := 0.0                  # angles of the two arrows
 var second := 0.0
 var _squash_in := SQUASH_SECONDS
 var _shoot_in := SHOT_SECONDS
+var _under := Node2D.new()
+
+func _ready() -> void:
+	super()
+	_under.show_behind_parent = true
+	_under.draw.connect(_draw_under)
+	add_child(_under)
+	move_child(_under, 0)
 
 func _physics_process(delta: float) -> void:
 	super(delta)
@@ -92,21 +102,31 @@ func status_text() -> String:
 		return "Its arrows line up, so nothing gets through. Circle around it!"
 	return "Determinant %.1f: %d%% of your damage gets through" % [determinant(), roundi(determinant() * 100.0)]
 
-func _draw() -> void:
-	var a := Vector2.from_angle(first) * ARROW_LENGTH
-	var b := Vector2.from_angle(second) * ARROW_LENGTH
+func _process(_delta: float) -> void:
+	_under.queue_redraw()
+
+# Behind its body: the warning line, the area between the arrows and the arrows. (Drawn at its own scale.)
+func _draw_under() -> void:
+	var along := Vector2.from_angle(second)
 	if _squash_in <= WARN_SECONDS:
-		var reach := Vector2.from_angle(second) * LINE_LENGTH / scale.x
-		var glow := 0.18 + 0.3 * (1.0 - _squash_in / WARN_SECONDS)
-		draw_line(-reach, reach, Color(1.0, 0.3, 0.3, glow), LINE_HALF_WIDTH * 2.0 / scale.x)
+		var reach := along * LINE_LENGTH / scale.x
+		var side := along.orthogonal() * LINE_HALF_WIDTH / scale.x
+		var near := 1.0 - _squash_in / WARN_SECONDS
+		_under.draw_line(-reach, reach, Color(1.0, 0.25, 0.3, 0.18 + 0.3 * near), LINE_HALF_WIDTH * 2.0 / scale.x)
+		for edge: Vector2 in [side, -side]:
+			_under.draw_line(edge - reach, edge + reach, Color(Look.HOT, 0.4 + 0.6 * near), 1.0)
+	var a := Vector2.from_angle(first) * ARROW_LENGTH
+	var b := along * ARROW_LENGTH
 	if determinant() > 0.02:
-		draw_colored_polygon([Vector2.ZERO, a, a + b, b], Color(1.0, 0.85, 0.4, 0.4))
-	draw_circle(Vector2.ZERO, 15.0, Color(0.1, 0.05, 0.16))
-	# Matrix brackets.
-	for side in [-1.0, 1.0]:
-		draw_polyline([Vector2(side * 6, -11), Vector2(side * 10, -11), Vector2(side * 10, 11), Vector2(side * 6, 11)], Color(0.9, 0.85, 1.0), 1.8)
-	draw_line(Vector2.ZERO, a, Color(0.75, 0.65, 1.0), 2.4)
-	draw_dashed_line(Vector2.ZERO, b, Color(0.4, 0.95, 0.75), 2.4, 4.0)
-	for tip in [[a, Color(0.75, 0.65, 1.0)], [b, Color(0.4, 0.95, 0.75)]]:
-		var forward: Vector2 = tip[0].normalized()
-		draw_colored_polygon([tip[0] + forward * 6.0, tip[0] + forward.orthogonal() * 4.5, tip[0] - forward.orthogonal() * 4.5], tip[1])
+		_under.draw_colored_polygon([Vector2.ZERO, a, a + b, b], Color(Look.MINT, 0.32))
+		_under.draw_polyline([a, a + b, b], Color(Look.MINT, 0.8), 0.7)
+	VectorPuzzle.draw_arrow(_under, Vector2.ZERO, a, 0, 1.0 / scale.x * 1.5)
+	# Where they overlap, the first still shows between the dashes of the second.
+	VectorPuzzle.draw_arrow(_under, Vector2.ZERO, b, 1, 1.0 / scale.x * 1.5, 1.0, determinant() > 0.2 or a.dot(b) < 0.0)
+
+# Its four cells light up with the share of damage that gets through.
+func _draw() -> void:
+	var sway: float = $Sprite2D.offset.y * $Sprite2D.scale.y
+	for x: float in [-17.0, 4.0]:
+		for y: float in [1.0, 18.0]:
+			draw_rect(Rect2(Vector2(x, y) / scale.x + Vector2(0, sway), Vector2(13, 10) / scale.x), Color(Look.MINT, determinant()))

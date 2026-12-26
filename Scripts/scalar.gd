@@ -5,6 +5,7 @@ extends "res://Scripts/enemy.gd"
 
 signal acted(what: String)  # double
 
+const Look := preload("res://Scripts/look.gd")
 const SCALE_SECONDS := 3.0
 const SCALE_RANGE := 170.0
 const TARGETS := 2
@@ -31,9 +32,11 @@ func _scale_others() -> void:
 	if left < TARGETS:
 		acted.emit("double")
 
+# A dashed ring reaches out as the next doubling gets close.
 func _draw() -> void:
-	# The ring reaches out as the next scaling gets close.
-	draw_arc(Vector2.ZERO, lerpf(SCALE_RANGE, 18.0, _scale_in / SCALE_SECONDS), 0.0, TAU, 48, Color(1.0, 0.9, 0.5, 0.35), 2.0)
-	draw_circle(Vector2.ZERO, 18.0, Color(0.25, 0.18, 0.02))
-	draw_circle(Vector2.ZERO, 15.0, Color(1.0, 0.88, 0.45))
-	draw_string(ThemeDB.fallback_font, Vector2(-14, 6), "x2", HORIZONTAL_ALIGNMENT_CENTER, 28, 16, Color(0.25, 0.18, 0.02))
+	var near := 1.0 - _scale_in / SCALE_SECONDS
+	var reach := lerpf(24.0, SCALE_RANGE, near)
+	var dashes := 24
+	for i in dashes:
+		var from := TAU * i / dashes
+		draw_arc(Vector2.ZERO, reach, from, from + TAU / dashes * 0.6, 4, Color(Look.HOT, 0.25 + 0.5 * near), 2.5)

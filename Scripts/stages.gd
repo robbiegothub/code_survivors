@@ -95,6 +95,8 @@ const ALL := [
 			"hint": "When its two arrows line up, nothing gets through. Keep circling!",
 			"health": 18000,
 			"lesson": "A singular matrix squashes a whole plane onto a line. Its determinant is 0, and it can't be undone.",
+			"picture": "res://Assets/art/singular_matrix.svg",
+			"broken": "res://Assets/art/singular_matrix_broken.svg",
 		},
 	},
 	# Not built yet: shown on the stage selection screen only.

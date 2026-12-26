@@ -3,6 +3,7 @@ extends "res://Scripts/enemy.gd"
 # Four enemies in a square that spins as it closes in. One rotation moves all four corners
 # at once, the way a matrix moves every point of a shape.
 
+const Look := preload("res://Scripts/look.gd")
 const SPIN := 1.6             # radians per second
 const NEAR_RADIUS := 34.0     # the square tightens as it reaches the player
 const FAR_RADIUS := 90.0
@@ -64,8 +65,11 @@ func _leads() -> bool:
 func _wanted_velocity(_direction: Vector2) -> Vector2:
 	return ((corner_position() - global_position) * 10.0).limit_length(speed * 3.0)
 
+# Each one is a corner of the same frame, so all four turn together.
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, square.angle)
-	draw_rect(Rect2(-15, -15, 30, 30), Color(0.04, 0.12, 0.25))
-	draw_rect(Rect2(-12, -12, 24, 24), Color(0.45, 0.65, 1.0))
-	draw_arc(Vector2.ZERO, 7.0, 0.0, PI * 1.5, 16, Color(0.04, 0.12, 0.25), 3.0)
+	$Sprite2D.rotation = square.angle + corner * PI / 2.0
+	var next: Variant = square.members[(corner + 1) % 4] if square.members.size() == 4 else null
+	if is_instance_valid(next) and next.is_inside_tree() and not next._dead:
+		var to := to_local(next.global_position)
+		if to.length() < LOST:
+			draw_dashed_line(to.normalized() * 20.0, to - to.normalized() * 20.0, Color(Look.THREAT, 0.7), 3.0, 7.0)

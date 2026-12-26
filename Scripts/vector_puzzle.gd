@@ -10,6 +10,8 @@ extends Node2D
 signal said(title: String, hint: String)
 signal acted(what: String)  # open, step_a, step_b, refuse, solve, new_arrow or pick_up
 
+const Look := preload("res://Scripts/look.gd")
+const KeyStyle := preload("res://Scripts/key_style.gd")
 const AoeFlash := preload("res://Scripts/aoe_flash.gd")
 
 const CELL := 36.0
@@ -22,8 +24,8 @@ const PADS := [                          # beside the grid, so all of it stays i
 	{ "arrow": 1, "step": 1, "at": Vector2(215, 70) },
 ]
 const NAMES := ["a", "b"]
-const COLORS := [Color(0.75, 0.65, 1.0), Color(0.4, 0.95, 0.75)]
-const TARGET_COLOR := Color(1.0, 0.6, 0.35)
+const COLORS := [Color("73bfff"), Color("ffcf7a")]  # blue and yellow stay apart for color blind players
+const TARGET_COLOR := Look.MINT
 const OPEN_DISTANCE := 420.0             # how far from the player a new grid appears
 const TRIES_BEFORE_SWAP := 3
 const PICKUP_RADIUS := 50.0
@@ -157,78 +159,107 @@ func _pad_under_player() -> int:
 func _sum_text() -> String:
 	return "%da %s %db" % [counts[0], "-" if counts[1] < 0 else "+", absi(counts[1])]
 
-# --- Drawing (placeholder look) ---
+# --- Drawing ---
 
 # Grid coordinates have y pointing up, as in maths.
 func _spot(cell: Vector2i) -> Vector2:
 	return Vector2(cell.x, -cell.y) * CELL
 
+# A screen in the board, with a key on each side of it for every step you can take.
 func _draw() -> void:
 	if not is_open:
 		return
-	var half := Vector2(GRID) * CELL + Vector2.ONE * 14.0
-	draw_rect(Rect2(-half, half * 2.0), Color(0.04, 0.07, 0.1, 0.88))
+	var half := Vector2(GRID) * CELL + Vector2.ONE * 16.0
+	for i in PADS.size():  # wires from the keys to the screen
+		var at: Vector2 = PADS[i]["at"]
+		for lane in [-8.0, 0.0, 8.0]:
+			draw_line(at + Vector2(0, lane), Vector2(signf(at.x) * half.x, at.y + lane), Color(COLORS[PADS[i]["arrow"]], 0.55), 2.5)
+	draw_style_box(Look.panel(Color(Look.INK, 0.94), Look.EDGE, 3, 14), Rect2(-half, half * 2.0))
 	for x in range(-GRID.x, GRID.x + 1):
-		draw_line(_spot(Vector2i(x, -GRID.y)), _spot(Vector2i(x, GRID.y)), Color(1, 1, 1, 0.35 if x == 0 else 0.13), 1.5)
+		draw_line(_spot(Vector2i(x, -GRID.y)), _spot(Vector2i(x, GRID.y)), Color(Look.DIM, 0.75 if x == 0 else 0.22), 2.0 if x == 0 else 1.5)
 	for y in range(-GRID.y, GRID.y + 1):
-		draw_line(_spot(Vector2i(-GRID.x, y)), _spot(Vector2i(GRID.x, y)), Color(1, 1, 1, 0.35 if y == 0 else 0.13), 1.5)
+		draw_line(_spot(Vector2i(-GRID.x, y)), _spot(Vector2i(GRID.x, y)), Color(Look.DIM, 0.75 if y == 0 else 0.22), 2.0 if y == 0 else 1.5)
+	_draw_sum(self, 1.0)
 
+	for i in PADS.size():
+		var pad: Dictionary = PADS[i]
+		var down := i == _on_pad
+		var color: Color = COLORS[pad["arrow"]]
+		var key := KeyStyle.new()
+		key.face = Color("4a6b76") if down else Color("34505a")
+		key.side = Color("253c45")
+		key.front = Color("172830")
+		key.pressed = down
+		var box := Rect2(pad["at"] - Vector2(36, 34), Vector2(72, 72))
+		draw_style_box(key, box)
+		var middle: Vector2 = pad["at"] + Vector2(0, 5 if down else 0)
+		_draw_text(self, middle + Vector2(0, -14), ("+" if pad["step"] > 0 else "-") + NAMES[pad["arrow"]], 22, color)
+		# Which way this step goes.
+		var way: Vector2 = Vector2(arrows[pad["arrow"]].x, -arrows[pad["arrow"]].y).normalized() * 15.0 * pad["step"]
+		draw_arrow(self, middle + Vector2(0, 11) - way, middle + Vector2(0, 11) + way, pad["arrow"])
+	var text := Rect2(-52, half.y + 8, 104, 30)
+	draw_style_box(Look.panel(Color(Look.INK, 0.94), Look.EDGE, 2, 8), text)
+	_draw_text(self, text.get_center() + Vector2(0, -1), _sum_text(), 20, Look.BONE)
+
+# The target, and the steps taken so far.
+func _draw_sum(on: Node2D, alpha: float) -> void:
+	var edge := Color(Look.INK, floorf(alpha))  # a faint copy has no outlines, or it would dull the one below
 	var target := _spot(rounds[solved]["target"])
-	draw_arc(target, 13.0, 0.0, TAU, 28, TARGET_COLOR, 3.5)
-	draw_circle(target, 4.0, TARGET_COLOR)
+	for turn in 4:
+		var corner: PackedVector2Array = []
+		for point: Vector2 in [Vector2(5, -14), Vector2(10, -14), Vector2(14, -10), Vector2(14, -5)]:
+			corner.append(target + point.rotated(turn * PI / 2.0))
+		on.draw_polyline(corner, edge, 7.0)
+		on.draw_polyline(corner, Color(TARGET_COLOR, alpha), 3.5)
+	on.draw_colored_polygon([target + Vector2(0, -5), target + Vector2(5, 0), target + Vector2(0, 5), target + Vector2(-5, 0)], Color(TARGET_COLOR, alpha))
 
 	var from := Vector2i.ZERO
 	for arrow in 2:
 		var step: Vector2i = arrows[arrow] * signi(counts[arrow])
 		for i in absi(counts[arrow]):
-			_draw_arrow(self, _spot(from), _spot(from + step), arrow)
+			draw_arrow(on, _spot(from), _spot(from + step), arrow, 1.0, alpha, alpha == 1.0)
 			from += step
-	draw_circle(_spot(tip()), 6.0, Color.WHITE)
+	on.draw_circle(_spot(tip()), 8.0, edge)
+	on.draw_circle(_spot(tip()), 5.5, Color(Look.BONE, alpha))
 
-	for i in PADS.size():
-		var pad: Dictionary = PADS[i]
-		var color: Color = COLORS[pad["arrow"]]
-		draw_circle(pad["at"], PAD_RADIUS, Color(0.04, 0.07, 0.1, 0.88))
-		draw_arc(pad["at"], PAD_RADIUS, 0.0, TAU, 40, color, 5.0 if i == _on_pad else 2.5)
-		_draw_text(self, pad["at"] + Vector2(0, -8), ("+" if pad["step"] > 0 else "-") + NAMES[pad["arrow"]], 20, color)
-		# Which way this step goes.
-		var way: Vector2 = Vector2(arrows[pad["arrow"]].x, -arrows[pad["arrow"]].y).normalized() * 13.0 * pad["step"]
-		_draw_arrow(self, pad["at"] + Vector2(0, 14) - way, pad["at"] + Vector2(0, 14) + way, pad["arrow"])
-	_draw_text(self, Vector2(0, half.y + 22), _sum_text(), 20, Color.WHITE)
-
-# a is a solid line and b a dashed one, so they don't depend on colour.
-func _draw_arrow(on: Node2D, from: Vector2, to: Vector2, arrow: int) -> void:
-	var color: Color = COLORS[arrow]
+# a is a solid line and b a dashed one, so they don't depend on colour. The boss draws its
+# two arrows with this as well.
+static func draw_arrow(on: Node2D, from: Vector2, to: Vector2, arrow: int, size := 1.0, alpha := 1.0, outlined := true) -> void:
+	var color := Color(COLORS[arrow], alpha)
 	var forward := from.direction_to(to)
-	var neck := to - forward * 9.0
+	var neck := to - forward * 10.0 * size
+	var side := forward.orthogonal() * 7.0 * size
+	if outlined:
+		on.draw_line(from, neck, Color(Look.INK, alpha), 8.0 * size)
+		on.draw_colored_polygon([to + forward * 3.5 * size, neck + side * 1.45 - forward * 1.8 * size, neck - side * 1.45 - forward * 1.8 * size], Color(Look.INK, alpha))
 	if arrow == 0:
-		on.draw_line(from, neck, color, 4.0)
+		on.draw_line(from, neck, color, 4.5 * size)
 	else:
-		on.draw_dashed_line(from, neck, color, 4.0, 6.0)
-	on.draw_colored_polygon([to, neck + forward.orthogonal() * 7.0, neck - forward.orthogonal() * 7.0], color)
+		on.draw_dashed_line(from, neck, color, 4.5 * size, 6.0 * size)
+	on.draw_colored_polygon([to, neck + side, neck - side], color)
 
 func _draw_text(on: Node2D, middle: Vector2, text: String, size: int, color: Color) -> void:
 	var at := middle + Vector2(-100, size * 0.35)
-	on.draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 200, size, 6, Color(0.02, 0.04, 0.06))
+	on.draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 200, size, 6, Look.INK)
 	on.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 200, size, color)
 
-# The new arrow, and a pointer at the edge of the screen to whatever is out of sight.
+# Above the enemies: a faint copy of the sum, so a crowd can't hide it, the new arrow, and
+# a pointer at the edge of the screen to whatever is out of sight.
 func _draw_marker() -> void:
 	if not is_open:
 		return
+	_draw_sum(_marker, 0.45)
 	if new_arrow_at != null:
 		var at := to_local(new_arrow_at)
-		var way: Vector2 = Vector2(rounds[solved]["swap"].x, -rounds[solved]["swap"].y).normalized() * 20.0
-		_marker.draw_circle(at, 34.0, Color(0.04, 0.07, 0.1, 0.88))
-		_marker.draw_arc(at, 34.0, 0.0, TAU, 40, COLORS[1], 3.0)
-		_draw_arrow(_marker, at - way, at + way, 1)
+		var way: Vector2 = Vector2(rounds[solved]["swap"].x, -rounds[solved]["swap"].y).normalized() * 21.0
+		_marker.draw_style_box(Look.panel(Color(Look.INK, 0.9), COLORS[1], 3, 14), Rect2(at - Vector2.ONE * 34.0, Vector2.ONE * 68.0))
+		draw_arrow(_marker, at - way, at + way, 1, 1.2)
 	var goal: Vector2 = new_arrow_at if new_arrow_at != null else global_position
 	var screen: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
-	var inside := screen.grow(-MARKER_MARGIN)
+	var inside := screen.grow(-MARKER_MARGIN).grow_side(SIDE_TOP, -30.0)  # clear of the kill counter
 	if inside.has_point(goal):
 		return
 	var spot := to_local(goal.clamp(inside.position, inside.end))
 	var forward := spot.direction_to(to_local(goal))
-	_marker.draw_circle(spot, 26.0, Color(0.04, 0.07, 0.1, 0.88))
-	_marker.draw_arc(spot, 26.0, 0.0, TAU, 32, TARGET_COLOR, 3.0)
-	_marker.draw_colored_polygon([spot + forward * 16.0, spot - forward * 9.0 + forward.orthogonal() * 11.0, spot - forward * 9.0 - forward.orthogonal() * 11.0], TARGET_COLOR)
+	_marker.draw_style_box(Look.panel(Color(Look.INK, 0.9), TARGET_COLOR, 3, 12), Rect2(spot - Vector2.ONE * 26.0, Vector2.ONE * 52.0))
+	_marker.draw_colored_polygon([spot + forward * 16.0, spot - forward * 9.0 + forward.orthogonal() * 12.0, spot - forward * 4.0, spot - forward * 9.0 - forward.orthogonal() * 12.0], TARGET_COLOR)

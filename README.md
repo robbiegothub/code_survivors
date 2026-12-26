@@ -6,7 +6,7 @@ It's made for people who have never written code. The blocks and upgrades you co
 
 ![The player surrounded by enemies while the weapon fires](docs/screenshots/battle.png)
 
-The game is in development. Three stages are playable. The third one still has placeholder art.
+The game is in development. Three stages are playable.
 
 ## How to play
 
