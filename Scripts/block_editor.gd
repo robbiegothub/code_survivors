@@ -20,6 +20,9 @@ const CATEGORY_ORDER := [
 	{ "id": &"verb", "label": "Actions" },
 ]
 
+# Blocks that start a program. Only the first of each type runs (WeaponProgram.find_hat).
+const HAT_TYPES := [&"on_fire_tick", &"on_kill", &"on_take_damage"]
+
 var graph: GraphEdit
 var _status: Label
 var _error_panel: PanelContainer
@@ -28,6 +31,9 @@ var _category_menus: Dictionary = {}   # category id -> MenuButton
 var _category_types: Dictionary = {}   # category id -> Array of types currently in its popup
 var _wc: WeaponController
 var _id_counter := 0
+var _place_counter := 0
+var _unapplied_dialog: ConfirmationDialog
+var _opened_signature: Array = []      # the program as it was when the editor opened
 
 func _init() -> void:
 	# Process (and accept input) even while the game is paused.
@@ -44,7 +50,7 @@ func setup(weapon_controller: WeaponController) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_block_editor"):
 		if visible:
-			_close()
+			_request_close()
 		elif not SceneManager.is_overlay_open(self):
 			open()
 		get_viewport().set_input_as_handled()
@@ -119,6 +125,17 @@ func _build_ui() -> void:
 	_error_panel.visible = false
 	vbox.add_child(_error_panel)
 
+	# Asked when closing with changes that were never applied. Cancel keeps editing.
+	_unapplied_dialog = ConfirmationDialog.new()
+	_unapplied_dialog.title = "Unapplied changes"
+	_unapplied_dialog.dialog_text = "Your weapon hasn't been updated with these changes."
+	_unapplied_dialog.ok_button_text = "Apply & Close"
+	_unapplied_dialog.cancel_button_text = "Keep Editing"
+	_unapplied_dialog.add_button("Discard", false, "discard")
+	_unapplied_dialog.confirmed.connect(_on_apply)
+	_unapplied_dialog.custom_action.connect(_on_unapplied_dialog_action)
+	add_child(_unapplied_dialog)
+
 # How many of `type` are still free to place (owned minus already in the graph).
 func _available(type: StringName) -> int:
 	return BlockCatalog.get_owned(type) - _count_in_graph(type)
@@ -178,10 +195,34 @@ func open() -> void:
 		push_warning("BlockEditor opened without a weapon controller; call setup() first.")
 		return
 	_populate(_wc.get_program())  # populate first so the palette can count placed blocks
+	_opened_signature = _signature(_build_program_from_graph())
 	_rebuild_palette()
 	_refresh_errors()
 	get_tree().paused = true
 	visible = true
+
+# Close, but check first if that would throw away changes.
+func _request_close() -> void:
+	if _signature(_build_program_from_graph()) == _opened_signature:
+		_close()
+	else:
+		_unapplied_dialog.popup_centered()
+
+func _on_unapplied_dialog_action(action: StringName) -> void:
+	if action == &"discard":
+		_unapplied_dialog.hide()
+		_close()
+
+# What the program does, as comparable data. Ignores block positions and the order of
+# blocks and wires, so only changes that affect the weapon count as unapplied.
+func _signature(program: WeaponProgram) -> Array:
+	var parts: Array = []
+	for node in program.nodes:
+		parts.append("%s %s %s" % [node.id, node.type, node.params])
+	for c in program.connections:
+		parts.append(str(c))
+	parts.sort()
+	return parts
 
 func _close() -> void:
 	get_tree().paused = false
@@ -232,13 +273,20 @@ func _validate() -> Array:
 	for node in _overbudget_loops(program, budget):
 		var sp := BlockCatalog.get_spec(node.type)
 		msgs.append("%s is nested too deep for your %s budget and won't run" % [sp["display_name"], label])
+
+	# Rule 3: extra copies of an event block, whose chains never run.
+	for hat_type in HAT_TYPES:
+		var count := _count_in_graph(hat_type)
+		if count > 1:
+			var hat_spec := BlockCatalog.get_spec(hat_type)
+			msgs.append("%s: you placed %d, but only the first one placed will run" % [hat_spec["display_name"], count])
 	return msgs
 
 # Loop nodes whose nesting depth meets/exceeds the budget (so the interpreter skips them).
 func _overbudget_loops(program: WeaponProgram, budget: int) -> Array:
 	var over: Array = []
 	var visited: Dictionary = {}
-	for hat_type in [&"on_fire_tick", &"on_kill", &"on_take_damage"]:
+	for hat_type in HAT_TYPES:
 		var hat := program.find_hat(hat_type)
 		if hat != null:
 			_walk_exec(program, program.get_exec_target(hat.id, &"next"), 0, budget, visited, over)
@@ -280,13 +328,16 @@ func _populate(program: WeaponProgram) -> void:
 
 func _build_program_from_graph() -> WeaponProgram:
 	var prog := WeaponProgram.new()
-	for child in graph.get_children():
-		if child is GraphNode:
-			var t: StringName = child.get_meta("block_type")
-			var params := {}
-			if child.has_meta("value_spin"):
-				params["value"] = int((child.get_meta("value_spin") as SpinBox).value)
-			prog.add_node(BlockNode.new(StringName(child.name), t, params, child.position_offset))
+	# GraphEdit moves a clicked block to the end of its children, so go by the order the
+	# blocks were placed. That order decides which of two identical event blocks runs.
+	var blocks := graph.get_children().filter(func(child: Node) -> bool: return child is GraphNode)
+	blocks.sort_custom(func(a: Node, b: Node) -> bool: return a.get_meta("place_order") < b.get_meta("place_order"))
+	for gn in blocks:
+		var t: StringName = gn.get_meta("block_type")
+		var params := {}
+		if gn.has_meta("value_spin"):
+			params["value"] = int((gn.get_meta("value_spin") as SpinBox).value)
+		prog.add_node(BlockNode.new(StringName(gn.name), t, params, gn.position_offset))
 	for c in graph.get_connection_list():
 		var from_id: StringName = c["from_node"]
 		var to_id: StringName = c["to_node"]
@@ -304,6 +355,8 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 	gn.title = spec["display_name"]
 	gn.position_offset = block.position
 	gn.set_meta("block_type", block.type)
+	_place_counter += 1
+	gn.set_meta("place_order", _place_counter)
 
 	# Removable blocks get a visible "x" in their title bar that returns them to the
 	# palette. (The Delete key on a selected node does the same thing.)

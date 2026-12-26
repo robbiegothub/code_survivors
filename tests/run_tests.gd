@@ -31,6 +31,8 @@ func _run() -> void:
 	await _test_level_up_picks()
 	await _test_while_cap()
 	await _test_overlays()
+	await _test_duplicate_event_warning()
+	await _test_unapplied_changes()
 	await _test_death()
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
@@ -111,6 +113,70 @@ func _test_overlays() -> void:
 	await _press(KEY_B)
 	await _press(KEY_B)
 	_check("B can't unpause the level-up screen", level_up.visible and get_tree().paused, true)
+
+func _test_duplicate_event_warning() -> void:
+	await _fresh_run()
+	BlockCatalog.apply_grant(&"on_kill")
+	BlockCatalog.apply_grant(&"on_kill")
+	editor.open()
+	editor._add_block(&"on_kill")
+	_check("one On Kill gives no warning", editor._error_panel.visible, false)
+	editor._add_block(&"on_kill")
+	_check("a second On Kill gives a warning", "On Kill: you placed 2" in editor._error_label.text, true)
+
+	var hats: Array = editor.graph.get_children().filter(
+		func(c: Node) -> bool: return c is GraphNode and c.get_meta("block_type") == &"on_kill")
+	var first_id := StringName(hats[0].name)
+	hats[0].raise_request.emit()  # what clicking a block does
+	_check("clicking a block doesn't change which On Kill runs",
+		editor._build_program_from_graph().find_hat(&"on_kill").id, first_id)
+	editor._on_apply()
+	editor.open()
+	_check("reopening doesn't change it either",
+		editor._build_program_from_graph().find_hat(&"on_kill").id, first_id)
+	editor._delete_node(editor.graph.get_node(NodePath(first_id)))
+	_check("removing the extra clears the warning", editor._error_panel.visible, false)
+
+func _test_unapplied_changes() -> void:
+	await _fresh_run()
+	BlockCatalog.apply_grant(&"number")
+	var dialog: ConfirmationDialog = editor._unapplied_dialog
+	var before := weapon.get_program()
+
+	editor.open()
+	(editor.graph.get_node(^"shoot") as GraphNode).position_offset += Vector2(50, 0)
+	await _press(KEY_B)
+	_check("only moving a block closes without asking", editor.visible or dialog.visible, false)
+
+	editor.open()
+	editor._add_block(&"number")
+	await _press(KEY_B)
+	_check("closing with changes asks first", editor.visible and dialog.visible and get_tree().paused, true)
+	dialog.get_cancel_button().pressed.emit()
+	await get_tree().process_frame  # Godot hides a cancelled dialog at the end of the frame
+	_check("Keep Editing stays in the editor", editor.visible and not dialog.visible, true)
+	_check("Keep Editing keeps the changes", editor._count_in_graph(&"number"), 1)
+
+	await _press(KEY_B)
+	dialog.custom_action.emit(&"discard")
+	_check("Discard closes and resumes", editor.visible or dialog.visible or get_tree().paused, false)
+	_check("Discard leaves the weapon alone", weapon.get_program(), before)
+
+	editor.open()
+	editor._add_block(&"number")
+	await _press(KEY_B)
+	dialog.get_ok_button().pressed.emit()
+	_check("Apply & Close closes and resumes", editor.visible or dialog.visible or get_tree().paused, false)
+	_check("Apply & Close updates the weapon", weapon.get_program().find_hat(&"number") != null, true)
+
+	# A changed number is a change too, once it's part of the applied program.
+	editor.open()
+	for block in editor.graph.get_children():
+		if block.has_meta("value_spin"):
+			block.get_meta("value_spin").value = 3
+	await _press(KEY_B)
+	_check("changing a number asks first", dialog.visible, true)
+	dialog.hide()
 
 func _test_death() -> void:
 	await _fresh_run()
