@@ -45,7 +45,7 @@ In the first stage, Coding, the boss arrives after 10 minutes. On the way you'll
 - **Race Conditions**, fast pairs that rush you from opposite sides
 - **Firewalls**, which block shots from the front
 
-The boss is the **Infinite Loop**. It repeats the same attacks, and at the end of each loop it heals the damage you did during it. Destroy the green exit that circles it to break the loop, then attack while it's stunned.
+The boss is the **Infinite Loop**. It repeats the same attacks, and at the end of each loop it heals the damage you did during it. Destroy the glowing exit that circles it to break the loop, then attack while it's stunned.
 
 ![The Infinite Loop boss with its glowing exit open](docs/screenshots/boss.png)
 
