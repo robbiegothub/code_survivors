@@ -10,6 +10,8 @@ const MAX_STEPS := 2000      # total statements per tick; bounds loops/recursion
 const MAX_AMOUNT := 1000.0   # largest quantity any action accepts
 const MAX_RESULT := 100.0    # arithmetic and x stay within +/- this
 const MAX_DATA_DEPTH := 64   # guard against a pathological data graph
+const MAX_DATA_READS := 10000  # total values worked out per tick; any more read as unwired
+const RANDOM_TYPES := [&"random_enemy", &"coin_flip", &"one_in_n"]  # a new answer on every read
 
 # Control-flow signal raised by break/return and consumed up the call stack.
 const FLOW_NONE := 0
@@ -29,6 +31,9 @@ var _program: WeaponProgram
 var _wc: WeaponController
 var _steps := 0
 var _data_depth := 0
+var _data_reads := 0
+var _random_reads := 0
+var _known_values := {}  # node id -> value, while resolving one input of a statement
 var _loop_depth := 0
 var _flow := FLOW_NONE
 var _actions := 0  # actions done so far on this thread, i.e. how long it has taken
@@ -47,6 +52,7 @@ func run(event_type: StringName = &"on_fire_tick") -> int:
 	if hat == null:
 		return 0
 	_steps = 0
+	_data_reads = 0
 	_loop_depth = 0
 	_flow = FLOW_NONE
 	_actions = 0
@@ -182,12 +188,25 @@ func _resolve_input(node: BlockNode, input_port: StringName) -> Variant:
 		return null
 	return _eval_data(source["node"], source["port"])
 
+# One output can feed both inputs of the next block, so working out every read again would
+# double the work with each block in a chain. Nothing changes while a statement's input is
+# being resolved, so each value is worked out once, unless chance plays a part in it.
 func _eval_data(node: BlockNode, out_port: StringName) -> Variant:
-	if _data_depth >= MAX_DATA_DEPTH:
+	if _data_depth == 0:
+		_known_values.clear()
+	elif _known_values.has(node.id):
+		return _known_values[node.id]
+	if _data_depth >= MAX_DATA_DEPTH or _data_reads >= MAX_DATA_READS:
 		return null
+	_data_reads += 1
+	var random_before := _random_reads
+	if node.type in RANDOM_TYPES:
+		_random_reads += 1
 	_data_depth += 1
 	var result: Variant = _eval_data_inner(node, out_port)
 	_data_depth -= 1
+	if _random_reads == random_before:
+		_known_values[node.id] = result
 	return result
 
 func _eval_data_inner(node: BlockNode, _out_port: StringName) -> Variant:
