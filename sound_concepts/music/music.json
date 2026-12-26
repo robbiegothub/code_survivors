@@ -36,6 +36,24 @@
     "rmsDb": -18
   },
   {
+    "name": "worst_case_base",
+    "about": "The second boss with a small crowd: a heartbeat, a few plucks and a lot of space. The hero's motif struggles back, from two notes to all five.",
+    "seconds": 32,
+    "rmsDb": -23
+  },
+  {
+    "name": "worst_case_more",
+    "about": "Added as the crowd grows. The work piles up: copies of one small pattern each start later than the last, over key presses that count one, two, three, four.",
+    "seconds": 32,
+    "rmsDb": -25.5
+  },
+  {
+    "name": "worst_case_most",
+    "about": "Added when the crowd is large. Heavy and crowded: the bars of each phrase hold 1, 4, 9 and then 16 hits, the way the work of a slow algorithm grows.",
+    "seconds": 32,
+    "rmsDb": -21.1
+  },
+  {
     "name": "stage_alt",
     "about": "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
     "seconds": 32,

@@ -555,5 +555,95 @@
     "brightnessHz": 510,
     "offset": 0,
     "endsAt": 0
+  },
+  {
+    "name": "sort",
+    "about": "Five quick keys, each higher and stronger",
+    "seconds": 0.228,
+    "peakDb": -10.6,
+    "rmsDb": -22,
+    "brightnessHz": 600,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "binary_search",
+    "about": "Two tones close in by halves onto one note",
+    "seconds": 0.3,
+    "peakDb": -13.6,
+    "rmsDb": -22,
+    "brightnessHz": 520,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "hash_table",
+    "about": "One instant dry snap with a short body",
+    "seconds": 0.084,
+    "peakDb": -6.2,
+    "rmsDb": -22,
+    "brightnessHz": 298,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "shortest_path",
+    "about": "Small uneven electric hops, then a clean arrival",
+    "seconds": 0.299,
+    "peakDb": -11,
+    "rmsDb": -22,
+    "brightnessHz": 1028,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "swap",
+    "about": "Soft buzzy low-high answered by high-low",
+    "seconds": 0.146,
+    "peakDb": -18.2,
+    "rmsDb": -28,
+    "brightnessHz": 301,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "jump_mark",
+    "about": "Sharp sour double call, the second one flickering",
+    "seconds": 0.3,
+    "peakDb": -13.7,
+    "rmsDb": -22,
+    "brightnessHz": 947,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "jump",
+    "about": "Gritty landing thump that drops a sour step",
+    "seconds": 0.181,
+    "peakDb": -15.5,
+    "rmsDb": -24,
+    "brightnessHz": 492,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "kill_big",
+    "about": "Heavy crack, then a big body crumbles down",
+    "seconds": 0.418,
+    "peakDb": -8.9,
+    "rmsDb": -18,
+    "brightnessHz": 301,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_input",
+    "about": "Seven drops stack up, each lower and heavier",
+    "seconds": 0.9,
+    "peakDb": -5.1,
+    "rmsDb": -15,
+    "brightnessHz": 523,
+    "offset": 0,
+    "endsAt": 0
   }
 ]

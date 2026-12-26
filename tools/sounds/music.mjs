@@ -206,6 +206,8 @@ const KEY_UP = { tones: [{ hz: 980, decay: 0.006, level: 0.35 }], noise: { hz: 2
 const RELAY = { tones: [{ hz: 830, decay: 0.03, level: 0.4 }, { hz: 1370, decay: 0.022, level: 0.3 }], noise: { hz: 1500, decay: 0.01, level: 0.8, focus: 0.6 } };
 const CLOCK = { tones: [{ hz: 1720, decay: 0.012, level: 0.5 }], noise: { hz: 2600, decay: 0.004, level: 0.5 } };
 
+const TOM = { tones: [{ hz: 98, drop: 60, decay: 0.09, level: 1 }], noise: { hz: 480, decay: 0.03, level: 0.5 } };
+
 const DASH = { from: 250, to: 2000 };
 const RISER = { from: 300, to: 1900 };
 
@@ -329,6 +331,11 @@ const CHORDS = {
   G6: "B3 D4 E4 A4",
   D9: "C4 E4 F#4 A4",
   Esus: "B3 D4 E4 A4",
+  Am: "A3 C4 E4 A4",
+  F: "A3 C4 F4 A4",
+  Dm: "A3 D4 F4 A4",
+  Bb: "A#3 D4 F4 G4",
+  E7: "G#3 B3 D4 E4",
 };
 
 const barsOf = (text) => text.replaceAll("|", " ").trim().split(/\s+/);
@@ -589,6 +596,71 @@ const BROKEN_KICK = drums("x.....o.x....... x.....o.x....... x.....o.x....... x.
 const BROKEN_SPACEBAR = drums("....x.......x... ....x.......x..o ....x.......x... ....x.......x...");
 const BROKEN_KEYS = drums("o.o-o.o-o.o-o.o- o.o-o.o-o.o-ooo- o.o-o.o-o.o-o.o- o.o-o.o-o.o-....");
 
+// ---------------------------------------------------------------- Score: the worst case
+
+// The second boss gets stronger with the size of its crowd, n, so its music comes in three
+// layers that the game fades in as n grows. The B flat chord is a color no other track has.
+const WORST_CHORDS = "Am Am Am Am | F F Dm Dm | Am Am Bb Bb | Dm Dm E7 E7";
+
+// Small n: a heartbeat with room around it.
+const WORST_HEARTBEAT = melody(0.25, `
+  A1! . . A1? . . . . . . . . . . . . | A1! . . A1? . . . . . . . . E2? . . . | A1! . . A1? . . . . . . . . . . . . | A1! . . A1? . . . . G1? . . . A1? . . .
+  | F1! . . F1? . . . . . . . . . . . . | F1! . . F1? . . . . . . . . C2? . . . | D2! . . D2? . . . . . . . . . . . . | D2! . . D2? . . . . A1? . . . D2? . . .
+  | A1! . . A1? . . . . . . . . . . . . | A1! . . A1? . . . . . . . . E2? . . . | A#1! . . A#1? . . . . . . . . . . . . | A#1! . . A#1? . . . . F1? . . . A#1? . . .
+  | D2! . . D2? . . . . . . . . . . . . | D2! . . D2? . . . . . . . . A1? . . . | E1! . . E1? . . . . . . . . . . . . | E1! . . E1? . . . . B1? . . . E1? . . .`);
+
+// The hero's motif struggles: two notes, then three, then a wrong fourth, and at last all five.
+const WORST_MOTIF = melody(0.25, `
+  . . . . A4 - - E5! - - - - . . . . | . . . . . . . . . . . . . . . . | . . . . A4 - - E5! - - D5 - - - . . | . . . . . . . . . . . . . . . .
+  | . . . . A4 - - E5! - - D5 - C5 - - - | - - . . . . . . . . . . . . . . | . . . . D5 - - A5! - - G5 - E5 - - - | F5 - - - - - . . . . . . . . . .
+  | . . . . A4 - - E5! - - D5 - B4 - C5! - | - - - - - - - - . . . . . . . . | . . . . . . . . D5 - - F5 - - - - | A5 - - - - - F5 - - - - - . . . .
+  | . . . . D5 - - A5! - - G5 - E5 - F5! - | - - - - - - - - . . . . . . . . | . . . . E5 - - B5! - - - - . . . . | G#5 - - - - - - - . . . . . . . .`);
+const WORST_PLUCKS = arpeggio(WORST_CHORDS, [
+  "..............0.", "2.....1.....0...", "..............1.", "2.....0.....1...",
+  "..............0.", "..2...1.....0...", "..............1.", "......2.....0...",
+  "..............0.", "....2.1.....0...", "2...1...........", "............0...",
+  "..............0.", "....2.1.....0...", "..............1.", "......2.1...0...",
+], 0);
+const WORST_CLOCK = drums("....o.......o... ....o.......o.-. ".repeat(8));
+
+// More: the work piles up. Every copy plays the same small pattern, but each one starts
+// later than the last. A new copy joins in the second and third four bars.
+const WORST_PATTERN = "0..2.1..0..2.3..";
+const lateCopy = (steps, up, silentBars) => arpeggio(WORST_CHORDS, Array.from({ length: 16 }, (_, bar) =>
+  bar < silentBars ? REST : WORST_PATTERN.slice(-steps) + WORST_PATTERN.slice(0, -steps)), up);
+
+// One press, then two, then three, then four: an inner loop that runs longer each time.
+const WORST_KEYS = drums("x...xo..xoo.xooo ".repeat(16));
+const WORST_KICK = drums(`
+  x.........o..... x.........o..o.. x.........o..... x.....o...o..o..`.repeat(4));
+const WORST_SPACEBAR = drums("........x....... ........x......o ........x....... ........x..o.o.o ".repeat(4));
+const WORST_RELAY = drums("......o......... ..............o. ......o......... ...o..........oo ".repeat(4));
+
+// Large n: the bars of each phrase hold 1, 4, 9 and 16 notes. That's n times n, the way the
+// work of a slow algorithm grows: doubling n means four times as much to do.
+const WORST_SQUARES = barsOf(WORST_CHORDS).flatMap((name, bar) => {
+  const n = bar % 4 + 1;
+  return Array.from({ length: n * n }, (_, i) => ({
+    beat: bar * BEATS_PER_BAR + Math.floor((i * 16) / (n * n)) / 4, beats: 0.25,
+    note: CHORDS[name].split(" ")[i % 4], level: (i === 0 ? 0.8 : 0.5 + 0.25 * i / (n * n)) + bar * 0.015,
+  }));
+});
+
+// The crowd fills more of each bar as the loop goes on.
+const WORST_CROWD = arpeggio(WORST_CHORDS, [
+  "0...2...1...3...", "0...2...1...3...", "0...2...1...3.2.", "0...2.1.3...2.1.",
+  "0.2.1.3.0.2.1.3.", "0.2.1.3.0.2.1.3.", "0.2.1.3.0.2.1.32", "0.2.1.3.0.213.21",
+  "0.210.210.210.21", "0.210.210.210.21", "0.210.210.210.21", "0.210.2103210321",
+  "0123012301230123", "0123012301230123", "0123012301230123", "0123012301230123",
+]);
+const WORST_GRIND = WORST_HEARTBEAT.filter((note) => note.beat % 4 === 0).flatMap(({ beat, note }) =>
+  [..."x.oxo.oxx.oxo.oo"].flatMap((hit, i) => (hit === "." ? [] :
+    { beat: beat + i / 4, beats: 0.2, note: octaves(note, 1), level: hit === "x" ? 0.9 : 0.6 })));
+const WORST_PRESSING = barsOf(WORST_CHORDS).flatMap((name, bar) => CHORDS[name].split(" ").map((note) =>
+  ({ beat: bar * 4, beats: 3.6, note, level: 0.6 + bar * 0.02 })));
+const WORST_CLIMB = melody(4, "A4 | - | C5 | - | C5 | - | D5 | - | E5 | - | F5 | - | A5 | - | G#5 | -");
+const WORST_BOOM = drums("x............... ................ ".repeat(8));
+
 // ---------------------------------------------------------------- Score: the other directions
 
 // Menu: a soft piano in a large, empty room.
@@ -723,6 +795,44 @@ const TRACKS = {
       { name: "keys", play: strike, sound: KEY_DOWN, notes: BROKEN_KEYS, level: 0.22, room: 0.1 },
     ],
   },
+  worst_case_base: {
+    beats: 64,
+    parts: [
+      { name: "heartbeat", play: synth, sound: { ...BASS, decay: 0.3, sustain: 0.3 }, notes: WORST_HEARTBEAT, level: 0.28, room: 0.1 },
+      { name: "motif", play: bell, sound: WARM_BELL, notes: WORST_MOTIF, level: 0.125, room: 0.5, echo: 0.35 },
+      { name: "body", play: synth, sound: SINGING, notes: WORST_MOTIF, level: 0.07, room: 0.4, echo: 0.2 },
+      { name: "plucks", play: synth, sound: PLUCK, notes: WORST_PLUCKS, level: 0.24, room: 0.4, echo: 0.35 },
+      { name: "pad", play: synth, sound: PAD, notes: pads(WORST_CHORDS), level: 0.05, room: 0.6, cutBelow: 260 },
+      { name: "clock", play: strike, sound: CLOCK, notes: WORST_CLOCK, level: 0.12, room: 0.4 },
+    ],
+  },
+  worst_case_more: {
+    beats: 64,
+    kicks: WORST_KICK,
+    parts: [
+      { name: "first copy", play: synth, sound: PLUCK, notes: lateCopy(0, 0, 0), level: 0.24, room: 0.15, dip: 0.3 },
+      { name: "second copy", play: string, sound: MUTED_STRING, notes: lateCopy(3, 1, 0), level: 0.22, room: 0.2, dip: 0.3 },
+      { name: "third copy", play: synth, sound: PLUCK, notes: lateCopy(6, 1, 4), level: 0.19, room: 0.2, dip: 0.3 },
+      { name: "fourth copy", play: string, sound: MUTED_STRING, notes: lateCopy(9, 0, 8), level: 0.2, room: 0.2, dip: 0.3 },
+      { name: "kick", play: strike, sound: KICK, notes: WORST_KICK, level: 0.15 },
+      { name: "spacebar", play: strike, sound: SPACEBAR, notes: WORST_SPACEBAR, level: 0.2, room: 0.25 },
+      { name: "keys", play: strike, sound: KEY_DOWN, notes: WORST_KEYS, level: 0.18, room: 0.12 },
+      { name: "relay", play: strike, sound: RELAY, notes: WORST_RELAY, level: 0.18, room: 0.3 },
+    ],
+  },
+  worst_case_most: {
+    beats: 64,
+    kicks: WORST_KICK,
+    parts: [
+      { name: "grind", play: synth, sound: DRIVEN_BASS, notes: WORST_GRIND, level: 0.33, dip: 0.4 },
+      { name: "squares", play: synth, sound: TRAP, notes: WORST_SQUARES, level: 0.25, room: 0.2, dip: 0.2 },
+      { name: "toms", play: strike, sound: TOM, notes: WORST_SQUARES, level: 0.11, room: 0.15 },
+      { name: "crowd", play: synth, sound: PULSE, notes: WORST_CROWD, level: 0.36, room: 0.2, dip: 0.3 },
+      { name: "pressing", play: synth, sound: { ...TENSE_PAD, attack: 0.25 }, notes: WORST_PRESSING, level: 0.15, room: 0.25, dip: 0.5, cutBelow: 220 },
+      { name: "climb", play: synth, sound: { ...SINGING, attack: 0.4, release: 0.4 }, notes: WORST_CLIMB, level: 0.12, room: 0.5, dip: 0.3 },
+      { name: "boom", play: strike, sound: BOOM, notes: WORST_BOOM, level: 0.13, room: 0.2 },
+    ],
+  },
   stage_alt: {
     beats: 64,
     kicks: CLOCKWORK_KICK,
@@ -823,6 +933,7 @@ const SETS = [
   { names: ["stage_base", "stage_beat", "stage_lead"], loudness: -20 },
   { names: ["boss"], loudness: -18 },
   { names: ["boss_broken"], loudness: -18 },
+  { names: ["worst_case_base", "worst_case_more", "worst_case_most"], loudness: -18 },
   { names: ["stage_alt"], loudness: -20 },
   { names: ["menu_alt"], loudness: -22 },
 ];
@@ -834,6 +945,9 @@ const ABOUT = {
   stage_lead: "The third layer: quick glassy arpeggios and a melody that answers the plucks of the first layer. It rests often, to leave room for thinking.",
   boss: "Obsessive and climbing. The hero's motif is stuck on its first four notes and pushed higher at every attack. Warm bells enter when the exit opens, and just before the end it's wound back to the start.",
   boss_broken: "Release. The motif finally reaches its fifth note, then climbs through new chords for the 8 seconds that the boss is stunned.",
+  worst_case_base: "The second boss with a small crowd: a heartbeat, a few plucks and a lot of space. The hero's motif struggles back, from two notes to all five.",
+  worst_case_more: "Added as the crowd grows. The work piles up: copies of one small pattern each start later than the last, over key presses that count one, two, three, four.",
+  worst_case_most: "Added when the crowd is large. Heavy and crowded: the bars of each phrase hold 1, 4, 9 and then 16 hits, the way the work of a slow algorithm grows.",
   stage_alt: "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
   menu_alt: "A quieter menu: a soft piano in a large, empty room, playing the same motif slowly with no beat at all.",
 };

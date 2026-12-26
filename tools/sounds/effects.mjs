@@ -852,5 +852,116 @@ sound("pause", 0.3, -22, "Two soft falling notes, the second muffled", () =>
     [filter(bell(note("A4"), 0.045, 0.4), "low", 700), 0.9, 0.085],
   ), 0.18, 0.14));
 
+// ---------- Stage 2: Algorithms ----------
+
+// A sorted row: every key is higher and stronger than the one before.
+sound("sort", 0.3, -22, "Five quick keys, each higher and stronger", () =>
+  room(mix(...["A3", "D4", "G4", "C5", "E5"].flatMap((name, i) => [
+    [key(1.4 - 0.2 * i, 0.003), 0.3 * 1.33 ** i, i * 0.025],
+    [struck([[note(name), 1, 0.011], [note(name) * 2, 0.3, 0.006]]), 0.3 * 1.33 ** i, i * 0.025],
+  ])), 0.1, 0.07));
+
+// A real binary search. Each step moves one end to the middle, so the gap halves: 32, 16, 8, 4, 2 semitones.
+sound("binary_search", 0.3, -22, "Two tones close in by halves onto one note", () => {
+  const semitones = (n) => note("A4") * 2 ** (n / 12);
+  const step = 0.02;
+  const tone = (n) => mix(
+    [osc(0.06, semitones(n), fall(0.014, 0.0015)), 1],
+    [osc(0.06, semitones(n) * 2, fall(0.006, 0.0015)), 0.2],
+  );
+  return room(mix(
+    ...[[-11, 21], [-11, 5], [-3, 5], [-3, 1], [-1, 1]].flatMap(([low, high], i) => [
+      [touch(0.0015, 2200), 0.4, i * step],
+      [tone(low), 0.6, i * step],
+      [tone(high), 0.45, i * step],
+    ]),
+    [key(0.9, 0.003), 0.7, 5 * step],
+    [bell(note("A4"), 0.032, 0.8, 0.0015), 0.95, 5 * step],
+  ), 0.12, 0.1);
+});
+
+// No searching at all: one snap and it's there.
+sound("hash_table", 0.14, -22, "One instant dry snap with a short body", () =>
+  mix(
+    [touch(0.002, 2800), 0.9],
+    [struck([[note("A3"), 1, 0.014], [note("E5"), 0.7, 0.012], [1980, 0.35, 0.004]]), 1],
+  ));
+
+// Lightning finds its way: uneven hops, where a longer hop sounds lower, then a clean arrival.
+sound("shortest_path", 0.4, -22, "Small uneven electric hops, then a clean arrival", () => {
+  const hop = (seconds) => mix(
+    [touch(0.002, 2400), 0.8],
+    [arc(seconds, gate(seconds, 0.002), 1200, 1600), 0.6],
+    [filter(osc(seconds, ramp(30 / seconds, 14 / seconds, seconds), gate(seconds, 0.002), buzz), "band", 1100, 1), 0.8],
+  );
+  const hops = [0.026, 0.012, 0.034, 0.016];
+  let when = 0;
+  return room(mix(
+    ...hops.map((seconds, i) => {
+      const layer = [hop(seconds), 0.9 - 0.1 * i, when];
+      when += seconds + 0.005;
+      return layer;
+    }),
+    [struck([[620, 1, 0.006], [1400, 0.4, 0.004]]), 0.4, 0.108],
+    [bell(note("E5"), 0.034, 0.7, 0.002), 0.65, 0.108],
+    [bell(note("A5"), 0.026, 0.4, 0.002), 0.25, 0.108],
+  ), 0.14, 0.12);
+});
+
+// Two enemies change places: low-high, answered by high-low.
+sound("swap", 0.16, -28, "Soft buzzy low-high answered by high-low", () => {
+  const blip = (name) => growl(0.05, note(name), fall(0.013, 0.002), 1100);
+  return mix(
+    [touch(0.002, 1000), 0.25],
+    [blip("A3"), 0.9],
+    [blip("Eb4"), 0.8, 0.024],
+    [blip("Eb4"), 0.8, 0.072],
+    [blip("A3"), 0.9, 0.096],
+  );
+});
+
+// It has chosen where to land: a sour double call that stands above the crowd.
+sound("jump_mark", 0.3, -22, "Sharp sour double call, the second one flickering", () => {
+  const flicker = (t) => (t % 0.03 < 0.018 ? 1 : 0.15) * fall(0.075)(t);
+  return room(mix(
+    [touch(0.002, 2200), 0.5],
+    [growl(0.06, note("Bb4"), gate(0.045, 0.002), 2600), 0.8],
+    [growl(0.2, note("E5"), flicker, 2800), 1, 0.075],
+    [osc(0.2, note("E5"), fall(0.06)), 0.4, 0.075],
+  ), 0.12, 0.09);
+});
+
+// And there it is.
+sound("jump", 0.2, -24, "Gritty landing thump that drops a sour step", () =>
+  room(mix(
+    [touch(0.004, 1300), 0.5],
+    [boom(300, 118, 0.02, 0.014), 0.55],
+    [growl(0.03, note("E4"), gate(0.03, 0.002), 2200), 0.9],
+    [growl(0.14, note("Bb3"), fall(0.026), 1900), 1, 0.03],
+  ), 0.12, 0.08));
+
+// "kill" for something heavy: it cracks, holds for a moment, then all of it comes down.
+sound("kill_big", 0.45, -18, "Heavy crack, then a big body crumbles down", () =>
+  room(mix(
+    [touch(0.004, 1100), 0.5],
+    [boom(260, 105, 0.025, 0.015), 0.7],
+    [touch(0.006, 800), 0.5, 0.07],
+    [boom(210, 66, 0.055, 0.025), 0.9, 0.07],
+    [growl(0.3, ramp(note("A2"), 55, 0.28), fall(0.08), 1300), 0.5, 0.07],
+    [crumble(0.28, 18, 640, 120), 1, 0.06],
+  ), 0.14, 0.14));
+
+// Seven enemies join the input: each lands on the pile, lower and heavier, and the pile keeps humming.
+sound("boss_input", 0.9, -15, "Seven drops stack up, each lower and heavier", () =>
+  room(mix(...["A4", "Eb4", "D4", "A3", "Eb3", "D3", "A2"].flatMap((name, i) => {
+    const when = 0.088 * i;
+    const heavy = 0.4 + 0.1 * i;
+    return [
+      [touch(0.003 + 0.0006 * i, 1900 - 170 * i), 0.7 * heavy, when],
+      [boom(note(name) * 1.8, Math.max(58, note(name) / 2), 0.02 + 0.006 * i, 0.012), 0.65 * heavy, when],
+      [growl(0.85 - when, note(name), (t) => fall(0.03)(t) + 0.3 * fall(0.16)(t), 2400), 0.9 * heavy, when],
+    ];
+  })), 0.16, 0.25));
+
 writeFileSync(new URL("effects.json", FOLDER), JSON.stringify(made, null, 2) + "\n");
 console.log(`${made.length} sounds saved`);
