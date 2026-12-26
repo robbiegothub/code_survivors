@@ -9,7 +9,7 @@ signal cleared
 
 const Stages := preload("res://Scripts/stages.gd")
 const WARNING_SECONDS := 4.0
-const CROWD_DURING_BOSS := 0.4   # share of the usual enemies, so the boss gets the attention
+const CROWD_DURING_BOSS := 0.25  # share of the usual enemies, so the boss gets the attention
 const BOSS_SCALE := 3.0
 
 enum State { GOAL, WARNING, BOSS, CLEARED }

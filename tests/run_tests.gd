@@ -965,6 +965,12 @@ func _test_new_enemies() -> void:
 	_check("a new kind is introduced", [main.hud.banner.visible, main.hud.banner.get_node("Title").text.begins_with("New: ")], [true, true])
 
 	_clear_enemies()
+	spawner.kinds = [kinds[0].merged({ "share": 1.0 }, true)]
+	spawner._due = kinds[0]["cost"] * 5.0
+	spawner._process(0.0)
+	_check("special enemies take the place of several basic ones", enemies.get_child_count(), 5)
+
+	_clear_enemies()
 	spawner.kinds = kinds.filter(func(k: Dictionary) -> bool: return k.has("pair")).map(func(k: Dictionary) -> Dictionary: return k.merged({ "share": 1.0 }, true))
 	spawner._spawn_enemy()
 	var pair := _enemy_positions()

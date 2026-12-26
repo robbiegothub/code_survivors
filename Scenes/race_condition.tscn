@@ -5,7 +5,7 @@
 
 [node name="RaceCondition" instance=ExtResource("1")]
 script = ExtResource("2")
-speed = 210.0
+speed = 165.0
 max_health = 16
 contact_damage = 8
 xp_value = 4

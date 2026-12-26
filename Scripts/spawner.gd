@@ -13,7 +13,7 @@ signal new_kind_arrived(kind: Dictionary)
 @export var spawns_per_second_start: float = 0.4
 @export var spawns_per_second_end: float = 3.5
 @export var health_multiplier_end: float = 2.0
-@export var speed_multiplier_end: float = 1.5
+@export var speed_multiplier_end: float = 1.35
 @export var max_alive: int = 150               # keeps crowds readable and the game smooth
 
 const EDGE_MARGIN := 50.0      # how far outside the screen enemies appear
@@ -37,9 +37,10 @@ func _process(delta: float) -> void:
 	stage_time += delta
 	_due += spawns_per_second() * delta
 	while _due >= 1.0:
-		_due -= 1.0
 		if _enemies_container.get_child_count() < max_alive:
-			_spawn_enemy()
+			_due -= _spawn_enemy()
+		else:
+			_due -= 1.0
 	_bring_back_stragglers()
 
 # 0 at the start of the stage, 1 at the end of it and after.
@@ -49,11 +50,12 @@ func progress() -> float:
 func spawns_per_second() -> float:
 	return lerpf(spawns_per_second_start, spawns_per_second_end, progress()) * crowd
 
-func _spawn_enemy() -> void:
+# Returns how much of the spawn budget it used up.
+func _spawn_enemy() -> float:
 	var kind := _pick_kind()
 	if kind.is_empty():
 		_add_enemy(enemy_scene, edge_position())
-		return
+		return 1.0
 	var at := edge_position()
 	_add_enemy(load(kind["scene"]), at)
 	if kind.get("pair", false):
@@ -61,6 +63,7 @@ func _spawn_enemy() -> void:
 	if not _kinds_seen.has(kind["name"]):
 		_kinds_seen[kind["name"]] = true
 		new_kind_arrived.emit(kind)
+	return kind["cost"]
 
 # One of `kinds` that has joined by now, or {} for the basic enemy.
 func _pick_kind() -> Dictionary:

@@ -5,8 +5,8 @@ extends RefCounted
 # Goals count from the start of the stage, so they work for runs carried into it too.
 #
 # enemies: what joins the basic enemy. `from` is seconds into the stage, `share` is how
-# much of the crowd it makes up, and `pair` sends two from opposite sides. The hint is
-# shown the first time one appears.
+# often it's picked, `cost` is how many basic enemies it takes the place of, and `pair`
+# sends two from opposite sides. The hint is shown the first time one appears.
 
 const ALL := [
 	{
@@ -15,11 +15,11 @@ const ALL := [
 		"goal": "time",
 		"amount": 600,
 		"enemies": [
-			{ "name": "Fork Bomb", "scene": "res://Scenes/fork_bomb.tscn", "from": 90, "share": 0.15,
+			{ "name": "Fork Bomb", "scene": "res://Scenes/fork_bomb.tscn", "from": 90, "share": 0.12, "cost": 4,
 				"hint": "A program that keeps making copies of itself." },
-			{ "name": "Race Condition", "scene": "res://Scenes/race_condition.tscn", "from": 210, "share": 0.1, "pair": true,
+			{ "name": "Race Condition", "scene": "res://Scenes/race_condition.tscn", "from": 210, "share": 0.08, "cost": 4, "pair": true,
 				"hint": "Two tasks rush for the same thing. Who gets there first?" },
-			{ "name": "Firewall", "scene": "res://Scenes/firewall.tscn", "from": 330, "share": 0.08,
+			{ "name": "Firewall", "scene": "res://Scenes/firewall.tscn", "from": 330, "share": 0.08, "cost": 3,
 				"hint": "It blocks traffic from the front. Go around!" },
 		],
 		"boss": {
