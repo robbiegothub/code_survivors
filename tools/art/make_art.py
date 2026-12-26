@@ -172,6 +172,91 @@ def firewall():
     s += P(cham(-13.6, .2, 27.2, 7.4, 1.8), RED_DD) + P(cham(-10.6, 2.4, 21.2, 3, 1), HOT)
     return s
 
+# --- stage 2: Algorithms --------------------------------------------------------
+def bubble():
+    """Bubble sort: a value in a holder, waiting to trade places. The holder is a separate picture, because it swells."""
+    return hover(9, 19.5) + box(-8.5, -10, 17, 8, 13, 2.6) + slit(-4.6, 2.6, 9.2, 2.5)
+
+def bubble_holder():
+    """Two halves of a frame with an arrow each way: one goes forward, one goes back."""
+    s = ""
+    for k in (1, -1):
+        half = [(-15, -4), (-15, -9), (-9, -15), (9, -15), (15, -9), (15, -4), (11, -4), (11, -7.4), (7.4, -11), (-7.4, -11), (-11, -7.4), (-11, -4)]
+        tip = [(6, -19.6), (6, -6.4), (14, -13)]
+        s += g(outline([half, tip], 1.4) + P(half, RED_L if k == 1 else RED) + P(tip, HOT), f"rotate({0 if k == 1 else 180})")
+    return s
+
+def searcher():
+    """Binary Searcher: a range cut in half. The dark half is already ruled out; the lit half faces its target (right)."""
+    s = hover(15, 18.5)
+    s += box(-18.5, -12, 15.5, 8, 17, 3, ("#5d2a48", "#43203a", "#2c1429"), 3)
+    for y in (0, 5):
+        s += line([(-15.4, y + 4), (-6.4, y - 3)], "#6e3557", 1.8)
+    s += box(1, -14, 18.5, 9, 20, 3.4) + slit(5.4, 2.6, 10, 2.8)
+    return s + P([(-1.8, -17), (-.2, -17), (-.2, 13), (-1.8, 13)], HOT)
+
+def brute_force():
+    """Brute Force: a safe with nine dials on top, trying every combination. The game lights the dials."""
+    s = hover(29, 32.5)
+    s += box(-30, -32, 60, 33, 29, 6, foot=6)
+    for r in range(3):
+        for c in range(3):
+            s += P(cham(-22.5 + c * 16, -28.4 + r * 9.6, 13, 6.8, 1.6), RED_DD)
+    for x in (-27, 21.4):                                                    # straps
+        s += P([(x, 1), (x + 5.6, 1), (x + 5.6, 24), (x, 24)], RED_D)
+        for y in (5, 17):
+            s += P(cham(x + 1.2, y, 3.2, 3.2, .8), RED_L)
+    return s + slit(-14, 8.6, 28, 4.2)
+
+def worst_case(state="shut"):
+    """Worst Case, the second boss. Bars climb out of its lid as its input grows. With a small input the
+    shutter opens and its core shows."""
+    broken = state == "broken"
+    t = P(cham(-52, -14, 104, 68, 9), "#03070a", 'fill-opacity=".45"')
+    for side in (-1, 1):
+        fin = [(side * 44, -6), (side * 55, 4), (side * 55, 30), (side * 47, 38), (side * 44, 38)]
+        t += outline([fin], 2) + P(fin, RED_D) + P([fin[0], fin[1], (side * 55, 10), (side * 44, 2)], RED)
+    t += box(-46, -24, 92, 25, 45, 9, foot=8)
+    for i in range(5):                                                       # slots the bars come out of
+        t += P(cham(-40.5 + i * 17, -15, 13, 9, 1.6), RED_DD)
+    if state == "open":                                                      # the front has slid apart: hit it now
+        t += P(cham(-38, 4, 76, 29, 5), KEY) + P(cham(-34, 8, 68, 21, 4), MINT_DD)
+        t += P(cham(-24, 10.6, 48, 15.8, 4), MINT_D) + P(cham(-17, 13.2, 34, 10.6, 3), MINT_L)
+        for x in (-1, 1):
+            t += P([(x * 38, 4), (x * 30, 4), (x * 26, 18.5), (x * 30, 33), (x * 38, 33)], RED_D)
+    else:
+        t += P(cham(-36, 8, 72, 13, 3.4), RED_DD) + P(cham(-31, 12, 62, 5, 1.6), "#5a3550" if broken else HOT)
+        for x in (-34, -28, 25, 31):
+            t += P(cham(x, 26.4, 3.2, 7, 1), RED_DD)
+    if broken:
+        t += line([(-38, -10), (-27, 2), (-32, 14), (-20, 24), (-25, 40)], KEY, 2.4)
+    return t
+
+def bar(top=RED_L, front=RED, shade=RED_D):
+    """One of Worst Case's bars, full length. The game shows as much of it as it needs."""
+    s = P([(-7.6, -46), (7.6, -46), (7.6, 48), (-7.6, 48)], KEY) + rect(-6, -44.4, 12, 92, front) + rect(-6, -44.4, 12, 6, top) + rect(3.4, -38.4, 2.6, 86, shade)
+    return s + "".join(rect(-3.6, y, 5, 2.4, HOT) for y in range(-34, 46, 8))
+
+def broken_loop():
+    """Infinite Loop after a win: belt in pieces, front cracked."""
+    s = ""
+    for i in range(16):
+        if i not in (1, 2):
+            a, r = math.tau * i / 16, 78 + (i * 7 % 5) * 3
+            s += g(belt_plate(STEEL_D, None), f"translate({r * math.cos(a):.1f},{r * math.sin(a):.1f}) rotate({math.degrees(a) + (i * 5 % 3 - 1) * 6:.1f})")
+    return s + boss_head(True)
+
+def broken_worst_case():
+    """Worst Case after a win: its bars have come down."""
+    grey, s = ("#7d8a91", STEEL_D, "#3b474e"), ""
+    for x, y, a, k in ((-34, -58, 78, .8), (-46, 74, 84, .85), (44, 78, 97, .7)):    # lying clear of it, so they can't pass for limbs
+        s += g(bar(*grey).replace(HOT, "#2a343a"), f"translate({x},{y}) rotate({a}) scale({k})")
+    s += g(worst_case("broken"), "translate(0,12)")
+    for i, h in enumerate((5, 7, 4, 9, 14)):                                  # stumps
+        x = -34 + i * 17
+        s += P([(x - 6, 4 - h), (x + 1, 1 - h), (x + 6, 5 - h), (x + 6, 6), (x - 6, 6)], STEEL_D, f'stroke="{KEY}" stroke-width="1.6"')
+    return s
+
 # --- the boss -----------------------------------------------------------------
 def boss_head(broken=False):
     """Infinite Loop's machine. The belt that runs round it is made of the plates below."""
@@ -329,6 +414,10 @@ for i, slip in enumerate(((0, 0, 0, 0), (3, -2.4, 2, -3), (-2, 2, -1.4, 4))):
     save(f"glitch_{i}", 48, 48, glitch(slip))
 save("fork_bomb", 56, 48, fork_bomb()); save("fork_bomb_half", 36, 36, forkling()); save("race_condition", 64, 40, racer()); save("firewall", 72, 72, firewall())
 save("boss_head", 112, 100, boss_head()); save("boss_head_broken", 112, 100, boss_head(True)); save("exit_plate", 52, 44, exit_plate())
+save("bubble", 48, 48, bubble()); save("bubble_holder", 48, 48, bubble_holder()); save("binary_searcher", 48, 48, searcher()); save("brute_force", 80, 80, brute_force())
+for name, state in (("worst_case", "shut"), ("worst_case_open", "open")):
+    save(name, 124, 116, worst_case(state))
+save("worst_case_bar", 20, 96, bar()); save("infinite_loop_broken", 220, 220, broken_loop()); save("worst_case_broken", 220, 180, broken_worst_case())
 save("belt_plate", 40, 40, belt_plate("#c43e60", None)); save("belt_plate_lit", 40, 40, belt_plate("#f0607a", HOT)); save("belt_plate_broken", 40, 40, belt_plate(STEEL_D, None))
 save("shot", 32, 16, shot()); save("enemy_shot", 24, 24, enemy_shot()); save("helper_bot", 36, 36, helper()); save("breakpoint", 36, 36, mine())
 board(False); board(True)

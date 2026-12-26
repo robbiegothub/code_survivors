@@ -34,6 +34,7 @@ const ALL := [
 			"health": 1000,
 			"lesson": "Every loop needs a way to stop. Without one, it runs forever.",
 			"picture": "res://Assets/art/boss_head.svg",
+			"broken": "res://Assets/art/infinite_loop_broken.svg",
 		},
 	},
 	{
@@ -56,6 +57,8 @@ const ALL := [
 			"hint": "The bigger its input, the harder it gets. Keep n small!",
 			"health": 3800,
 			"lesson": "The worst case is the slowest an algorithm can get. It matters most when the input is big.",
+			"picture": "res://Assets/art/worst_case.svg",
+			"broken": "res://Assets/art/worst_case_broken.svg",
 		},
 	},
 	# Not built yet: shown on the stage selection screen only.
