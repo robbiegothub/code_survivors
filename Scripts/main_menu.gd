@@ -5,6 +5,7 @@ extends Control
 const Look := preload("res://Scripts/look.gd")
 const Backdrop := preload("res://Scripts/backdrop.gd")
 const HeroLook := preload("res://Scripts/hero_look.gd")
+const OptionsMenu := preload("res://Scripts/options_menu.gd")
 const SOCKET := preload("res://Assets/art/ui/socket.svg")
 
 const KEY_SIZE := Vector2(72, 72)
@@ -15,7 +16,7 @@ const SPARE_KEYS := ["event", "control", "value", "operator", "sensor", "verb"] 
 var _hero := HeroLook.new()
 
 @onready var play_button: Button = $MenuContainer/Keys/PlayButton
-@onready var options_button: Button = $MenuContainer/Keys/Options
+@onready var options_button: Button = $MenuContainer/Keys/OptionsButton
 @onready var quit_button: Button = $MenuContainer/Keys/QuitButton
 @onready var _keyboard: VBoxContainer = $MenuContainer
 
@@ -55,6 +56,7 @@ func _ready() -> void:
 		button.focus_entered.connect(_on_choice.bind(button))
 		button.mouse_entered.connect(_on_choice.bind(button))
 	play_button.pressed.connect(_on_play_pressed)
+	options_button.pressed.connect(_on_options_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 	play_button.grab_focus()
 
@@ -80,6 +82,16 @@ func _draw_case() -> void:
 
 func _on_play_pressed() -> void:
 	SceneManager.go_to_stages()
+
+func _on_options_pressed() -> void:
+	var options := OptionsMenu.new()
+	options.closed.connect(_on_options_closed)
+	add_child(options)
+	_keyboard.hide()  # or Tab could reach the buttons behind the options
+
+func _on_options_closed() -> void:
+	_keyboard.show()
+	options_button.grab_focus()
 
 func _on_quit_pressed() -> void:
 	SceneManager.quit_game()

@@ -13,7 +13,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _sleep_time <= 0.0:
-		_tried += delta * TRIES_PER_SECOND
+		_tried += delta * (1.0 if Settings.reduce_flashing else TRIES_PER_SECOND)
 		queue_redraw()
 
 # Its dials count through every combination, one after another. (Drawn at its own scale.)

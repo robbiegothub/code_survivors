@@ -18,6 +18,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var t := _life / LIFETIME          # 1 -> 0 over the flash's life
+	if Settings.reduce_flashing:
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(color, 0.6 * t), 2.0, true)
+		return
 	draw_circle(Vector2.ZERO, radius, Color(color, 0.18 * t))
 	draw_arc(Vector2.ZERO, radius - 6.0, 0.0, TAU, 64, Color(color, 0.3 * t), 6.0)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(color, t), 2.0, true)

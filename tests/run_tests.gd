@@ -7,6 +7,7 @@ extends Node
 
 const MAIN := "res://Scenes/Main.tscn"
 const ENEMY := preload("res://Scenes/enemy.tscn")
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const LETHAL := 9999
 
 var main: Node
@@ -36,6 +37,8 @@ func _run() -> void:
 	get_tree().current_scene = null
 	var save := "user://test_progress_%d.cfg" % OS.get_process_id()
 	Progress.use_file(save)
+	var settings_save := "user://test_settings_%d.cfg" % OS.get_process_id()
+	Settings.use_file(settings_save)
 	var tests: Array[Callable] = [
 		_test_kills,
 		_test_level_up_picks,
@@ -71,6 +74,16 @@ func _run() -> void:
 		_test_duplicate_event_warning,
 		_test_unapplied_changes,
 		_test_layouts,
+		_test_saved_options,
+		_test_options_menu,
+		_test_options_from_pause,
+		_test_color_filter,
+		_test_changing_keys,
+		_test_saved_keys,
+		_test_shown_keys,
+		_test_larger_text,
+		_test_reduced_flashing,
+		_test_reduced_motion,
 		_test_death,
 		_test_sound_limits,
 		_test_run_sounds,
@@ -82,8 +95,9 @@ func _run() -> void:
 	for i in tests.size():
 		if i % part[1] == part[0]:
 			await tests[i].call()
-	if FileAccess.file_exists(save):
-		DirAccess.remove_absolute(save)
+	for path in [save, settings_save]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
 
@@ -245,6 +259,9 @@ func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 
 func _test_cards_fit() -> void:
 	await _fresh_run()
+	await _check_cards_fit("100%")
+
+func _check_cards_fit(text_size: String) -> void:
 	var cards: Array = []
 	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS] + BlockCatalog.Upgrades.ALL.keys()
 	for type in BlockCatalog._specs.keys() + upgrades:
@@ -260,7 +277,7 @@ func _test_cards_fit() -> void:
 	for btn in level_up.choices_container.get_children():
 		if btn.get_child(0).get_combined_minimum_size().y > btn.custom_minimum_size.y:
 			too_tall.append(btn.get_child(0).get_child(0).get_child(2).text)
-	_check("the text fits on all %d cards" % cards.size(), too_tall, [])
+	_check("%s: the text fits on all %d cards" % [text_size, cards.size()], too_tall, [])
 	_check("every card has a picture", cards.filter(func(c: Dictionary) -> bool: return not ResourceLoader.exists(c["picture"])).map(func(c: Dictionary) -> String: return c["title"]), [])
 	level_up.visible = false
 	get_tree().paused = false
@@ -962,6 +979,377 @@ func _test_layouts() -> void:
 		await _resize(size)
 		_check_centred("%s: main menu" % size, get_tree().current_scene.get_node("MenuContainer"))
 	await _resize(original)
+
+func _test_saved_options() -> void:
+	var save: String = Settings._path
+	var other := save.replace(".cfg", "_2.cfg")
+	var defaults: Dictionary = Settings._defaults
+	var current := func() -> Dictionary:
+		var values := {}
+		for option in defaults:
+			values[option] = Settings.get(option)
+		return values
+	Settings.use_file(other)
+	_check("a missing options file gives the defaults", current.call(), defaults)
+	Settings.change("music_volume", 35)
+	Settings.use_file(other)
+	_check("a change is saved at once", Settings.music_volume, 35)
+
+	# Every option, changed to something that isn't its default.
+	var different := {
+		"master_volume": 40, "music_volume": 0, "effects_volume": 75,
+		"fullscreen": true, "vsync": false, "max_fps": 144,
+		"color_filter": "tritanopia", "color_filter_strength": 60,
+		"text_size": 115,
+		"reduce_flashing": true, "reduce_motion": true,
+		"pause_in_background": true,
+	}
+	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
+	for option in different:
+		Settings.change(option, different[option])
+	Settings.use_file(save)
+	_check("another file has its own options", current.call(), defaults)
+	Settings.use_file(other)
+	_check("options are kept between sessions", current.call(), different)
+
+	# The music and effects buses may not exist yet, so add what's missing for this test.
+	var added: Array[StringName] = []
+	for bus: StringName in [&"Music", &"SFX"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+			added.append(bus)
+	Settings.change("music_volume", 50)
+	for volume in [[&"Master", 40], [&"Music", 50], [&"SFX", 75]]:
+		var db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index(volume[0]))
+		_check("volume reaches the %s bus" % volume[0], absf(db - linear_to_db(pow(volume[1] / 100.0, 2))) < 0.01, true)
+	for bus in added:
+		AudioServer.remove_bus(AudioServer.get_bus_index(bus))
+	var master := AudioServer.get_bus_index(&"Master")
+	Settings.change("master_volume", 0)
+	_check("no volume is silent", AudioServer.is_bus_mute(master), true)
+	_check("the frame rate limit applies", Engine.max_fps, 144)
+
+	Settings.reset()
+	_check("reset restores everything", [current.call(), AudioServer.is_bus_mute(master), Engine.max_fps], [defaults, false, 0])
+	Settings.use_file(other)
+	_check("the reset is kept", current.call(), defaults)
+
+	var broken_files := ["not an options file [", "[options]\nmaster_volume=101\nmusic_volume=-1"]
+	for option in defaults:
+		for wrong in ["\"loud\"", "-5", "2.5", "[]", "null"]:
+			broken_files.append("[options]\n%s=%s" % [option, wrong])
+	for broken in broken_files:
+		_use_options_file(other, broken)
+		_check("a damaged options file gives the defaults (%s)" % broken.replace("\n", " "), current.call(), defaults)
+	_use_options_file(other, "[options]\nmusic_volume=30\nmax_fps=1\n")
+	_check("one bad option doesn't lose the others", [Settings.music_volume, Settings.max_fps], [30, 0])
+	DirAccess.remove_absolute(other)
+	Settings.use_file(save)
+
+func _use_options_file(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	Settings.use_file(path)
+
+func _test_options_menu() -> void:
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	var menu := get_tree().current_scene
+	_check("the keyboard starts on Play", menu.play_button.has_focus(), true)
+	await _press(KEY_RIGHT)
+	await _press(KEY_ENTER)
+	var options: Control = menu.get_child(-1)
+	_check("Options opens with the keyboard", options.get_script() == menu.OptionsMenu, true)
+	_check("opening the menu changes nothing", FileAccess.file_exists(Settings._path), false)
+	_check("its text stays sharp when scaled", options.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR)
+	for text_size in [100, 130]:
+		Settings.change("text_size", text_size)
+		for size in WINDOW_SIZES:
+			await _resize(size)
+			for tab in options.tabs.get_tab_count():
+				options.tabs.current_tab = tab
+				await get_tree().process_frame
+				_check_centred("%s: options tab %d, text %d%%" % [size, tab, text_size], options.content)
+	Settings.reset()
+	await _resize(WINDOW_SIZES[0])
+
+	# Tab goes round inside the options, never to the menu behind them.
+	var strayed := false
+	for backwards in [false, true]:
+		for tab in options.tabs.get_tab_count():
+			options.tabs.current_tab = tab
+			await get_tree().process_frame
+			options.tabs.get_tab_bar().grab_focus()
+			for i in 20:
+				await _press(KEY_TAB, backwards)
+				strayed = strayed or not options.is_ancestor_of(get_viewport().gui_get_focus_owner())
+	_check("Tab stays in the options", strayed, false)
+
+	# Every control on every tab can be reached and used without a mouse.
+	options.tabs.current_tab = 0
+	await get_tree().process_frame
+	options.tabs.get_tab_bar().grab_focus()
+	for tab in options.tabs.get_tab_count():
+		var reached := {}
+		for i in 10:
+			await _press(KEY_DOWN)
+			reached[get_viewport().gui_get_focus_owner()] = true
+			if tab == 3:  # the only tab with two controls in a row
+				for side in [KEY_RIGHT, KEY_LEFT]:
+					await _press(side)
+					reached[get_viewport().gui_get_focus_owner()] = true
+		var wanted: Array = options.tabs.get_tab_control(tab).find_children("*", "", true, false).filter(func(c: Node) -> bool:
+			return c is Control and c.focus_mode == Control.FOCUS_ALL)
+		_check("tab %d: the keyboard reaches everything" % tab, wanted.filter(func(c: Control) -> bool: return not reached.has(c)), [])
+		_check("tab %d: it reaches the buttons below" % tab, reached.has(options._back), true)
+		options.tabs.get_tab_bar().grab_focus()
+		await _press(KEY_RIGHT)
+
+	Settings.reset()
+	options.inputs["master_volume"].value = 55
+	_check("a slider changes its option", Settings.master_volume, 55)
+	options.inputs["vsync"].button_pressed = false
+	_check("a switch changes its option", Settings.vsync, false)
+	for i in 4:
+		options.inputs["max_fps"].item_selected.emit(i)
+		_check("frame rate %d is what it says" % i, options.inputs["max_fps"].get_item_text(i), str(Settings.max_fps))
+
+	options.reset_button.pressed.emit()
+	_check("one press doesn't reset", Settings.master_volume, 55)
+	options.reset_button.pressed.emit()
+	_check("a second press does, and the menu shows it", [Settings.master_volume, options.inputs["master_volume"].value,
+		options.inputs["vsync"].button_pressed, options.inputs["max_fps"].text], [100, 100.0, true, "No limit"])
+
+	await _press(KEY_ESCAPE)
+	_check("Esc closes the options, back to the button", [is_instance_valid(options), menu.options_button.is_visible_in_tree(), menu.options_button.has_focus()], [false, true, true])
+
+func _test_options_from_pause() -> void:
+	await _fresh_run()
+	await _press(KEY_ESCAPE)
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu.get_child(-1)
+	await _press(KEY_B)
+	_check("B does nothing over the options", editor.visible, false)
+	await _press(KEY_ESCAPE)
+	_check("Esc goes back to the pause menu", [is_instance_valid(options), pause_menu.visible, get_tree().paused], [false, true, true])
+	await _press(KEY_ESCAPE)
+	_check("Esc again resumes", [pause_menu.visible, get_tree().paused], [false, false])
+
+	# The end screen can arrive while the options are open.
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	options = pause_menu.get_child(-1)
+	main._close_overlays()
+	_check("options hide with the pause menu", options.is_visible_in_tree(), false)
+	await _press(KEY_ESCAPE)
+	_check("pausing afterwards shows the pause menu, not the options", [pause_menu.visible, is_instance_valid(options)], [true, false])
+	pause_menu.toggle()
+
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("switching windows doesn't pause by default", pause_menu.visible, false)
+	Settings.change("pause_in_background", true)
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("switching windows pauses if asked to", [pause_menu.visible, get_tree().paused], [true, true])
+	pause_menu.toggle()
+	editor.open()
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("but not over the editor", pause_menu.visible, false)
+	editor._close()
+	Settings.reset()
+
+func _test_color_filter() -> void:
+	_check("no color filter by default", Settings._filter_layer.visible, false)
+	for i in 3:
+		Settings.change("color_filter", ["protanopia", "deuteranopia", "tritanopia"][i])
+		_check("filter %d is on, above popups" % i, [Settings._filter_layer.visible, Settings._filter_layer.layer > 1024,
+			Settings._filter_material.get_shader_parameter("mode")], [true, true, i + 1])
+	_check("the filter lets clicks through", Settings._filter_layer.get_child(0).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().current_scene.options_button.pressed.emit()
+	var options: Control = get_tree().current_scene.get_child(-1)
+	_check("the menu shows the filter in use", options.inputs["color_filter"].text, "Blue (tritanopia)")
+	options.inputs["color_filter_strength"].value = 70
+	_check("its strength can change", Settings._filter_material.get_shader_parameter("strength"), 0.7)
+	options.inputs["color_filter"].item_selected.emit(0)
+	_check("without a filter its strength can't", [Settings._filter_layer.visible, options.inputs["color_filter_strength"].editable], [false, false])
+	Settings.reset()
+
+func _test_changing_keys() -> void:
+	await _fresh_run()
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu.get_child(-1)
+	options.tabs.current_tab = 3
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_ESCAPE)
+	_check("Esc only cancels choosing a key", [is_instance_valid(options), Settings.keys[&"toggle_block_editor"]], [true, [KEY_B, KEY_NONE]])
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_ENTER)
+	_check("even Enter can be chosen", [Settings.keys[&"toggle_block_editor"][0], options._waiting_for_key], [KEY_ENTER, []])
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_W)
+	_check("a key in use swaps", [Settings.keys[&"toggle_block_editor"], Settings.keys[&"move_up"]], [[KEY_W, KEY_NONE], [KEY_ENTER, KEY_UP]])
+	_check("the menu says so", options._key_message.text, "W was used for \"Move up\", which is now Enter.")
+	options.key_buttons[&"toggle_block_editor"][1].pressed.emit()
+	await _press(KEY_ALT)
+	_check("Alt isn't taken, so Alt+Tab can't be", options._waiting_for_key, [&"toggle_block_editor", 1])
+	await _press(KEY_S)
+	_check("an empty slot takes a key over", options._key_message.text, "S was used for \"Move down\" and moved here.")
+	Settings.reset()
+	Settings.keys[&"move_down"] = [KEY_S, KEY_NONE]
+	_check("an action's only key can't be moved into an empty slot",
+		[Settings.change_key(&"toggle_block_editor", 1, KEY_S), Settings.keys[&"move_down"][0]], [false, KEY_S])
+	_check("but it can move within the action", [Settings.change_key(&"move_down", 1, KEY_S), Settings.keys[&"move_down"]], [true, [KEY_NONE, KEY_S]])
+	Settings.reset()
+	_check("Esc always pauses", [Settings.change_key(&"pause", 0, KEY_F), Settings.change_key(&"move_up", 0, KEY_ESCAPE)], [false, false])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	options.close()
+	pause_menu.toggle()
+	await get_tree().process_frame
+	for key in [KEY_TAB, KEY_DOWN, KEY_ENTER]:
+		Settings.change_key(&"pause", 1, key)
+		await _press(key)
+		_check("%s can pause" % OS.get_keycode_string(key), pause_menu.visible, true)
+		await _press(key)
+		_check("%s can resume" % OS.get_keycode_string(key), pause_menu.visible, false)
+	await _press(KEY_B)
+	_check("the old key does nothing", editor.visible, false)
+	await _press(KEY_E)
+	_check("the new key works", editor.visible, true)
+	editor._close()
+	Settings.reset()
+	await _press(KEY_B)
+	_check("reset brings the old key back", editor.visible, true)
+	editor._close()
+
+func _test_shown_keys() -> void:
+	await _fresh_run()
+	var shown := func() -> Array: return pause_menu._key_labels.map(func(l: Label) -> String: return l.text)
+	_check("the pause menu shows the keys", shown.call(), ["W A S D", "B", "Esc"])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	Settings.change_key(&"move_up", 0, KEY_R)
+	_check("and the player's own keys once changed", shown.call(), ["R A S D", "E", "Esc"])
+	Settings.reset()
+
+	# Tab goes round inside the options here too.
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu._options
+	await get_tree().process_frame
+	var strayed := false
+	for i in 20:
+		await _press(KEY_TAB, i >= 10)
+		strayed = strayed or not options.is_ancestor_of(get_viewport().gui_get_focus_owner())
+	_check("Tab stays in the options over the pause menu", strayed, false)
+	options.close()
+	pause_menu.toggle()
+
+func _test_saved_keys() -> void:
+	var save: String = Settings._path
+	var other := save.replace(".cfg", "_2.cfg")
+	var defaults: Dictionary = Settings._default_keys
+	Settings.use_file(other)
+	_check("the default keys are the project's", [Settings.keys, defaults[&"move_up"]], [defaults, [KEY_W, KEY_UP]])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	Settings.use_file(save)
+	_check("another file has its own keys", Settings.keys, defaults)
+	Settings.use_file(other)
+	_check("keys are kept between sessions", Settings.keys[&"toggle_block_editor"], [KEY_E, KEY_NONE])
+	for broken in ["move_up=5", "pause=[]", "move_up=[0, 0]", "move_up=[83, 0]", "pause=[80, 0]", "move_up=[\"W\", 0]", "move_up=[-3, 0]"]:
+		_use_options_file(other, "[keys]\n" + broken)
+		_check("damaged keys give the defaults (%s)" % broken, Settings.keys, defaults)
+	DirAccess.remove_absolute(other)
+	Settings.use_file(save)
+
+func _test_larger_text() -> void:
+	for text_size in [115, 130]:
+		await _fresh_run()
+		var goal_top: float = main.hud.goal.offset_top
+		Settings.change("text_size", text_size)
+		_check("%d%%: a size set in a scene grows" % text_size, main.hud.timer.get_theme_font_size("font_size"), roundi(22 * text_size / 100.0))
+		_check("%d%%: the usual size grows" % text_size, editor._status.get_theme_font_size("font_size"), roundi(16 * text_size / 100.0))
+		await get_tree().process_frame
+		_check("%d%%: the goal stays under the timer" % text_size, main.hud.goal.offset_top > goal_top, true)
+		main.hud.show_boss(_add_enemy_scene("res://Scenes/infinite_loop.tscn", Vector2(400, 0)), "Boss")
+		main.hud.show_banner("Title", "Hint")
+		await get_tree().process_frame
+		_check("%d%%: the banner is clear of the boss bar" % text_size,
+			main.hud.banner.get_global_rect().intersects(main.hud.boss_bar.get_global_rect()), false)
+		editor.open()
+		await _resize(WINDOW_SIZES[0])
+		_check("%d%%: the editor's toolbar fits" % text_size, _on_screen(editor.graph.get_parent()), true)
+		editor._close()
+		pause_menu.toggle()
+		await get_tree().process_frame
+		_check_centred("%d%%: pause menu" % text_size, pause_menu.get_node("Buttons"))
+		_check("%d%%: the hero sits in its middle" % text_size, absf(pause_menu._hero.position.x - pause_menu.get_node("Buttons").size.x / 2.0) < 1.0, true)
+		pause_menu.toggle()
+		var late := Label.new()
+		late.add_theme_font_size_override("font_size", 20)
+		main.add_child(late)
+		_check("%d%%: text added later is larger too" % text_size, late.get_theme_font_size("font_size"), text_size / 5)
+		await _check_cards_fit("%d%%" % text_size)
+
+		# The longest end screen there is: a win with an unlock and the three longest lessons.
+		var longest: Array = BlockLessons.LESSONS.keys()
+		longest.sort_custom(func(a: StringName, b: StringName) -> bool: return BlockLessons.LESSONS[a][1].length() > BlockLessons.LESSONS[b][1].length())
+		BlockCatalog.reset()
+		for type in longest.slice(0, 3):
+			BlockCatalog.apply_grant(type)
+		main.end_screen.show_result(true, main.stage.data, 600, 999, 30, 1, true)
+		await _resize(WINDOW_SIZES[0])
+		_check_centred("%d%%: end screen" % text_size, main.end_screen.content)
+
+		await _open_stages()
+		var select := get_tree().current_scene
+		_check("%d%%: every stage is on screen" % text_size, _on_screen(select.content), true)
+		_check("%d%%: the text fits on every stage card" % text_size, select.cards.all(func(c: Button) -> bool:
+			return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
+		Settings.reset()
+		_check("%d%%: and back to normal" % text_size, select.cards[0].get_theme_font_size("font_size"), 16)
+
+func _test_reduced_flashing() -> void:
+	# What an effect draws can't be read back headless, so this only makes sure it runs both ways.
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_flashing", reduced)
+		weapon._flash_circle(Vector2.ZERO, 50.0)
+		weapon._flash_line([Vector2.ZERO, Vector2(50, 0)], Color.WHITE)
+		var wall := _add_enemy_scene("res://Scenes/firewall.tscn", Vector2(200, 0))
+		wall._flash = 0.1
+		await _physics(3)
+		_check("effects show with reduced flashing %s" % reduced, projectiles.get_child_count(), 2)
+	Settings.reset()
+
+func _test_reduced_motion() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var enemy := _spawn(Vector2(300, 0))
+		var from := enemy.global_position.x
+		var enemy_look: Sprite2D = enemy.find_children("*", "Sprite2D", true, false)[0]
+		var hero: Node2D = player.get_children().filter(func(c: Node) -> bool: return c.get_script() == pause_menu.HeroLook)[0]
+		var shot: Node2D = load("res://Scripts/enemy_shot.gd").new()
+		shot.position = player.global_position + Vector2(500, 0)
+		projectiles.add_child(shot)
+		var moved := { "enemy": false, "hero": false, "shot": false }
+		Input.action_press("move_left")
+		for i in 40:
+			await get_tree().process_frame
+			await get_tree().physics_frame
+			moved["enemy"] = moved["enemy"] or enemy_look.offset.y != 0.0
+			moved["hero"] = moved["hero"] or hero._top.rotation != 0.0
+			moved["shot"] = moved["shot"] or shot.rotation != 0.0
+		Input.action_release("move_left")
+		_check("with reduced motion %s, things move for show: %s" % [reduced, not reduced], moved.values(), [not reduced, not reduced, not reduced])
+		_check("and the enemy still walks", enemy.global_position.x < from, true)
+	Settings.reset()
 
 func _test_death() -> void:
 	await _fresh_run()
@@ -1969,11 +2357,12 @@ func _use_kill_blast_program() -> void:
 		[&"near", &"enemy", &"pos", &"of"], [&"one", &"value", &"blast", &"radius"],
 	])
 
-func _press(keycode: Key) -> void:
+func _press(keycode: Key, shift := false) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = keycode
 		event.physical_keycode = keycode
 		event.pressed = down
+		event.shift_pressed = shift
 		get_viewport().push_input(event)
 	await get_tree().process_frame

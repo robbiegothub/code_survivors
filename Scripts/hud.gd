@@ -15,6 +15,9 @@ const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the 
 
 const BANNER_SECONDS := 4.0
 
+# Text under the timer, which moves down to make room when text is larger.
+@onready var _tops := { goal: goal.offset_top, boss_bar: boss_bar.offset_top, banner: banner.offset_top }
+
 var _player: Node2D
 var _boss: Node2D
 var _banner_left := 0.0
@@ -24,6 +27,8 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready() -> void:
+	Settings.changed.connect(_make_room_for_text)
+	_make_room_for_text()
 	# Find the player in the scene tree and connect to its signals.
 	# We use a group so the HUD doesn't need to know exactly where the player lives.
 	var player := get_tree().get_first_node_in_group("player")
@@ -38,6 +43,10 @@ func _ready() -> void:
 	player.leveled_up.connect(_on_leveled_up)
 	player.kills_changed.connect(_on_kills_changed)
 
+
+func _make_room_for_text() -> void:
+	for control in _tops:
+		control.offset_top = _tops[control] * Settings.text_scale()
 
 # Hang the bars under wherever the player is drawn, whatever the window size or camera.
 func _process(delta: float) -> void:

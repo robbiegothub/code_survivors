@@ -73,16 +73,17 @@ func _process(delta: float) -> void:
 	_duck = move_toward(_duck, 1.0 if hiding else 0.45 if mood == Mood.SAD else 0.0, delta * 8.0)
 	_fright = move_toward(_fright, 0.0, delta / FRIGHT_SECONDS)
 
-	var sway := sin(_walk) * _stride
+	var lively := 0.0 if Settings.reduce_motion else 1.0
+	var sway := sin(_walk) * _stride * lively
 	for i in 2:
 		var swing := sway if i == 0 else -sway
 		var tucked := 4.0 * _duck * (1.0 - _stride)
-		_feet[i].position = Vector2((i * 2 - 1) * 7.0 + cos(_walk) * 2.0 * _stride, FLOOR - maxf(swing, 0.0) * 5.0 - tucked)
+		_feet[i].position = Vector2((i * 2 - 1) * 7.0 + cos(_walk) * 2.0 * _stride * lively, FLOOR - maxf(swing, 0.0) * 5.0 - tucked)
 	_top.rotation = sway * 0.09
 	_top.position.y = FLOOR - absf(sway) * 2.0
-	_top.modulate = Color.WHITE.lerp(Color(1.5, 0.6, 0.7), _fright)
-	var breath := sin(_time * 2.4) * 0.7 * (1.0 - _stride)
-	_key.position.y = -FLOOR + breath + _duck * 9.0 - _fright * 8.0
+	_top.modulate = Color.WHITE.lerp(Color(1.5, 0.6, 0.7), _fright * (0.4 if Settings.reduce_flashing else 1.0))
+	var breath := sin(_time * 2.4) * 0.7 * (1.0 - _stride) * lively
+	_key.position.y = -FLOOR + breath + _duck * 9.0 - _fright * 8.0 * lively
 	_key.rotation = KEY_TILT * (1.0 - _duck)
 
 	_smile.queue_redraw()

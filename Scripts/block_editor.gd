@@ -38,6 +38,7 @@ const LOOP_TYPES := [&"repeat", &"while"]
 const HAT_TYPES := [&"on_fire_tick", &"on_kill", &"on_take_damage"]
 
 var graph: GraphEdit
+var _title: Label
 var _status: Label
 var _error_panel: PanelContainer
 var _error_label: Label
@@ -92,10 +93,12 @@ func _build_ui() -> void:
 	toolbar.add_theme_constant_override("separation", 8)
 	bar.add_child(toolbar)
 
-	var title := Label.new()
-	title.text = "Weapon Editor"
-	title.add_theme_font_size_override("font_size", 18)
-	toolbar.add_child(title)
+	_title = Label.new()
+	_title.text = "Weapon Editor"
+	_title.add_theme_font_size_override("font_size", 18)
+	toolbar.add_child(_title)
+	Settings.changed.connect(_show_title)
+	_show_title()
 
 	# One dropdown per category; their popups are filled in _rebuild_palette.
 	for cat in CATEGORY_ORDER:
@@ -179,6 +182,10 @@ func _strip(side: Side) -> StyleBoxFlat:
 
 func _category_icon(category: StringName) -> Texture2D:
 	return load("res://Assets/art/ui/icon_%s.svg" % category)
+
+# The toolbar needs the title's room when text is larger.
+func _show_title() -> void:
+	_title.visible = Settings.text_size == 100
 
 # How many of `type` are still free to place (owned minus already in the graph).
 func _available(type: StringName) -> int:

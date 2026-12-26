@@ -69,7 +69,7 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 		content.add_child(heading)
 		var ideas := HFlowContainer.new()
 		ideas.alignment = FlowContainer.ALIGNMENT_CENTER
-		ideas.custom_minimum_size.x = IDEA_SIZE.x * 2.0 + 14.0
+		ideas.custom_minimum_size.x = _idea_width() * 2.0 + 14.0
 		ideas.add_theme_constant_override("h_separation", 14)
 		ideas.add_theme_constant_override("v_separation", 14)
 		content.add_child(ideas)
@@ -109,10 +109,14 @@ func _number(what: String, value: String) -> PanelContainer:
 		column.add_child(label)
 	return box
 
+# Wider with larger text, so it takes fewer lines and still fits.
+func _idea_width() -> float:
+	return IDEA_SIZE.x * lerpf(1.0, Settings.text_scale(), 0.6)
+
 # The same picture as on its level-up card, so the idea is easy to place.
 func _idea(title: String, lesson: String, picture: String, accent: Color) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = IDEA_SIZE
+	card.custom_minimum_size = Vector2(_idea_width(), IDEA_SIZE.y)
 	var style := Look.panel(Look.PANEL, Color(accent, 0.55), 2, 12)
 	style.set_content_margin_all(10)
 	card.add_theme_stylebox_override("panel", style)
