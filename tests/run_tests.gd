@@ -34,6 +34,8 @@ func _ready() -> void:
 func _run() -> void:
 	# Step out of the current-scene slot so tests can change scenes without freeing us.
 	get_tree().current_scene = null
+	var save := "user://test_progress_%d.cfg" % OS.get_process_id()
+	Progress.use_file(save)
 	var tests: Array[Callable] = [
 		_test_kills,
 		_test_level_up_picks,
@@ -52,6 +54,7 @@ func _run() -> void:
 		_test_stage,
 		_test_new_enemies,
 		_test_infinite_loop,
+		_test_stage_select,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -63,6 +66,8 @@ func _run() -> void:
 	for i in tests.size():
 		if i % part[1] == part[0]:
 			await tests[i].call()
+	if FileAccess.file_exists(save):
+		DirAccess.remove_absolute(save)
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
 
@@ -866,7 +871,7 @@ func _test_stage() -> void:
 	await _fresh_run()
 	var stage := main.get_node("Stage")
 	var spawner := main.get_node("Spawner")
-	for goal in stage.Stages.ALL:
+	for goal in stage.Stages.ALL.filter(func(s: Dictionary) -> bool: return s.has("goal")):
 		_check("%s: a known goal, and a lesson" % goal["title"], [goal["goal"] in ["time", "kills", "levels"], goal["boss"]["lesson"] != ""], [true, true])
 
 	stage.data = stage.data.duplicate()
@@ -917,8 +922,7 @@ func _test_stage() -> void:
 	_check("beating the boss wins the run", _end_text().contains("Stage complete!") and _end_text().contains("You beat Infinite Loop"), true)
 	_check("the win screen teaches the boss's idea", _end_text().contains(stage.data["boss"]["lesson"]), true)
 	_check("the win screen explains blocks from the run", _end_text().contains("Train: "), true)
-	for id in BlockCatalog.Upgrades.ALL:
-		BlockCatalog.apply_grant(id)
+	_check("winning unlocks the next stage", [_end_text().contains("New stage unlocked: Algorithms"), Progress.unlocked], [true, 2])
 	for size in WINDOW_SIZES:
 		await _resize(size)
 		_check("%s: the whole end screen is on screen" % size, _on_screen(main.end_screen.content), true)
@@ -1050,6 +1054,52 @@ func _run_boss(boss: Node2D, seconds: float) -> void:
 				boss._begin_loop()
 		else:
 			boss._run_loop(0.05)
+
+func _test_stage_select() -> void:
+	var save: String = Progress._path
+	var other := save.replace(".cfg", "_2.cfg")
+	Progress.use_file(other)
+	_check("a new player has one stage", Progress.unlocked, 1)
+	await _open_stages()
+	var select := get_tree().current_scene
+	_check("only the first stage can be played", select.cards.map(func(c: Button) -> bool: return not c.disabled), [true, false, false, false, false, false, false, false])
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check("%s: every stage is on screen" % size, _on_screen(select.content), true)
+		_check_centred("%s: stage selection" % size, select.content)
+	await _resize(WINDOW_SIZES[0])
+	_check("the text fits on every stage card", select.cards.all(func(c: Button) -> bool:
+		return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
+
+	_check("unlocking is news only once", [Progress.unlock(1), Progress.unlock(1), Progress.unlock(0)], [true, false, false])
+	_check("the last stage unlocks nothing further", Progress.unlock(8), false)
+	Progress.unlocked = 1
+	Progress.use_file(other)
+	_check("unlocks are kept between sessions", Progress.unlocked, 2)
+	await _open_stages()
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[1].disabled, true)
+	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
+		var file := FileAccess.open(other, FileAccess.WRITE)
+		file.store_string(broken)
+		file.close()
+		Progress.use_file(other)
+		_check("a damaged save doesn't break anything (%s)" % broken.replace("\n", " "), Progress.unlocked >= 1 and Progress.unlocked <= 8, true)
+	DirAccess.remove_absolute(other)
+	Progress.use_file(save)
+
+	await _open_stages()
+	get_tree().current_scene.cards[0].pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	_check("choosing a stage starts it", [get_tree().current_scene.name, get_tree().current_scene.stage.data["title"]], [&"MainScene", "Coding"])
+
+func _open_stages() -> void:
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().current_scene.play_button.pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
 
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()

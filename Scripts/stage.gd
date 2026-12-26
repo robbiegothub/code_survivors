@@ -14,7 +14,7 @@ const BOSS_SCALE := 3.0
 
 enum State { GOAL, WARNING, BOSS, CLEARED }
 
-var data: Dictionary = Stages.ALL[0]
+var data: Dictionary = Stages.ALL[SceneManager.stage_index]
 var state := State.GOAL
 var _warning_left := 0.0
 var _kills_at_start := 0

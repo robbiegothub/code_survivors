@@ -11,6 +11,7 @@ extends RefCounted
 const ALL := [
 	{
 		"title": "Coding",
+		"about": "Loops, conditions and events",
 		"goal": "time",
 		"amount": 600,
 		"enemies": [
@@ -29,4 +30,15 @@ const ALL := [
 			"lesson": "Every loop needs a way to stop. Without one, it runs forever.",
 		},
 	},
+	# Not built yet: shown on the stage selection screen only.
+	{ "title": "Algorithms", "about": "Sorting, searching and doing less work" },
+	{ "title": "Linear Algebra", "about": "Vectors, matrices and transformations" },
+	{ "title": "Calculus", "about": "Rates of change, and adding them up" },
+	{ "title": "Probability & Statistics", "about": "Chance, spread and what data can tell you" },
+	{ "title": "Data Science", "about": "Cleaning, joining and exploring data" },
+	{ "title": "Machine Learning", "about": "Programs that learn from examples" },
+	{ "title": "Deep Learning", "about": "Neural networks, layer by layer" },
 ]
+
+static func is_built(stage: int) -> bool:
+	return stage < ALL.size() and ALL[stage].has("goal")

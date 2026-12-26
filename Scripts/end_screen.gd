@@ -3,6 +3,7 @@ extends CanvasLayer
 # Shown when a run ends, won or lost: how it went, and the ideas behind what was used.
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
+const Stages := preload("res://Scripts/stages.gd")
 const TEXT_WIDTH := 640.0
 
 var content: VBoxContainer
@@ -12,7 +13,8 @@ func _init() -> void:
 	visible = false
 	add_to_group("pausing_overlay")
 
-func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level: int) -> void:
+# `unlocked` is the stage this run unlocked, or -1.
+func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level: int, unlocked: int) -> void:
 	get_tree().paused = true
 	visible = true
 
@@ -32,6 +34,8 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 	_add_text("You beat %s" % stage["boss"]["name"] if won else "Stage: %s" % stage["title"], 20, Color.WHITE)
 	_add_text("Time %02d:%02d      Kills %d      Level %d" % [int(seconds) / 60, int(seconds) % 60, kills, level], 18, Color(0.85, 0.85, 0.85))
 
+	if unlocked >= 0:
+		_add_text("New stage unlocked: %s%s" % [Stages.ALL[unlocked]["title"], "" if Stages.is_built(unlocked) else " (coming soon)"], 20, Color(1.0, 0.85, 0.5))
 	var lessons := BlockCatalog.get_run_lessons(3)
 	if won or not lessons.is_empty():
 		_add_text("Ideas from this run", 20, Color.WHITE)
@@ -41,6 +45,7 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 		_add_text("%s: %s" % [lesson["title"], lesson["lesson"]], 16, BlockLessons.TOPICS[lesson["topic"]]["color"])
 
 	_add_button("Play Again" if won else "Try Again", SceneManager.start_game).grab_focus.call_deferred()
+	_add_button("Choose Stage", SceneManager.go_to_stages)
 	_add_button("Main Menu", SceneManager.go_to_menu)
 
 func _add_text(text: String, font_size: int, color: Color) -> void:

@@ -50,7 +50,9 @@ func _end_run(won: bool, player: Node) -> void:
 		return
 	_ended = true
 	# Take the numbers now: the game keeps moving for a moment.
-	var result := [won, stage.data, run_time, player.kill_count, player.current_level]
+	var next: int = SceneManager.stage_index + 1
+	var unlocked := won and Progress.unlock(next)
+	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next if unlocked else -1]
 	_close_overlays()  # e.g. a level-up from the same kill
 	if won:
 		for threat in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_shots"):

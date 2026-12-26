@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 SceneManager="*uid://bvlgk2202ml7g"
 BlockCatalog="*res://Scripts/block_catalog.gd"
+Progress="*res://Scripts/progress.gd"
 
 [display]
 
