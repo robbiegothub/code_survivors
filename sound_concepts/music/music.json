@@ -54,6 +54,24 @@
     "rmsDb": -21.1
   },
   {
+    "name": "singular_line",
+    "about": "The third boss with its arrows lined up: one dry line in unison and octaves, with no harmony at all. Flat and relentless.",
+    "seconds": 32,
+    "rmsDb": -22.2
+  },
+  {
+    "name": "singular_plane",
+    "about": "Added when the arrows come apart. A second voice moves on its own path above the line, and the first harmony appears.",
+    "seconds": 32,
+    "rmsDb": -23.3
+  },
+  {
+    "name": "singular_open",
+    "about": "Added when the arrows are wide apart: spread chords, driving percussion and the hero's motif high in the open. Time to attack.",
+    "seconds": 32,
+    "rmsDb": -22.9
+  },
+  {
     "name": "stage_alt",
     "about": "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
     "seconds": 32,
