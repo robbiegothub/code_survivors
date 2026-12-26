@@ -11,6 +11,7 @@ signal took_damage        # fired when the player actually loses HP (drives on_t
 @export var speed: float = 300.0
 @export var max_health: int = 100
 @export var xp_to_first_level: int = 10
+@export var xp_step_per_level: int = 10  # each level needs this much more XP than the last
 
 var current_health: int
 var current_xp: int = 0
@@ -138,8 +139,7 @@ func gain_xp(amount: int) -> void:
 
 func level_up() -> void:
 	current_level += 1
-	# Each level needs 10% more XP than the last. Tweak this curve later.
-	xp_needed = int(xp_needed * 1.1)
+	xp_needed += xp_step_per_level
 	leveled_up.emit(current_level)
 
 func die() -> void:

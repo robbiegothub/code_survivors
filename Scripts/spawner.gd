@@ -1,54 +1,73 @@
 extends Node
 
+# Sends in enemies. How many and how tough depends only on how long the stage has been
+# running, never on the player's level, so a stage is the same challenge whether the
+# player carried a run into it or started there. Leveling up is purely a reward.
+
 @export var enemy_scene: PackedScene
-@export var base_spawn_interval: float = 2  # Spawn interval at level 1
-@export var min_spawn_interval: float = 0.01  # Cap so it doesn't get insane
-@export var interval_reduction_per_level: float = 0.125  # 10% faster each level
-@export var spawn_distance: float = 400.0
-@export var enemy_hp_scaling_per_level: float = 0.04   # 4% more HP per level
-@export var enemy_speed_scaling_per_level: float = 0.01 # 1% more speed per level
-@export var max_speed_multiplier: float = 16.5  # Cap speed scaling so it stays playable
 
+@export_group("Pacing")
+@export var stage_minutes: float = 10.0        # the numbers below reach "end" here
+@export var spawns_per_second_start: float = 0.4
+@export var spawns_per_second_end: float = 3.5
+@export var health_multiplier_end: float = 2.0
+@export var speed_multiplier_end: float = 1.5
+@export var max_alive: int = 150               # keeps crowds readable and the game smooth
 
-var _timer: float = 0.0
+const EDGE_MARGIN := 50.0      # how far outside the screen enemies appear
+const LEFT_BEHIND := 1.6       # beyond this many half-screens, an enemy comes back in at the edge
+
+var stage_time: float = 0.0
+var _due: float = 1.0          # enemies owed; one is sent for each whole number
 var _player: Node2D
 var _enemies_container: Node2D
-var _current_interval: float
-
-var _hp_multiplier: float = 1.0
-var _speed_multiplier: float = 1.0
 
 func _ready() -> void:
 	_player = get_tree().get_first_node_in_group("player")
 	_enemies_container = get_parent().get_node("Enemies")
-	_current_interval = base_spawn_interval
-	
-	# Listen for level ups to recalculate spawn rate
-	if _player != null:
-		_player.leveled_up.connect(_on_player_leveled_up)
 
-func _on_player_leveled_up(new_level: int) -> void:
-	# Each level multiplies the interval by (1 - reduction). Level 1 = base, level 2 = base * 0.9, etc.
-	var multiplier := pow(1.0 - interval_reduction_per_level, new_level - 1)
-	_current_interval = max(base_spawn_interval * multiplier, min_spawn_interval)
-	_hp_multiplier = 1.0 + (new_level - 1) * enemy_hp_scaling_per_level
-	_speed_multiplier = min(1.0 + (new_level - 1) * enemy_speed_scaling_per_level, max_speed_multiplier)
 func _process(delta: float) -> void:
 	if _player == null or enemy_scene == null:
 		return
-	
-	_timer -= delta
-	if _timer <= 0.0:
-		_spawn_enemy()
-		_timer = _current_interval
+	stage_time += delta
+	_due += spawns_per_second() * delta
+	while _due >= 1.0:
+		_due -= 1.0
+		if _enemies_container.get_child_count() < max_alive:
+			_spawn_enemy()
+	_bring_back_stragglers()
+
+# 0 at the start of the stage, 1 at the end of it and after.
+func progress() -> float:
+	return clampf(stage_time / (stage_minutes * 60.0), 0.0, 1.0)
+
+func spawns_per_second() -> float:
+	return lerpf(spawns_per_second_start, spawns_per_second_end, progress())
 
 func _spawn_enemy() -> void:
 	var enemy := enemy_scene.instantiate()
-	var angle := randf() * TAU
-	var offset := Vector2(cos(angle), sin(angle)) * spawn_distance
-	enemy.global_position = _player.global_position + offset
-	
-	enemy.max_health = int(enemy.max_health * _hp_multiplier)
-	enemy.speed *= _speed_multiplier
-	
+	enemy.position = _random_edge_position()
+	enemy.max_health = int(enemy.max_health * lerpf(1.0, health_multiplier_end, progress()))
+	enemy.speed *= lerpf(1.0, speed_multiplier_end, progress())
 	_enemies_container.add_child(enemy)
+
+# The player can outrun enemies. Ones left far behind would fill up max_alive for nothing.
+func _bring_back_stragglers() -> void:
+	var limit := _half_screen() * LEFT_BEHIND
+	for enemy in _enemies_container.get_children():
+		var offset: Vector2 = (enemy.global_position - _player.global_position).abs()
+		if offset.x > limit.x or offset.y > limit.y:
+			enemy.global_position = _random_edge_position()
+
+# A point just out of sight, on any side, at any window shape.
+func _random_edge_position() -> Vector2:
+	var half := _half_screen() + Vector2.ONE * EDGE_MARGIN
+	var along := randf_range(-1.0, 1.0)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	# Longer edges get more enemies, so they come evenly from all around.
+	if randf() < half.x / (half.x + half.y):
+		return _player.global_position + Vector2(along * half.x, side * half.y)
+	return _player.global_position + Vector2(side * half.x, along * half.y)
+
+func _half_screen() -> Vector2:
+	return get_viewport().get_visible_rect().size / 2.0

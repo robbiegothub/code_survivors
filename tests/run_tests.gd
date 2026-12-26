@@ -48,6 +48,7 @@ func _run() -> void:
 		_test_lasting_actions,
 		_test_character_upgrades,
 		_test_enemies_dont_latch,
+		_test_pacing,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -530,6 +531,67 @@ func _test_enemies_dont_latch() -> void:
 		_check(what + "the player gets away", player.global_position.distance_to(player_start) > 80.0, true)
 		_check(what + "the enemy isn't carried along",
 			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
+
+# Difficulty follows the stage clock, so it's the same however strong the player arrives.
+func _test_pacing() -> void:
+	await _fresh_run()
+	var spawner := main.get_node("Spawner")
+	_check("each level needs 10 more XP", [player.xp_needed, _xp_after_level_up(), _xp_after_level_up()], [10, 20, 30])
+
+	var opening := _spawn_wave(spawner, 0.0)
+	for i in 30:
+		player.level_up()
+	_check("a high level doesn't bring more or tougher enemies", _spawn_wave(spawner, 0.0), opening)
+	var ending := _spawn_wave(spawner, 600.0)
+	_check("the end of a stage has more, tougher and faster enemies",
+		[ending[0] > opening[0] * 4, ending[1] > opening[1], ending[2] > opening[2]], [true, true, true])
+	_check("it stops getting harder after that", _spawn_wave(spawner, 6000.0), ending)
+	level_up.visible = false
+	get_tree().paused = false
+
+	_clear_enemies()
+	for i in spawner.max_alive + 20:
+		_spawn(Vector2(300, 0))
+	spawner._due = 50.0
+	spawner._process(0.0)
+	_check("no more enemies arrive past the limit", enemies.get_child_count(), spawner.max_alive + 20)
+
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_clear_enemies()
+		for i in 200:
+			spawner._spawn_enemy()
+		var half := get_viewport().get_visible_rect().size / 2.0
+		var offsets := enemies.get_children().map(func(e: Node2D) -> Vector2: return (e.global_position - player.global_position).abs())
+		_check("%s: enemies arrive just out of sight" % size, offsets.all(func(o: Vector2) -> bool:
+			return (o.x > half.x + 40 or o.y > half.y + 40) and o.x < half.x + 60 and o.y < half.y + 60), true)
+	await _resize(WINDOW_SIZES[0])
+
+	_clear_enemies()
+	var near := _spawn(Vector2(500, 0))
+	var far := _spawn(Vector2(3000, 0))
+	spawner._due = 0.0
+	spawner._process(0.0)
+	_check("only enemies left far behind are brought back", [near.position.distance_to(player.position), far.position.distance_to(player.position) < 800.0], [500.0, true])
+
+# [how many arrive in 20 seconds, their health, their speed] at a point in the stage.
+func _spawn_wave(spawner: Node, at: float) -> Array:
+	_clear_enemies()
+	spawner._due = 0.0
+	spawner.stage_time = at
+	for i in 20:
+		spawner.stage_time = at
+		spawner._process(1.0)
+	spawner.stage_time = at
+	return [enemies.get_child_count(), enemies.get_child(0).max_health, enemies.get_child(0).speed]
+
+func _clear_enemies() -> void:
+	for enemy in enemies.get_children():
+		enemy.free()
+
+func _xp_after_level_up() -> int:
+	player.level_up()
+	return player.xp_needed
 
 func _test_character_upgrades() -> void:
 	await _fresh_run()
