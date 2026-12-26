@@ -57,7 +57,7 @@ func goal_text() -> String:
 func _send_boss() -> void:
 	state = State.BOSS
 	_spawner.crowd = CROWD_DURING_BOSS
-	var boss: Node2D = _spawner.enemy_scene.instantiate()
+	var boss: Node2D = load(data["boss"]["scene"]).instantiate()
 	boss.make_boss(data["boss"]["health"], BOSS_SCALE)
 	boss.position = _spawner.edge_position()
 	boss.died.connect(_on_boss_died)

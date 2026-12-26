@@ -36,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	
 	# Move toward the player
 	var direction := (_player.global_position - global_position).normalized()
-	velocity = _push if _sleep_time > 0.0 else direction * speed + _push
+	velocity = _push if _sleep_time > 0.0 else _wanted_velocity(direction) + _push
 	move_and_slide()
 	_process_effects(delta)
 	if _dead or _sleep_time > 0.0:
@@ -55,6 +55,13 @@ func _physics_process(delta: float) -> void:
 				collider.take_damage(contact_damage)
 				_damage_timer = damage_cooldown
 				break
+
+func _wanted_velocity(direction: Vector2) -> Vector2:
+	return direction * speed
+
+# Shown under a boss's health bar.
+func status_text() -> String:
+	return ""
 
 # Whether a shot flying in this direction bounces off.
 func blocks_shot(_direction: Vector2) -> bool:

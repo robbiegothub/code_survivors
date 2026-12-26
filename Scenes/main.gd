@@ -53,8 +53,8 @@ func _end_run(won: bool, player: Node) -> void:
 	var result := [won, stage.data, run_time, player.kill_count, player.current_level]
 	_close_overlays()  # e.g. a level-up from the same kill
 	if won:
-		for enemy in get_tree().get_nodes_in_group("enemies"):
-			enemy.queue_free()
+		for threat in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_shots"):
+			threat.queue_free()
 		$Spawner.set_process(false)
 	await get_tree().create_timer(CLEARED_PAUSE if won else DEATH_PAUSE).timeout
 	_close_overlays()

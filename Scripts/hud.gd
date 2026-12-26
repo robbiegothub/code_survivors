@@ -49,6 +49,7 @@ func _process(delta: float) -> void:
 	if boss_bar.visible:
 		var alive: bool = is_instance_valid(_boss) and _boss.current_health > 0
 		boss_bar.get_node("Health").value = _boss.current_health if alive else 0
+		boss_bar.get_node("Status").text = _boss.status_text() if alive else ""
 	bars.position = (player_pos + Vector2(-bars.size.x * bars.scale.x / 2.0, BARS_GAP)).round()
 
 func _on_health_changed(current: int, max_hp: int) -> void:

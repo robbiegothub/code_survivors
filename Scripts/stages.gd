@@ -23,7 +23,8 @@ const ALL := [
 		],
 		"boss": {
 			"name": "Infinite Loop",
-			"hint": "It never stops by itself.",
+			"scene": "res://Scenes/infinite_loop.tscn",
+			"hint": "It never stops by itself. Look for the exit.",
 			"health": 1000,
 			"lesson": "Every loop needs a way to stop. Without one, it runs forever.",
 		},

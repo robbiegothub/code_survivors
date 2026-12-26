@@ -51,6 +51,7 @@ func _run() -> void:
 		_test_pacing,
 		_test_stage,
 		_test_new_enemies,
+		_test_infinite_loop,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -894,20 +895,21 @@ func _test_stage() -> void:
 
 	# The player's own tools mustn't trivialise a boss.
 	boss.global_position = player.global_position + Vector2(100, 0)
-	boss.current_health = 500
+	boss.current_health = 200
 	weapon.op_prune()
 	weapon.op_sleep(boss)
 	weapon.op_group_by()
-	_check("bosses can't be pruned, frozen or pushed", [boss.current_health, boss._sleep_time, boss._push], [500, 0.0, Vector2.ZERO])
+	_check("bosses can't be pruned, frozen or pushed", [boss.current_health, boss._sleep_time, boss._push], [200, 0.0, Vector2.ZERO])
 	await get_tree().process_frame
-	_check("the boss bar follows its health", main.hud.boss_bar.get_node("Health").value, 500.0)
+	_check("the boss bar follows its health", main.hud.boss_bar.get_node("Health").value, 200.0)
 	boss.global_position = player.global_position + Vector2(80, 0)
 	weapon.op_breakpoint()
 	await _physics(3)
-	_check("a Breakpoint reaches a boss touching the player", boss.current_health < 500, true)
+	_check("a Breakpoint reaches a boss touching the player", boss.current_health < 200, true)
 
 	BlockCatalog.apply_grant(&"train")
 	player.current_xp = player.xp_needed - 1  # the kill also levels up
+	boss._break_loop()
 	boss.take_damage(LETHAL)
 	_check("winning isn't interrupted by a level-up", [stage.state, level_up.visible, get_tree().paused], [stage.State.CLEARED, false, false])
 	player.take_damage(LETHAL)
@@ -983,6 +985,71 @@ func _test_new_enemies() -> void:
 	player.global_position = Vector2(300, -400)
 	await _physics(10)
 	_check("Firewall: turns slowly", absf(wall.facing.angle_to(Vector2.LEFT)) < 0.3 and wall.facing != Vector2.LEFT, true)
+
+func _test_infinite_loop() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	player.max_health = 100000
+	player.current_health = 100000
+	var boss: Node2D = load("res://Scenes/infinite_loop.tscn").instantiate()
+	boss.make_boss(1000, 3.0)
+	boss.position = Vector2(250, 0)
+	enemies.add_child(boss)
+	await _physics(2)
+	boss.set_physics_process(false)  # step it by hand from here
+	_check("Infinite Loop: starts looping once it's close", [boss.loops, boss._exit], [1, null])
+
+	boss.take_damage(300)
+	_run_boss(boss, 11.5)
+	_check("Infinite Loop: the exit has opened", is_instance_valid(boss._exit), true)
+	_check("Infinite Loop: the damage shows for now", boss.current_health, 700)
+	_run_boss(boss, 0.6)
+	_check("Infinite Loop: heals at the end of the loop", [boss.current_health, boss.loops], [1000, 2])
+	_check("Infinite Loop: the exit closes with it", boss._exit, null)
+	boss.take_damage(LETHAL)
+	_check("Infinite Loop: can't be finished off while looping", [boss.current_health, boss._dead], [1, false])
+
+	# Breaking it with nothing but the starting weapon.
+	_run_boss(boss, 12.0)
+	boss.take_damage(400)
+	_run_boss(boss, 4.0)
+	var kills: int = player.kill_count
+	player.global_position = boss._exit.global_position + boss.global_position.direction_to(boss._exit.global_position) * 60.0
+	_check("the exit is what the weapon aims at from its side", weapon.op_find_nearest_enemy(), boss._exit)
+	var exit: Node2D = boss._exit
+	for i in 4:
+		weapon.execute()
+		await _physics(25)
+	_check("ordinary shots break the loop", [is_instance_valid(exit), boss.broken_left > 0.0], [false, true])
+	_check("the exit isn't counted as a kill", player.kill_count, kills)
+	var before: int = boss.current_health
+	boss.take_damage(100)
+	_check("a broken loop takes extra damage", boss.current_health, before - 150)
+	_run_boss(boss, 9.0)
+	_check("a broken loop starts again", [boss.broken_left <= 0.0, boss._loop_start_health < 700], [true, true])
+	_run_boss(boss, 12.0)
+	_check("damage from a broken loop sticks", boss.current_health < 700, true)
+	boss._break_loop()
+	boss.take_damage(LETHAL)
+	_check("a broken loop can be finished off", player.kill_count, kills + 1)
+
+	# Its shots.
+	await _fresh_run()
+	var shot: Node2D = load("res://Scripts/enemy_shot.gd").new()
+	shot.position = player.global_position + Vector2(60, 0)
+	shot.velocity = Vector2.LEFT * 170.0
+	projectiles.add_child(shot)
+	await _physics(25)
+	_check("boss shots hurt once", [player.current_health, is_instance_valid(shot)], [90, false])
+
+func _run_boss(boss: Node2D, seconds: float) -> void:
+	for i in roundi(seconds * 20.0):
+		if boss.broken_left > 0.0:
+			boss.broken_left -= 0.05
+			if boss.broken_left <= 0.0:
+				boss._begin_loop()
+		else:
+			boss._run_loop(0.05)
 
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()
