@@ -99,6 +99,7 @@ func _run_branches(starts: Array[BlockNode]) -> void:
 func _run_statement(node: BlockNode) -> void:
 	if BlockCatalog.is_action(node.type):
 		_actions += 1
+		_wc.action_ran.emit(node.type, _actions)
 	match node.type:
 		&"shoot_toward":
 			var target: Variant = _resolve_input(node, &"target")

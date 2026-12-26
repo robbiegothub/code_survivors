@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # Halves its distance to the player with every jump, the way binary search halves what's
 # left to look through. It marks where it will land first, so the player can move.
 
+signal acted(what: String)  # mark or jump
+
 const Look := preload("res://Scripts/look.gd")
 const JUMP_SECONDS := 1.6
 const WARN_SECONDS := 0.5
@@ -25,11 +27,13 @@ func _physics_process(delta: float) -> void:
 	_jump_in -= delta
 	if _landing == null and _jump_in <= WARN_SECONDS and global_position.distance_to(_player.global_position) > TOO_CLOSE:
 		_landing = global_position.lerp(_player.global_position, 0.5)
+		acted.emit("mark")
 	if _jump_in <= 0.0:
 		_jump_in = JUMP_SECONDS
 		if _landing != null:
 			global_position = _landing
 			_landing = null
+			acted.emit("jump")
 	$Sprite2D.flip_h = _player.global_position.x < global_position.x  # the lit half faces the player
 	_marker.queue_redraw()
 

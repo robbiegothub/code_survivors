@@ -9,6 +9,7 @@ signal kills_changed(total: int)
 signal enemy_killed       # fired when the player gets a kill (drives on_kill hats)
 signal died
 signal took_damage        # fired when the player actually loses HP (drives on_take_damage hats)
+signal shield_changed(up: bool)
 
 
 @export var speed: float = 300.0
@@ -84,6 +85,7 @@ func take_damage(amount: int) -> void:
 	if has_shield:
 		has_shield = false
 		_shield_wait = SHIELD_RECHARGE
+		shield_changed.emit(false)
 		queue_redraw()
 		return
 	amount = maxi(roundi(amount * (1.0 - BlockCatalog.bonus(&"regularization"))), 1)
@@ -104,6 +106,7 @@ func speed_up(multiplier: float, seconds: float) -> void:
 func raise_shield() -> void:
 	if not has_shield and _shield_wait <= 0.0:
 		has_shield = true
+		shield_changed.emit(true)
 		queue_redraw()
 
 func _draw() -> void:

@@ -19,6 +19,7 @@ var _grid: GridContainer
 var _hero: HeroLook
 
 func _ready() -> void:
+	Sound.play_music(&"menu")
 	var backdrop := Backdrop.new()
 	backdrop.light_radius = 1.0  # the only lit copper is the trace between stages
 	backdrop.modulate = Color(0.7, 0.7, 0.7)
