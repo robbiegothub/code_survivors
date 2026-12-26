@@ -57,7 +57,7 @@ const MODELS := {
 		"tuned": {
 			"blocks": { &"project": [&"projection", 330, 530], &"line": [&"regression_line", 540, 530], &"search": [&"binary_search", 760, 530] },
 			"wires": ["hat.next > project.exec", "near.enemy > project.target", "project.next > line.exec", "line.next > search.exec"],
-			"upgrades": { &"upgrade_threads": 1, &"weights": 2, &"caching": 1, &"more_ram": 1, &"critical_value": 1, &"regularization": 1, &"data_cleaning": 1 },
+			"upgrades": { &"upgrade_threads": 1, &"weights": 3, &"caching": 2, &"more_ram": 2, &"critical_value": 1, &"regularization": 1, &"data_cleaning": 1 },
 		},
 	},
 	&"model_expert": {
@@ -83,7 +83,7 @@ const MODELS := {
 		"tuned": {
 			"blocks": { &"path": [&"shortest_path", 380, 530], &"sorted": [&"sort", 600, 530], &"hash": [&"hash_table", 800, 530] },
 			"wires": ["hat.next > path.exec", "path.next > sorted.exec", "sorted.next > hash.exec", "near.enemy > hash.target"],
-			"upgrades": { &"upgrade_threads": 1, &"weights": 1, &"caching": 1, &"more_ram": 1, &"critical_value": 1, &"regularization": 1, &"data_cleaning": 1 },
+			"upgrades": { &"upgrade_threads": 1, &"weights": 2, &"caching": 3, &"more_ram": 2, &"critical_value": 2, &"regularization": 2, &"data_cleaning": 1, &"sample_size": 1 },
 		},
 	},
 }
@@ -97,6 +97,8 @@ static func model_for(id: StringName, stage: int) -> Dictionary:
 	if stage >= 2:
 		model["blocks"].merge(model["tuned"]["blocks"])
 		model["wires"].append_array(model["tuned"]["wires"])
+		for row in model["blocks"].values():  # closer together, so four threads fit on screen
+			row[2] = 60 + roundi((row[2] - 60) * 0.8)
 		for upgrade in model["tuned"]["upgrades"]:
 			model["upgrades"][upgrade] = model["upgrades"].get(upgrade, 0) + model["tuned"]["upgrades"][upgrade]
 	return model

@@ -1342,7 +1342,7 @@ func _test_vector_puzzle() -> void:
 	var spawner := main.get_node("Spawner")
 	await _physics(3)
 	_check("the puzzle waits for its time", [puzzle.is_open, puzzle.visible, main.stage.goal_text()], [false, false, "Puzzle 1 of 3 opens in 00:15"])
-	spawner.stage_time = 15.0
+	spawner.stage_time = puzzle.rounds[0]["from"]
 	await _physics(3)
 	_check("the first round opens near the player", [puzzle.is_open, roundi(puzzle.global_position.length())], [true, 420])
 	_check("the goal says what to do", main.stage.goal_text(), "Puzzle 1 of 3: reach the target")
@@ -1369,14 +1369,14 @@ func _test_vector_puzzle() -> void:
 	near.free()
 
 	player.global_position = Vector2.ZERO
-	spawner.stage_time = 130.0
+	spawner.stage_time = puzzle.rounds[1]["from"]
 	await _physics(3)
 	for pad in [1, 1, 3]:
 		await _use_pad(puzzle, pad)
 	_check("the slanted round is solved by 2a + 1b", puzzle.solved, 2)
 
 	player.global_position = Vector2.ZERO
-	spawner.stage_time = 245.0
+	spawner.stage_time = puzzle.rounds[2]["from"]
 	await _physics(3)
 	for pad in [1, 0]:
 		await _use_pad(puzzle, pad)
