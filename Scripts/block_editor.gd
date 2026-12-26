@@ -8,6 +8,17 @@ extends CanvasLayer
 # autoload. Toggle with the "toggle_block_editor" input action.
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
+const Look := preload("res://Scripts/look.gd")
+const BoardGraph := preload("res://Scripts/board_graph.gd")
+
+# Each kind of value has its own plug shape, so the colour is never the only clue.
+const PLUGS := {
+	BlockCatalog.KIND_EXEC: preload("res://Assets/art/ui/port_run.svg"),
+	BlockCatalog.KIND_ENEMY: preload("res://Assets/art/ui/port_enemy.svg"),
+	BlockCatalog.KIND_NUMBER: preload("res://Assets/art/ui/port_number.svg"),
+	BlockCatalog.KIND_BOOL: preload("res://Assets/art/ui/port_bool.svg"),
+	BlockCatalog.KIND_POSITION: preload("res://Assets/art/ui/port_position.svg"),
+}
 
 signal program_applied(program: WeaponProgram)
 
@@ -62,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color("0f1c22")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -71,11 +82,11 @@ func _build_ui() -> void:
 	# keeps the GraphEdit's own zoom controls clear of our toolbar (no overlap).
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# The project's pixel-art filter chips text when the window is scaled.
-	vbox.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	vbox.add_theme_constant_override("separation", 0)
 	add_child(vbox)
 
 	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", _strip(SIDE_BOTTOM))
 	vbox.add_child(bar)
 	var toolbar := HBoxContainer.new()
 	toolbar.add_theme_constant_override("separation", 8)
@@ -83,12 +94,16 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "Weapon Editor"
+	title.add_theme_font_size_override("font_size", 18)
 	toolbar.add_child(title)
 
 	# One dropdown per category; their popups are filled in _rebuild_palette.
 	for cat in CATEGORY_ORDER:
 		var mb := MenuButton.new()
 		mb.text = cat["label"]
+		mb.flat = false
+		mb.icon = _category_icon(cat["id"])
+		mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		toolbar.add_child(mb)
 		mb.get_popup().id_pressed.connect(_on_palette_selected.bind(cat["id"]))
 		_category_menus[cat["id"]] = mb
@@ -100,10 +115,15 @@ func _build_ui() -> void:
 
 	var apply_btn := Button.new()
 	apply_btn.text = "Apply & Close"
+	apply_btn.icon = preload("res://Assets/art/ui/icon_enter.svg")
+	apply_btn.theme_type_variation = "MainKey"
 	apply_btn.pressed.connect(_on_apply)
 	toolbar.add_child(apply_btn)
 
-	graph = GraphEdit.new()
+	graph = BoardGraph.new()
+	graph.grid_pattern = GraphEdit.GRID_PATTERN_DOTS
+	graph.connection_lines_thickness = 4.0
+	graph.minimap_size = Vector2(200, 130)
 	graph.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	graph.right_disconnects = true
 	vbox.add_child(graph)
@@ -113,6 +133,7 @@ func _build_ui() -> void:
 
 	# Its own strip, so the text can grow without pushing the toolbar off screen.
 	var status_bar := PanelContainer.new()
+	status_bar.add_theme_stylebox_override("panel", _strip(SIDE_TOP))
 	vbox.add_child(status_bar)
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -120,12 +141,11 @@ func _build_ui() -> void:
 
 	# Red feedback box pinned to the bottom; hidden when the program has no issues.
 	_error_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.5, 0.09, 0.09, 0.96)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	var sb := Look.panel(Color("4a1530"), Look.THREAT, 2, 0)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
 	_error_panel.add_theme_stylebox_override("panel", sb)
 	_error_label = Label.new()
 	_error_label.add_theme_color_override("font_color", Color(1, 0.92, 0.92))
@@ -139,12 +159,26 @@ func _build_ui() -> void:
 	_unapplied_dialog.title = "Unapplied changes"
 	_unapplied_dialog.dialog_text = "Your weapon hasn't been updated with these changes."
 	_unapplied_dialog.ok_button_text = "Apply & Close"
+	_unapplied_dialog.get_ok_button().theme_type_variation = "MainKey"
 	_unapplied_dialog.cancel_button_text = "Keep Editing"
 	_unapplied_dialog.add_button("Discard", false, "discard")
 	_unapplied_dialog.confirmed.connect(_on_apply)
 	_unapplied_dialog.custom_action.connect(_on_unapplied_dialog_action)
 	add_child(_unapplied_dialog)
 	get_viewport().size_changed.connect(_recentre_dialog)
+
+# A bar across the whole window, with a line along the side that faces the board.
+func _strip(side: Side) -> StyleBoxFlat:
+	var strip := Look.panel(Look.PANEL, Look.EDGE, 0, 0)
+	strip.set_border_width(side, 2)
+	strip.content_margin_left = 16
+	strip.content_margin_right = 16
+	strip.content_margin_top = 8
+	strip.content_margin_bottom = 8
+	return strip
+
+func _category_icon(category: StringName) -> Texture2D:
+	return load("res://Assets/art/ui/icon_%s.svg" % category)
 
 # How many of `type` are still free to place (owned minus already in the graph).
 func _available(type: StringName) -> int:
@@ -173,7 +207,11 @@ func _rebuild_palette() -> void:
 			var spec := BlockCatalog.get_spec(type)
 			var available := _available(type)
 			popup.add_item("%s  (%d)" % [spec["display_name"], available], i)
+			popup.set_item_icon(i, load(BlockCatalog.picture_of(type)))
+			popup.set_item_icon_max_width(i, 96)
 			popup.set_item_disabled(i, available <= 0)
+			if available <= 0:
+				popup.set_item_icon_modulate(i, Color(1, 1, 1, 0.3))
 			popup.set_item_tooltip(i, _block_help(type))
 		mb.disabled = types.is_empty()
 
@@ -403,6 +441,7 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 	gn.position_offset = block.position
 	gn.tooltip_text = _block_help(block.type)
 	gn.set_meta("block_type", block.type)
+	_style_block(gn, block.type, spec["category"])
 	_place_counter += 1
 	gn.set_meta("place_order", _place_counter)
 
@@ -412,8 +451,11 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var close_btn := Button.new()
-		close_btn.text = "✕"
-		close_btn.flat = true
+		close_btn.icon = preload("res://Assets/art/ui/icon_close.svg")
+		close_btn.add_theme_constant_override("icon_max_width", 16)
+		close_btn.add_theme_color_override("icon_normal_color", Look.DIM)
+		for state in ["normal", "hover", "pressed"]:
+			close_btn.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		close_btn.focus_mode = Control.FOCUS_NONE
 		close_btn.tooltip_text = "Remove block (returns it to the palette)"
 		var titlebar := gn.get_titlebar_hbox()
@@ -430,8 +472,42 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 		var has_right := not (row["right"] as Dictionary).is_empty()
 		var type_left: int = row["left"]["kind"] if has_left else 0
 		var type_right: int = row["right"]["kind"] if has_right else 0
-		gn.set_slot(i, has_left, type_left, BlockCatalog.port_color(type_left), has_right, type_right, BlockCatalog.port_color(type_right))
+		gn.set_slot(i, has_left, type_left, BlockCatalog.port_color(type_left), has_right, type_right, BlockCatalog.port_color(type_right), PLUGS[type_left], PLUGS[type_right])
 	return gn
+
+# A chip in its subject's colour, the same one as on its level-up card.
+func _style_block(gn: GraphNode, type: StringName, category: StringName) -> void:
+	var accent: Color = BlockLessons.TOPICS[BlockLessons.topic_of(type)]["color"]
+	for selected: bool in [false, true]:
+		var edge := Look.MINT if selected else accent.lerp(Look.PANEL, 0.45)
+		var title := Look.panel(Look.PANEL.lerp(accent, 0.24), edge, 2, 9)
+		title.corner_radius_bottom_left = 0
+		title.corner_radius_bottom_right = 0
+		title.border_width_bottom = 0
+		title.content_margin_left = 10
+		title.content_margin_right = 6
+		title.content_margin_top = 5
+		title.content_margin_bottom = 5
+		gn.add_theme_stylebox_override("titlebar_selected" if selected else "titlebar", title)
+		var body := Look.panel(Look.PANEL, edge, 2, 9)
+		body.corner_radius_top_left = 0
+		body.corner_radius_top_right = 0
+		body.border_width_top = 0
+		body.content_margin_left = 16
+		body.content_margin_right = 16
+		body.content_margin_top = 7
+		body.content_margin_bottom = 9
+		gn.add_theme_stylebox_override("panel_selected" if selected else "panel", body)
+	var icon := TextureRect.new()
+	icon.texture = _category_icon(category)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(18, 18)
+	icon.modulate = accent
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var titlebar := gn.get_titlebar_hbox()
+	titlebar.add_child(icon)
+	titlebar.move_child(icon, 0)
 
 # Build the Control for one row. Most rows are a Label; widget rows add an editor
 # (e.g. the Number block's SpinBox), whose reference we stash for read-back.
@@ -449,8 +525,20 @@ func _make_row_control(row: Dictionary, block: BlockNode, gn: GraphNode) -> Cont
 		hb.add_child(spin)
 		gn.set_meta("value_spin", spin)
 		return hb
-	var label := Label.new()
-	label.text = row["label"]
+	# The plugs are arrows already, so drop the ones in the text, and put each word by its plug.
+	var words: PackedStringArray = String(row["label"]).replace("▶", "").split(" ", false)
+	if words.size() == 2 and words[0] == "exec":
+		var both := HBoxContainer.new()
+		both.add_theme_constant_override("separation", 28)
+		both.add_child(Look.label("run", 15, Look.DIM))
+		var next := Look.label("next", 15, Look.DIM)
+		next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		next.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		both.add_child(next)
+		return both
+	var label := Look.label(" ".join(words), 15)
+	if (row["left"] as Dictionary).is_empty():
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	return label
 
 # === Port name <-> slot index mapping ===
