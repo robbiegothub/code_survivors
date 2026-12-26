@@ -650,6 +650,150 @@ func _build_specs() -> Dictionary:
 			],
 		},
 
+		# --- More actions: no inputs, or just a target ---
+		&"broadcast": {
+			"display_name": "Broadcast",
+			"description": "Fires 8 small shots in every direction.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"linked_list": {
+			"display_name": "Linked List",
+			"description": "Hits an enemy, then jumps to the next closest, up to 4 enemies.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"recursion": {
+			"display_name": "Recursive Shot",
+			"description": "A shot that splits in two when it hits. Those split once more.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"background_bot": {
+			"display_name": "Background Bot",
+			"description": "Drops a bot that shoots by itself for 8 seconds. Up to 3 at once.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"breakpoint": {
+			"display_name": "Breakpoint",
+			"description": "Drops a mine at your feet that explodes when an enemy reaches it. Up to 5 at once.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"memory_leak": {
+			"display_name": "Memory Leak",
+			"description": "Drains an enemy's health for 5 seconds. Total damage is twice a normal shot.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"sleep": {
+			"display_name": "Sleep",
+			"description": "Freezes an enemy and everything close to it for 1.5 seconds.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"try_catch": {
+			"display_name": "Try / Catch",
+			"description": "Gives you a shield that blocks one hit. It takes 5 seconds to recharge.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"overclock": {
+			"display_name": "Overclock",
+			"description": "You move 40% faster for 2 seconds.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"filter_nearby": {
+			"display_name": "Filter Nearby",
+			"description": "Pushes away every enemy close to you, with a little damage.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"group_by": {
+			"display_name": "Group By",
+			"description": "Pulls the biggest crowd of enemies closer together.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"top_three": {
+			"display_name": "Top 3",
+			"description": "Hits the 3 enemies with the most health.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"monte_carlo": {
+			"display_name": "Monte Carlo",
+			"description": "Sets off 6 small explosions at random places around you.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"bell_curve": {
+			"display_name": "Bell Curve",
+			"description": "Fires 5 shots that land mostly near the target, with a few going wide.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"gradient_shot": {
+			"display_name": "Gradient Shot",
+			"description": "A strong shot that keeps turning towards its target.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"prune": {
+			"display_name": "Prune",
+			"description": "Removes every nearby enemy that's below 30% health.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"regression_line": {
+			"display_name": "Regression Line",
+			"description": "Fires a beam along the line that best fits all nearby enemies.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+
 		# --- Machine learning ---
 		&"cluster_center": {
 			"display_name": "Cluster Center",

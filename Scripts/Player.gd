@@ -28,6 +28,12 @@ var kill_count: int = 0
 @export var overheal_decay_percent_per_sec: float = 5.0   # % of max HP lost per second while above max
 var _overheal_accumulator: float = 0.0
 
+const SHIELD_RECHARGE := 5.0
+var has_shield := false          # blocks the next hit
+var _shield_wait := 0.0          # seconds until another shield can be raised
+var _speed_multiplier := 1.0
+var _speed_time := 0.0
+
 var _dead: bool = false  # set once by die(); nothing changes the run's stats after that
 
 
@@ -59,7 +65,9 @@ func _physics_process(delta: float) -> void:
 	input_vector.y = Input.get_axis("move_up", "move_down")
 	input_vector = input_vector.normalized()
 	
-	velocity = input_vector * speed
+	_speed_time = maxf(_speed_time - delta, 0.0)
+	_shield_wait = maxf(_shield_wait - delta, 0.0)
+	velocity = input_vector * current_speed()
 	move_and_slide()
 
 	_process_regen(delta)
@@ -68,12 +76,33 @@ func _physics_process(delta: float) -> void:
 func take_damage(amount: int) -> void:
 	if amount <= 0 or _dead:
 		return
+	if has_shield:
+		has_shield = false
+		_shield_wait = SHIELD_RECHARGE
+		queue_redraw()
+		return
 	current_health = maxi(0, current_health - amount)
 	health_changed.emit(current_health, max_health)
 	# Run on_take_damage hats now; an emergency heal can still save us this frame.
 	took_damage.emit()
 	if current_health <= 0:
 		die()
+
+func current_speed() -> float:
+	return speed * (_speed_multiplier if _speed_time > 0.0 else 1.0)
+
+func speed_up(multiplier: float, seconds: float) -> void:
+	_speed_multiplier = multiplier
+	_speed_time = seconds
+
+func raise_shield() -> void:
+	if not has_shield and _shield_wait <= 0.0:
+		has_shield = true
+		queue_redraw()
+
+func _draw() -> void:
+	if has_shield:
+		draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 40, Color(0.45, 0.8, 1.0, 0.9), 1.5)
 
 func heal(amount: int) -> void:
 	if _dead:

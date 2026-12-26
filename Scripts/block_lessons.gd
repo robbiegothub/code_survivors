@@ -36,6 +36,15 @@ const LESSONS := {
 	&"if": [&"coding", "Branching: code picks a path based on a condition."],
 	&"break": [&"coding", "Leave a loop early, like stopping a search once you find the answer."],
 	&"return": [&"coding", "Leave a function early and skip the rest of it."],
+	&"broadcast": [&"coding", "Broadcasting sends the same message to everyone at once."],
+	&"linked_list": [&"coding", "Each item in a linked list points to the next one."],
+	&"recursion": [&"coding", "A recursive function calls itself on smaller pieces until it reaches a stopping point."],
+	&"background_bot": [&"coding", "A background process keeps working while the main program does other things."],
+	&"breakpoint": [&"coding", "A breakpoint stops a program at a chosen line so you can look for bugs."],
+	&"memory_leak": [&"coding", "A memory leak slowly uses up memory until the program crashes."],
+	&"sleep": [&"coding", "sleep() tells a program to pause before carrying on."],
+	&"try_catch": [&"coding", "Try/catch handles an error so one mistake doesn't crash the program."],
+	&"overclock": [&"coding", "Overclocking runs a chip faster than its normal speed."],
 	&"upgrade_complexity": [&"coding", "Big-O describes how work grows with data. A loop inside a loop is O(n²)."],
 	&"upgrade_threads": [&"coding", "Multithreading: split up work so the parts run at the same time."],
 	# Data science
@@ -47,6 +56,9 @@ const LESSONS := {
 	&"closest_enemy_distance": [&"data", "A feature: one useful number measured from a messy world."],
 	&"player_position": [&"data", "Two numbers, x and y, are enough to mark a point on a map."],
 	&"enemy_position": [&"data", "Reading one field of a record, like one column in a table."],
+	&"filter_nearby": [&"data", "Filtering removes the rows you don't want from your data."],
+	&"group_by": [&"data", "Grouping gathers rows that belong together so you can study them as one."],
+	&"top_three": [&"data", "Sort your data, then keep the top few. It's a very common question to ask."],
 	# Statistics
 	&"random_enemy": [&"statistics", "Random sampling: every item has the same chance of being picked."],
 	&"coin_flip": [&"statistics", "A 50% chance. The coin doesn't remember earlier flips."],
@@ -54,10 +66,15 @@ const LESSONS := {
 	&"average_distance": [&"statistics", "The mean: add everything up, then divide by how many there are."],
 	&"average_position": [&"statistics", "The mean works on places too: it's the middle of the crowd."],
 	&"outlier_enemy": [&"statistics", "An outlier sits far from the rest of the data."],
+	&"monte_carlo": [&"statistics", "Monte Carlo methods use lots of random tries to estimate an answer."],
+	&"bell_curve": [&"statistics", "In a bell curve, most values are near the middle and few are far away."],
 	# Machine learning
 	&"cluster_center": [&"ml", "Clustering finds groups in data without being told what they are."],
 	&"shoot_k_nearest": [&"ml", "k-nearest neighbours makes predictions from the k most similar examples."],
 	&"train": [&"ml", "A learning curve: big gains at first, then smaller and smaller ones."],
+	&"gradient_shot": [&"ml", "Gradient descent improves a model with many small steps in the right direction."],
+	&"prune": [&"ml", "Pruning removes the parts of a model that matter least."],
+	&"regression_line": [&"ml", "Linear regression finds the straight line that best fits the points."],
 	&"perceptron": [&"ml", "A simple artificial neuron. Neural networks connect many of them."],
 }
 

@@ -8,6 +8,12 @@ class_name WeaponController
 @export var projectile_count: int = 1
 @export var spread_angle_degrees: float = 15.0  # Angle between projectiles when count > 1
 
+const AoeFlash := preload("res://Scripts/aoe_flash.gd")
+const LineFlash := preload("res://Scripts/line_flash.gd")
+const HelperBot := preload("res://Scripts/helper_bot.gd")
+const BreakpointMine := preload("res://Scripts/breakpoint_mine.gd")
+
+const ACTION_RANGE := 650.0     # about as far as the player can see
 const AOE_RADIUS_SCALE := 25.0  # a Damage Area's "radius" number is in these pixel units
 
 const ACTION_TIME := 0.2         # seconds each action after the first adds to the reload
@@ -152,24 +158,29 @@ func op_shoot_at(target: Node2D) -> void:
 		op_shoot_in_direction(base_dir.rotated(deg_to_rad(_spread_offset_deg(index))))
 
 func op_find_nearest_enemy() -> Node2D:
+	return nearest_enemy_to(_player.global_position)
+
+func nearest_enemy_to(point: Vector2) -> Node2D:
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	var nearest: Node2D = null
 	var nearest_dist := INF
 	for e in enemies:
-		var d: float = _player.global_position.distance_squared_to(e.global_position)
+		var d: float = point.distance_squared_to(e.global_position)
 		if d < nearest_dist:
 			nearest_dist = d
 			nearest = e
 	return nearest
 
 func op_shoot_in_direction(dir: Vector2) -> void:
-	if projectile_scene == null:
-		return
-	var p := projectile_scene.instantiate()
-	p.global_position = _player.global_position
-	p.setup(dir, projectile_speed, _current_damage())
-	p.set("pierce", _pierce)
+	var p := spawn_shot(_player.global_position, dir, _current_damage())
+	p.pierce = _pierce
+
+func spawn_shot(from: Vector2, dir: Vector2, damage: int) -> Area2D:
+	var p: Area2D = projectile_scene.instantiate()
+	p.position = from
+	p.setup(dir, projectile_speed, damage)
 	_projectiles_container.add_child(p)
+	return p
 
 # Symmetric fan offset for the k-th projectile fired at one target this tick: 0, +s, -s, +2s, -2s, ...
 func _spread_offset_deg(k: int) -> float:
@@ -279,7 +290,11 @@ func op_set_variable(value: float) -> void:
 		variable = clampf(value, -BlockInterpreter.MAX_RESULT, BlockInterpreter.MAX_RESULT)
 
 func _current_damage() -> int:
-	return int(projectile_damage * _damage_mult * (1.0 + _training))
+	return _scaled_damage(1.0)
+
+# A share of a normal shot's damage, including boosts and training.
+func _scaled_damage(share: float) -> int:
+	return maxi(int(projectile_damage * _damage_mult * (1.0 + _training) * share), 1)
 
 func op_heal_self(amount: int) -> void:
 	# Grants a temporary buffer above max HP, so it does something even at full health.
@@ -301,14 +316,153 @@ func op_damage_area(center: Vector2, radius_units: float) -> void:
 	var radius := radius_units * AOE_RADIUS_SCALE
 	if radius <= 0.0:
 		return
-	var dmg := _current_damage()
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if center.distance_to(e.global_position) <= radius and e.has_method("take_damage"):
-			e.take_damage(dmg)
-	_spawn_aoe_flash(center, radius)
+	explode(center, radius, _current_damage())
 
-func _spawn_aoe_flash(center: Vector2, radius: float) -> void:
-	var flash: Node2D = preload("res://Scripts/aoe_flash.gd").new()
+# Damage every enemy within `radius` pixels of a point.
+func explode(center: Vector2, radius: float, damage: int) -> void:
+	for e in enemies_near(center, radius):
+		e.take_damage(damage)
+	_flash_circle(center, radius)
+
+func enemies_near(center: Vector2, radius: float) -> Array:
+	return get_tree().get_nodes_in_group("enemies").filter(func(e: Node2D) -> bool:
+		return center.distance_to(e.global_position) <= radius)
+
+func _flash_circle(center: Vector2, radius: float, color := Color(1.0, 0.6, 0.15)) -> void:
+	var flash := AoeFlash.new()
+	flash.position = center
+	flash.radius = radius
+	flash.color = color
 	_projectiles_container.add_child(flash)
-	flash.global_position = center
-	flash.set("radius", radius)
+
+func _flash_line(points: PackedVector2Array, color: Color, width := 4.0) -> void:
+	var flash := LineFlash.new()
+	flash.points = points
+	flash.color = color
+	flash.width = width
+	_projectiles_container.add_child(flash)
+
+# --- Actions with no inputs, or just a target ---
+
+func op_broadcast() -> void:
+	for i in 8:
+		var p := spawn_shot(_player.global_position, Vector2.RIGHT.rotated(TAU * i / 8.0), _scaled_damage(0.5))
+		p.pierce = _pierce
+
+func op_linked_list(target: Node2D) -> void:
+	var points: PackedVector2Array = [_player.global_position]
+	var visited: Array = []
+	var current := target
+	while current != null and visited.size() < 4:
+		visited.append(current)
+		points.append(current.global_position)
+		var next: Node2D = null
+		for e in enemies_near(current.global_position, 180.0):
+			if not visited.has(e) and (next == null or current.global_position.distance_squared_to(e.global_position)
+					< current.global_position.distance_squared_to(next.global_position)):
+				next = e
+		current = next
+	for e in visited:
+		e.take_damage(_scaled_damage(0.8))
+	_flash_line(points, Color(0.45, 0.75, 1.0))
+
+func op_recursion(target: Node2D) -> void:
+	var p := spawn_shot(_player.global_position, _player.global_position.direction_to(target.global_position), _current_damage())
+	p.splits = 2
+
+func op_gradient_shot(target: Node2D) -> void:
+	var p := spawn_shot(_player.global_position, _player.global_position.direction_to(target.global_position), _scaled_damage(1.5))
+	p.homing_target = target
+	p.lifetime = 4.0
+	p.modulate = Color(0.85, 0.6, 1.0)
+
+func op_bell_curve(target: Node2D) -> void:
+	var aim := _player.global_position.direction_to(target.global_position)
+	for i in 5:
+		spawn_shot(_player.global_position, aim.rotated(deg_to_rad(randfn(0.0, 12.0))), _scaled_damage(0.6))
+
+func op_background_bot() -> void:
+	_drop(HelperBot, "helper_bots", 3, _scaled_damage(0.6))
+
+func op_breakpoint() -> void:
+	_drop(BreakpointMine, "breakpoints", 5, _scaled_damage(3.0))
+
+# Leave something at the player's feet, unless `limit` of them are already out.
+func _drop(script: GDScript, group: StringName, limit: int, damage: int) -> void:
+	if get_tree().get_nodes_in_group(group).size() >= limit:
+		return
+	var dropped: Node2D = script.new()
+	dropped.weapon = self
+	dropped.damage = damage
+	dropped.position = _player.global_position
+	dropped.add_to_group(group)
+	_projectiles_container.add_child(dropped)
+
+func op_memory_leak(target: Node2D) -> void:
+	target.leak(_scaled_damage(2.0))
+
+func op_sleep(target: Node2D) -> void:
+	for e in enemies_near(target.global_position, 90.0):
+		e.fall_asleep(1.5)
+	_flash_circle(target.global_position, 90.0, Color(0.5, 0.7, 1.0))
+
+func op_try_catch() -> void:
+	_player.call("raise_shield")
+
+func op_overclock() -> void:
+	_player.call("speed_up", 1.4, 2.0)
+
+func op_filter_nearby() -> void:
+	for e in enemies_near(_player.global_position, 170.0):
+		e.push_by(_player.global_position.direction_to(e.global_position) * 140.0)
+		e.take_damage(_scaled_damage(0.3))
+	_flash_circle(_player.global_position, 170.0, Color(0.45, 0.9, 0.6))
+
+func op_group_by() -> void:
+	var center: Variant = op_cluster_center()
+	if center == null:
+		return
+	for e in enemies_near(center, 220.0):
+		e.push_by((center - e.global_position).limit_length(90.0))
+	_flash_circle(center, 220.0, Color(0.45, 0.9, 0.6))
+
+func op_top_three() -> void:
+	var enemies := enemies_near(_player.global_position, ACTION_RANGE)
+	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.current_health > b.current_health)
+	for e in enemies.slice(0, 3):
+		_flash_line([_player.global_position, e.global_position], Color(0.45, 0.9, 0.6))
+		e.take_damage(_scaled_damage(1.2))
+
+func op_monte_carlo() -> void:
+	for i in 6:
+		var offset := Vector2.RIGHT.rotated(randf() * TAU) * sqrt(randf()) * 250.0  # even over the circle
+		explode(_player.global_position + offset, 60.0, _scaled_damage(0.8))
+
+func op_prune() -> void:
+	for e in enemies_near(_player.global_position, ACTION_RANGE):
+		if e.current_health < e.max_health * 0.3:
+			_flash_circle(e.global_position, 24.0, Color(0.85, 0.6, 1.0))
+			e.take_damage(e.current_health)
+
+# Beam along the line that best fits the enemies, measuring each one's distance straight
+# to the line so that steep lines work too.
+func op_regression_line() -> void:
+	var enemies := enemies_near(_player.global_position, ACTION_RANGE)
+	if enemies.is_empty():
+		return
+	var center: Vector2 = _mean_position(enemies)
+	var along := _player.global_position.direction_to(center)  # one enemy: aim at it
+	if enemies.size() > 1:
+		var xx := 0.0
+		var yy := 0.0
+		var xy := 0.0
+		for e in enemies:
+			var d: Vector2 = e.global_position - center
+			xx += d.x * d.x
+			yy += d.y * d.y
+			xy += d.x * d.y
+		along = Vector2.from_angle(0.5 * atan2(2.0 * xy, xx - yy))
+	for e in enemies:
+		if absf(along.cross(e.global_position - center)) <= 35.0:
+			e.take_damage(_current_damage())
+	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 10.0)
