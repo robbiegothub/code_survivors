@@ -16,8 +16,11 @@ const EFFECTS := {
 	&"freeze": [2, 0.03, false], &"leak": [2, 0.08, false], &"push": [2, 0.05, false], &"pull": [2, 0.05, false],
 	&"heal": [2, 0.0, false], &"speed_up": [1, 0.0, false], &"power_up": [3, 0.03, false],
 	&"bot_out": [2, 0.03, false], &"mine_set": [2, 0.05, false],
+	&"sort": [2, 0.03, false], &"binary_search": [2, 0.03, false], &"hash_table": [3, 0.05, false],
+	&"shortest_path": [2, 0.05, false],
 	# Fighting
 	&"hit": [3, 0.12, false], &"blocked": [2, 0.08, false], &"kill": [4, 0.12, false], &"split": [2, 0.08, false],
+	&"kill_big": [2, 0.05, false], &"swap": [2, 0.1, false], &"jump_mark": [2, 0.03, false], &"jump": [2, 0.05, false],
 	&"hurt": [2, 0.04, true], &"shield_up": [1, 0.0, true], &"shield_break": [1, 0.0, true],
 	# The run
 	&"level_up": [1, 0.0, true], &"card_pick": [1, 0.0, true], &"new_enemy": [1, 0.0, true],
@@ -25,7 +28,7 @@ const EFFECTS := {
 	# Bosses
 	&"boss_warning": [1, 0.0, true], &"boss_arrive": [1, 0.0, true], &"boss_burst": [2, 0.0, true],
 	&"boss_dash": [1, 0.0, true], &"boss_rewind": [1, 0.0, true], &"exit_open": [1, 0.0, true],
-	&"loop_broken": [1, 0.0, true], &"boss_down": [1, 0.0, true],
+	&"loop_broken": [1, 0.0, true], &"boss_down": [1, 0.0, true], &"boss_input": [1, 0.0, true],
 	# The block editor and menus
 	&"editor_open": [1, 0.0, false], &"editor_apply": [1, 0.0, false], &"block_place": [2, 0.04, false],
 	&"block_remove": [2, 0.04, false], &"wire_on": [2, 0.04, false], &"wire_off": [2, 0.04, false],
@@ -35,17 +38,19 @@ const VOICES := 20            # sounds that can play at the same time
 const MIN_GAP := 0.04         # the same sound can't start again sooner, so a crowd's kills blend
 const BACKGROUND_DB := -7.0   # everything else, while an important sound plays
 
-# Each piece of music is one or more layers: [file, stage progress where it joins in].
+# Each piece of music is one or more layers: [file, where it joins in]. That's how far the
+# stage has got, or for the Worst Case boss, how much damage it blocks (both from 0 to 1).
 const MUSIC := {
 	&"menu": [["menu", 0.0]],
 	&"stage": [["stage_base", 0.0], ["stage_beat", 0.15], ["stage_lead", 0.35]],
 	&"boss": [["boss", 0.0]],
 	&"boss_broken": [["boss_broken", 0.0]],
+	&"worst_case": [["worst_case_base", 0.0], ["worst_case_more", 0.15], ["worst_case_most", 0.5]],
 }
-const LAYER_FADE := 0.03      # how much stage progress a layer takes to reach full volume
+const LAYER_FADE := 0.03      # how much further a layer takes to reach full volume
 # These follow what the boss does, so they stop with the game. Other music plays on,
 # muffled, while the player is in a menu.
-const STOPS_WITH_GAME := [&"boss", &"boss_broken"]
+const STOPS_WITH_GAME := [&"boss", &"boss_broken", &"worst_case"]
 const IN_STEP := 0.1          # seconds a loop may be off before it's worth jumping back
 
 var music := &""              # what's playing now
@@ -175,7 +180,7 @@ func stop_music(fade := 1.0) -> void:
 	tween.tween_callback(_music_player.queue_free)
 	_music_player = null
 
-# Brings in the music's layers as the stage goes on, from 0 to 1.
+# Brings the music's layers in and out, from 0 to 1.
 func set_music_progress(progress: float) -> void:
 	if _music_player == null:
 		return

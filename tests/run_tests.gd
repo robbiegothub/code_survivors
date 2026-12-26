@@ -9,6 +9,11 @@ const MAIN := "res://Scenes/Main.tscn"
 const ENEMY := preload("res://Scenes/enemy.tscn")
 const LETHAL := 9999
 
+class FakeWorstCase extends Node2D:
+	var share := 0.0
+	func blocked() -> float:
+		return share
+
 var main: Node
 var player: Node2D
 var weapon: WeaponController
@@ -1209,7 +1214,10 @@ func _test_stage_select() -> void:
 func _test_sound_limits() -> void:
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
-	_check("every sound has a file", _missing_sound_files(), [])
+	# These wait for the user's approval.
+	var waiting := [&"sort", &"binary_search", &"hash_table", &"shortest_path", &"kill_big", &"swap", &"jump_mark", &"jump",
+		&"boss_input", "worst_case_base", "worst_case_more", "worst_case_most"]
+	_check("every other sound has a file", _missing_sound_files(), waiting)
 
 	_silent_sounds()
 	for i in 100:
@@ -1311,6 +1319,20 @@ func _test_boss_sounds() -> void:
 	boss._break_loop()
 	boss.take_damage(LETHAL)
 	_check("winning is heard", [_heard().has("boss_down"), _heard().has("lose"), Sound.music], [true, false, &""])
+	main.stage.state = main.stage.State.GOAL
+	await get_tree().process_frame
+	_check("the stage music comes back if the run carries on", Sound.music, &"stage")
+
+	# The Worst Case's music follows how much damage it blocks.
+	await _fresh_run()
+	var worst_case := FakeWorstCase.new()
+	main.add_child(worst_case)
+	main.get_node("GameSounds")._boss = worst_case
+	Sound.play_music(&"worst_case")
+	for blocked in [0.3, 0.0]:
+		worst_case.share = blocked
+		await get_tree().create_timer(1.2).timeout
+		_check("the music has reached a crowd that blocks %d%%" % (blocked * 100), main.get_node("GameSounds")._crowd, blocked)
 
 func _test_editor_sounds() -> void:
 	await _fresh_run()
