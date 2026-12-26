@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # Bubble sort, on legs: every so often it swaps places with an enemy that's nearer the
 # player, until it's at the front.
 
+signal acted(what: String)  # swap
+
 const Look := preload("res://Scripts/look.gd")
 const HOLDER := preload("res://Assets/art/bubble_holder.svg")
 const SWAP_SECONDS := 2.0
@@ -36,6 +38,7 @@ func _swap_forward() -> void:
 		var place := global_position
 		global_position = best.global_position
 		best.global_position = place
+		acted.emit("swap")
 
 # The holder swells and warms up as the next swap gets close.
 func _draw() -> void:

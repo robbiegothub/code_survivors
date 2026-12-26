@@ -1,0 +1,2 @@
+# Rebuild these with: node tools/sounds/effects.mjs && node tools/sounds/music.mjs
+*.wav

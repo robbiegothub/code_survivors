@@ -20,6 +20,7 @@ var _hero := HeroLook.new()
 @onready var _keyboard: VBoxContainer = $MenuContainer
 
 func _ready() -> void:
+	Sound.play_music(&"menu")
 	var backdrop := Backdrop.new()
 	add_child(backdrop)
 	move_child(backdrop, 0)
