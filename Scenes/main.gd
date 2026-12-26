@@ -1,5 +1,7 @@
 extends Node2D
 
+const Pretrained := preload("res://Scripts/pretrained.gd")
+
 @onready var level_up_screen: CanvasLayer = $LevelUpScreen
 @onready var block_editor: CanvasLayer = $BlockEditor
 @onready var hud: Control = $Hud/HUD
@@ -22,6 +24,13 @@ func _ready() -> void:
 	if player == null:
 		push_error("Main couldn't find the player!")
 		return
+
+	# Starting past the first stage: catch up with what a carried run would have by now.
+	if SceneManager.stage_index > 0:
+		player.start_at_level(Pretrained.START_LEVEL)
+		stage.begin(SceneManager.stage_index)  # so goals count from this level
+		level_up_screen.show_choices(Pretrained.cards(),
+			"Choose a pretrained model\nIt has already learned, so you don't start from zero")
 
 	player.leveled_up.connect(_on_player_leveled_up.bind(player))
 	level_up_screen.choice_selected.connect(_on_choice_selected.bind(player))
@@ -100,7 +109,11 @@ func _offer_grants() -> void:
 		return
 	level_up_screen.show_choices(grants)
 
-func _on_choice_selected(choice_id: StringName, _player: Node) -> void:
+func _on_choice_selected(choice_id: StringName, player: Node) -> void:
+	if Pretrained.MODELS.has(choice_id):
+		player.get_node("WeaponController").set_program(Pretrained.load_model(choice_id))
+		block_editor.open()  # a look at how it's built
+		return
 	BlockCatalog.apply_grant(choice_id)
 	if not BlockCatalog.Upgrades.ALL.has(choice_id):
 		_has_new_gear = true

@@ -59,6 +59,7 @@ func _run() -> void:
 		_test_algorithm_enemies,
 		_test_worst_case,
 		_test_algorithm_blocks,
+		_test_pretrained_models,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -1244,6 +1245,34 @@ func _test_algorithm_blocks() -> void:
 	# Three in a row lead to the far one; the fourth is off to the side.
 	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
 	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
+
+func _test_pretrained_models() -> void:
+	SceneManager.stage_index = 1
+	var models: Dictionary = main.Pretrained.MODELS
+	for id in models:
+		await _fresh_run()
+		var title: String = models[id]["title"]
+		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
+		for btn in level_up.choices_container.get_children():
+			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(1).text],
+				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
+		level_up._on_choice_pressed(id)
+		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
+		var placed := {}
+		for node in weapon.get_program().nodes:
+			placed[node.type] = placed.get(node.type, 0) + 1
+		var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
+		_check("%s: every block is owned and used" % title, spare, [])
+		_check("%s: starts at level 30" % title, [player.current_level, player.xp_needed, main.stage.goal_value()], [30, 300, 0.0])
+		editor._on_apply()
+		for i in 3:
+			_spawn(Vector2(150 + i * 60, 0)).current_health = 500
+		weapon.execute()
+		await _physics(40)
+		_check("%s: does damage" % title, enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
+	SceneManager.stage_index = 0
+	await _fresh_run()
+	_check("the first stage starts with nothing", [level_up.visible, player.current_level], [false, 1])
 
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()

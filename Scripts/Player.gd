@@ -138,6 +138,13 @@ func gain_xp(amount: int) -> void:
 		level_up()
 	xp_changed.emit(current_xp, xp_needed)
 
+# For runs that start at a later stage.
+func start_at_level(level: int) -> void:
+	current_level = level
+	xp_needed = xp_to_first_level + (level - 1) * xp_step_per_level
+	leveled_up.emit(level)
+	xp_changed.emit(current_xp, xp_needed)
+
 func level_up() -> void:
 	current_level += 1
 	xp_needed += xp_step_per_level
