@@ -144,15 +144,26 @@ func _test_offers_are_usable() -> void:
 					var why := _why_unusable(StringName(type), added)
 					if why != "":
 						problems["%s: %s" % [card["id"], why]] = true
+			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.is_action(String(id).split("+")[0])):
+				problems["no action in an offer"] = true
+			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.Upgrades.ALL.has(id)):
+				problems["no character upgrade in an offer"] = true
 			if topics.size() < 3:
 				problems["fewer than 3 topics in an offer"] = true
 			last_ids = ids
-			BlockCatalog.apply_grant(ids.pick_random())
+			# Half the runs go for wiring blocks, to reach the ones that need others first.
+			var wiring := ids.filter(func(id: StringName) -> bool:
+				return BlockCatalog.has_spec(String(id).split("+")[0]) and not BlockCatalog.is_action(String(id).split("+")[0]))
+			BlockCatalog.apply_grant(ids.pick_random() if run % 2 == 0 or wiring.is_empty() else wiring.pick_random())
 	_check("every offered card is usable, distinct and varied", problems.keys(), [])
 	var never := BlockCatalog._specs.keys().filter(
 		func(t: StringName) -> bool: return not seen.has(t))
 	_check("every character upgrade can be offered", seen.has_all(BlockCatalog.Upgrades.ALL.keys()), true)
 	# These two are owned from the start, and a second copy of either would do nothing.
+	for type in BlockCatalog.ONE_IS_ENOUGH:
+		BlockCatalog.apply_grant(type)
+	_check("no second copy of actions that don't add up", BlockCatalog._usable_grants().filter(
+		func(g: Array) -> bool: return BlockCatalog.ONE_IS_ENOUGH.has(g[0])), [])
 	_check("every other block can be offered", never, [&"on_fire_tick", &"find_nearest_enemy"])
 
 	BlockCatalog.reset()
