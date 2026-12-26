@@ -8,8 +8,14 @@ const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the 
 @onready var level_label: Label = $BarsContainer/LevelLabel
 @onready var kill_counter: Label = $KillCounter
 @onready var timer: Label = $Timer
+@onready var goal: Label = $Goal
+@onready var boss_bar: Control = $BossBar
+@onready var banner: Control = $Banner
+
+const BANNER_SECONDS := 4.0
 
 var _player: Node2D
+var _boss: Node2D
 
 func _init() -> void:
 	# Keep the bars on the player if the window is resized while paused.
@@ -35,6 +41,9 @@ func _process(_delta: float) -> void:
 	if _player == null:
 		return
 	var player_pos := _player.get_global_transform_with_canvas().origin
+	if boss_bar.visible:
+		var alive: bool = is_instance_valid(_boss) and _boss.current_health > 0
+		boss_bar.get_node("Health").value = _boss.current_health if alive else 0
 	bars.position = (player_pos + Vector2(-bars.size.x * bars.scale.x / 2.0, BARS_GAP)).round()
 
 func _on_health_changed(current: int, max_hp: int) -> void:
@@ -52,3 +61,19 @@ func _on_kills_changed(total: int) -> void:
 
 func show_time(seconds: float) -> void:
 	timer.text = "%02d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+func show_goal(text: String) -> void:
+	goal.text = text
+
+func show_banner(title: String, hint: String) -> void:
+	banner.get_node("Title").text = title
+	banner.get_node("Hint").text = hint
+	banner.visible = true
+	# Pauses with the game, so opening the editor doesn't use the warning up.
+	get_tree().create_timer(BANNER_SECONDS, false).timeout.connect(func() -> void: banner.visible = false)
+
+func show_boss(boss: Node2D, boss_name: String) -> void:
+	_boss = boss
+	boss_bar.get_node("Name").text = boss_name
+	boss_bar.get_node("Health").max_value = boss.max_health
+	boss_bar.visible = true

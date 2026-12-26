@@ -11,7 +11,7 @@ var damage := 1
 
 func _physics_process(_delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if global_position.distance_to(e.global_position) <= TRIGGER_RADIUS:
+		if global_position.distance_to(e.global_position) <= TRIGGER_RADIUS + e.extra_reach:
 			set_physics_process(false)
 			queue_free()
 			weapon.explode(global_position, BLAST_RADIUS, damage)

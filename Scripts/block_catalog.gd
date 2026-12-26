@@ -54,6 +54,8 @@ const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_
 
 const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune"]  # running these twice changes nothing
 
+const _STARTING_BLOCKS := { &"find_nearest_enemy": 1, &"shoot_toward": 1 }
+
 var _specs: Dictionary = {}      # StringName type -> spec Dictionary
 var _owned: Dictionary = {}      # StringName type -> count the player has earned
 
@@ -73,8 +75,7 @@ func reset() -> void:
 	_owned.clear()
 	_ranks.clear()
 	_last_offer.clear()
-	_owned[&"find_nearest_enemy"] = 1
-	_owned[&"shoot_toward"] = 1
+	_owned.merge(_STARTING_BLOCKS)
 	number_cap = NUMBER_CAP_START
 	complexity_tier = COMPLEXITY_TIER_START
 	threads = 1
@@ -89,6 +90,19 @@ func is_action(type: StringName) -> bool:
 # What the ranks of a character upgrade add up to.
 func bonus(id: StringName) -> float:
 	return _ranks.get(id, 0) * Upgrades.ALL[id]["step"]
+
+# Up to `count` random blocks and upgrades picked this run, as { title, topic, lesson }.
+func get_run_lessons(count: int) -> Array:
+	var ids: Array = _ranks.keys()
+	for type in _owned:
+		if get_owned(type) > _STARTING_BLOCKS.get(type, 0):
+			ids.append(type)
+	ids.shuffle()
+	return ids.slice(0, count).map(func(id: StringName) -> Dictionary: return {
+		"title": Upgrades.ALL[id]["title"] if Upgrades.ALL.has(id) else _specs[id]["display_name"],
+		"topic": BlockLessons.topic_of(id),
+		"lesson": BlockLessons.lesson_of(id),
+	})
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -739,7 +753,7 @@ func _build_specs() -> Dictionary:
 		},
 		&"sleep": {
 			"display_name": "Sleep",
-			"description": "Freezes an enemy and everything close to it for 1.5 seconds.",
+			"description": "Freezes an enemy and everything close to it for 1.5 seconds. Bosses are immune.",
 			"category": &"verb", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
@@ -814,7 +828,7 @@ func _build_specs() -> Dictionary:
 		},
 		&"prune": {
 			"display_name": "Prune",
-			"description": "Removes every nearby enemy that's below 30% health.",
+			"description": "Removes every nearby enemy that's below 30% health, except bosses.",
 			"category": &"verb", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },

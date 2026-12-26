@@ -5,6 +5,7 @@ signal xp_changed(current: int, needed: int)
 signal leveled_up(new_level: int)
 signal kills_changed(total: int)
 signal enemy_killed       # fired when the player gets a kill (drives on_kill hats)
+signal died
 signal took_damage        # fired when the player actually loses HP (drives on_take_damage hats)
 
 
@@ -146,12 +147,7 @@ func die() -> void:
 	if _dead:
 		return
 	_dead = true
-	print("Player died!")
-	# Brief pause so the death actually feels like something happened.
-	# We'll replace this with a proper death animation/screen later.
-	await get_tree().create_timer(1.0).timeout
-	SceneManager.go_to_menu()
-	# We'll handle game over later
+	died.emit()
 
 func _process_regen(delta: float) -> void:
 	if current_health >= max_health or current_health <= 0:

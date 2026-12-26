@@ -18,6 +18,7 @@ const EDGE_MARGIN := 50.0      # how far outside the screen enemies appear
 const LEFT_BEHIND := 1.6       # beyond this many half-screens, an enemy comes back in at the edge
 
 var stage_time: float = 0.0
+var crowd: float = 1.0         # share of the usual number of enemies to send
 var _due: float = 1.0          # enemies owed; one is sent for each whole number
 var _player: Node2D
 var _enemies_container: Node2D
@@ -42,11 +43,11 @@ func progress() -> float:
 	return clampf(stage_time / (stage_minutes * 60.0), 0.0, 1.0)
 
 func spawns_per_second() -> float:
-	return lerpf(spawns_per_second_start, spawns_per_second_end, progress())
+	return lerpf(spawns_per_second_start, spawns_per_second_end, progress()) * crowd
 
 func _spawn_enemy() -> void:
 	var enemy := enemy_scene.instantiate()
-	enemy.position = _random_edge_position()
+	enemy.position = edge_position()
 	enemy.max_health = int(enemy.max_health * lerpf(1.0, health_multiplier_end, progress()))
 	enemy.speed *= lerpf(1.0, speed_multiplier_end, progress())
 	_enemies_container.add_child(enemy)
@@ -57,10 +58,10 @@ func _bring_back_stragglers() -> void:
 	for enemy in _enemies_container.get_children():
 		var offset: Vector2 = (enemy.global_position - _player.global_position).abs()
 		if offset.x > limit.x or offset.y > limit.y:
-			enemy.global_position = _random_edge_position()
+			enemy.global_position = edge_position()
 
 # A point just out of sight, on any side, at any window shape.
-func _random_edge_position() -> Vector2:
+func edge_position() -> Vector2:
 	var half := _half_screen() + Vector2.ONE * EDGE_MARGIN
 	var along := randf_range(-1.0, 1.0)
 	var side := 1.0 if randf() < 0.5 else -1.0

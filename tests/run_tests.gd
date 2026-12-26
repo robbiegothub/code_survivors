@@ -49,6 +49,7 @@ func _run() -> void:
 		_test_character_upgrades,
 		_test_enemies_dont_latch,
 		_test_pacing,
+		_test_stage,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -839,15 +840,97 @@ func _test_death() -> void:
 	player.add_overheal(50)
 	_check("no level-up after death", player.current_level, 1)
 	_check("no healing after death", player.current_health, 0)
-	# Whatever paused the game while dying, the menu must come up running.
-	get_tree().paused = true
 	await get_tree().create_timer(1.3).timeout
-	_check("death returns to the menu", get_tree().current_scene.name, &"MainMenu")
-	_check("the menu isn't paused", get_tree().paused, false)
-	SceneManager.start_game()
+	var end: CanvasLayer = main.end_screen
+	_check("dying shows the end screen", [end.visible, get_tree().paused, _end_text().contains("Program stopped")], [true, true, true])
+	SceneManager.go_to_menu()
 	for i in 3:
 		await get_tree().process_frame
-	_check("Play starts a new run", get_tree().current_scene.name, &"MainScene")
+	_check("the menu isn't paused", [get_tree().current_scene.name, get_tree().paused], [&"MainMenu", false])
+
+	await _fresh_run()
+	player.take_damage(LETHAL)
+	level_up.show_choices(BlockCatalog.get_random_grants(3))  # open when the end screen arrives
+	await get_tree().create_timer(1.3).timeout
+	_check("the end screen replaces other menus", [main.end_screen.visible, level_up.visible], [true, false])
+	_end_button("Try Again").pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	_check("Try Again starts a new run", [get_tree().current_scene.name, get_tree().paused], [&"MainScene", false])
+
+# Goal, warning, boss, win: for each kind of goal.
+func _test_stage() -> void:
+	await _fresh_run()
+	var stage := main.get_node("Stage")
+	var spawner := main.get_node("Spawner")
+	for goal in stage.Stages.ALL:
+		_check("%s: a known goal, and a lesson" % goal["title"], [goal["goal"] in ["time", "kills", "levels"], goal["boss"]["lesson"] != ""], [true, true])
+
+	stage.data = stage.data.duplicate()
+	for goal in [["kills", 5], ["levels", 2], ["time", 90]]:
+		stage.data["goal"] = goal[0]
+		stage.data["amount"] = goal[1]
+		stage.state = stage.State.GOAL
+		await get_tree().process_frame
+		_check("%s goal: starts unmet" % goal[0], stage.state, stage.State.GOAL)
+		_check("%s goal: shown on screen" % goal[0], main.hud.goal.text, {
+			"kills": "Kills until Infinite Loop: 0 / 5", "levels": "Levels until Infinite Loop: 0 / 2",
+			"time": "Infinite Loop arrives in 01:30"}[goal[0]])
+		match goal[0]:
+			"kills": player.kill_count = 5
+			"levels": player.current_level = 3
+			"time": spawner.stage_time = 90.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check("%s goal: meeting it brings the warning" % goal[0], [stage.state, main.hud.banner.visible, main.hud.goal.text], [stage.State.WARNING, true, ""])
+
+	stage._process(10.0)
+	var boss: Node2D = enemies.get_children().back()
+	await get_tree().process_frame
+	_check("the boss follows the warning", [stage.state, boss.is_boss, boss.current_health, main.hud.boss_bar.visible], [stage.State.BOSS, true, stage.data["boss"]["health"], true])
+	_check("fewer other enemies during the boss", spawner.crowd < 1.0, true)
+
+	# The player's own tools mustn't trivialise a boss.
+	boss.global_position = player.global_position + Vector2(100, 0)
+	boss.current_health = 500
+	weapon.op_prune()
+	weapon.op_sleep(boss)
+	weapon.op_group_by()
+	_check("bosses can't be pruned, frozen or pushed", [boss.current_health, boss._sleep_time, boss._push], [500, 0.0, Vector2.ZERO])
+	await get_tree().process_frame
+	_check("the boss bar follows its health", main.hud.boss_bar.get_node("Health").value, 500.0)
+	boss.global_position = player.global_position + Vector2(80, 0)
+	weapon.op_breakpoint()
+	await _physics(3)
+	_check("a Breakpoint reaches a boss touching the player", boss.current_health < 500, true)
+
+	BlockCatalog.apply_grant(&"train")
+	player.current_xp = player.xp_needed - 1  # the kill also levels up
+	boss.take_damage(LETHAL)
+	_check("winning isn't interrupted by a level-up", [stage.state, level_up.visible, get_tree().paused], [stage.State.CLEARED, false, false])
+	player.take_damage(LETHAL)
+	await get_tree().create_timer(1.8).timeout
+	_check("beating the boss wins the run", _end_text().contains("Stage complete!") and _end_text().contains("You beat Infinite Loop"), true)
+	_check("the win screen teaches the boss's idea", _end_text().contains(stage.data["boss"]["lesson"]), true)
+	_check("the win screen explains blocks from the run", _end_text().contains("Train: "), true)
+	for id in BlockCatalog.Upgrades.ALL:
+		BlockCatalog.apply_grant(id)
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check("%s: the whole end screen is on screen" % size, _on_screen(main.end_screen.content), true)
+		_check_centred("%s: end screen" % size, main.end_screen.content)
+		for part in [main.hud.boss_bar, main.hud.banner]:
+			part.visible = true
+			await get_tree().process_frame
+			_check("%s: %s is on screen, top centre" % [size, part.name], _on_screen(part)
+				and absf(part.get_global_rect().get_center().x - get_viewport().get_visible_rect().get_center().x) <= 1.0, true)
+	await _resize(WINDOW_SIZES[0])
+
+func _end_text() -> String:
+	return "\n".join(main.end_screen.content.get_children().map(func(c: Control) -> String: return c.text))
+
+func _end_button(text: String) -> Button:
+	return main.end_screen.content.get_children().filter(func(c: Control) -> bool: return c is Button and c.text == text)[0]
 
 # === Helpers ===
 
