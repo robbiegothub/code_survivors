@@ -2,7 +2,9 @@ extends Node2D
 
 @onready var level_up_screen: CanvasLayer = $LevelUpScreen
 @onready var block_editor: CanvasLayer = $BlockEditor
+@onready var hud: Control = $Hud/HUD
 
+var run_time: float = 0.0        # seconds played this run; stops while the game is paused
 var _pending_level_ups: int = 0  # levels gained whose upgrade hasn't been picked yet
 
 func _ready() -> void:
@@ -21,6 +23,10 @@ func _ready() -> void:
 	# overwrite the running weapon program. Toggled with "toggle_block_editor" (B).
 	var weapon_controller := player.get_node("WeaponController")
 	block_editor.setup(weapon_controller)
+
+func _process(delta: float) -> void:
+	run_time += delta
+	hud.show_time(run_time)
 
 func _on_player_leveled_up(_new_level: int, _player: Node) -> void:
 	# Several levels can land in one frame (e.g. an area kill); each gets its own pick.

@@ -7,6 +7,7 @@ const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the 
 @onready var xp_bar: ProgressBar = $BarsContainer/XPBar
 @onready var level_label: Label = $BarsContainer/LevelLabel
 @onready var kill_counter: Label = $KillCounter
+@onready var timer: Label = $Timer
 
 var _player: Node2D
 
@@ -48,3 +49,6 @@ func _on_leveled_up(new_level: int) -> void:
 	level_label.text = "Level %d" % new_level
 func _on_kills_changed(total: int) -> void:
 	kill_counter.text = "Kills: %d" % total
+
+func show_time(seconds: float) -> void:
+	timer.text = "%02d:%02d" % [int(seconds) / 60, int(seconds) % 60]

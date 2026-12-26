@@ -19,9 +19,17 @@ var _interpreter: BlockInterpreter
 const MAX_EVENTS_PER_TICK := 64  # cap so an on_kill -> AoE -> on_kill cascade can't hang the frame
 
 # Per-event scratch state, reset at the start of every event run.
-var _shot_index: int = 0      # projectiles fired this run; drives the spread fan
+var _shots_at: Dictionary = {}  # target -> shots fired at it this run; drives the spread fan
 var _damage_mult: float = 1.0  # boost_damage stacks into this
 var _pierce: int = 0           # pierce blocks set this; shots consume it
+
+# These last for the whole run, not just one event.
+var variable: float = 0.0      # the player's x
+var _training: float = 0.0     # 0 = untrained, 1 = fully trained (double damage)
+const TRAINING_RATE := 0.02    # share of the remaining improvement gained per Train
+
+const CLUSTER_RADIUS := 100.0
+const CLUSTER_SAMPLES := 40    # candidate centres to try, so huge crowds stay cheap
 
 # Events are queued and drained sequentially so a kill caused mid-event still fires
 # On Kill, without re-entering the interpreter (which would corrupt the in-flight run).
@@ -85,11 +93,11 @@ func _drain_events() -> void:
 
 # Run the program for one event. Resets per-run scratch state and the compute budget.
 func _run_event(event_type: StringName) -> void:
-	_shot_index = 0
+	_shots_at.clear()
 	_damage_mult = 1.0
 	_pierce = 0
 	_interpreter.max_loop_depth = BlockCatalog.max_loop_depth()
-	_interpreter.max_while_iterations = BlockCatalog.number_cap
+	_interpreter.max_loop_iterations = BlockCatalog.number_cap
 	_interpreter.run(event_type)
 
 # The starting program, hand-built in code. It reproduces the original behavior:
@@ -117,12 +125,14 @@ func set_program(program: WeaponProgram) -> void:
 
 # === Operations (the primitives blocks dispatch to) ===
 
-# Fire at a target. projectile_count shots go out per call; the per-tick fan in
-# op_shoot_in_direction keeps them (and any other shots this tick) from stacking.
+# Fire at a target. projectile_count shots go out per call. Repeat shots at the same
+# target fan out so they don't stack; the first shot at each target flies straight.
 func op_shoot_at(target: Node2D) -> void:
 	var base_dir := (target.global_position - _player.global_position).normalized()
 	for i in maxi(projectile_count, 1):
-		op_shoot_in_direction(base_dir)
+		var index: int = _shots_at.get(target, 0)
+		_shots_at[target] = index + 1
+		op_shoot_in_direction(base_dir.rotated(deg_to_rad(_spread_offset_deg(index))))
 
 func op_find_nearest_enemy() -> Node2D:
 	var enemies := get_tree().get_nodes_in_group("enemies")
@@ -138,16 +148,13 @@ func op_find_nearest_enemy() -> Node2D:
 func op_shoot_in_direction(dir: Vector2) -> void:
 	if projectile_scene == null:
 		return
-	# Fan every projectile fired this tick so successive shots never perfectly stack.
-	var fired_dir := dir.rotated(deg_to_rad(_spread_offset_deg(_shot_index)))
-	_shot_index += 1
 	var p := projectile_scene.instantiate()
 	p.global_position = _player.global_position
-	p.setup(fired_dir, projectile_speed, int(projectile_damage * _damage_mult))
+	p.setup(dir, projectile_speed, _current_damage())
 	p.set("pierce", _pierce)
 	_projectiles_container.add_child(p)
 
-# Symmetric fan offset for the k-th projectile fired this tick: 0, +s, -s, +2s, -2s, ...
+# Symmetric fan offset for the k-th projectile fired at one target this tick: 0, +s, -s, +2s, -2s, ...
 func _spread_offset_deg(k: int) -> float:
 	var tier := int(ceil(k / 2.0))
 	var dir_sign := 1.0 if (k % 2 == 1) else -1.0
@@ -181,12 +188,81 @@ func op_closest_enemy_distance() -> float:
 func op_player_position() -> Vector2:
 	return _player.global_position
 
-func op_enemy_position(enemy: Node2D) -> Vector2:
+# Position sensors return null when there's no enemy, so Damage Area does nothing.
+func op_enemy_position(enemy: Node2D) -> Variant:
 	if enemy == null:
-		return Vector2.ZERO
+		return null
 	return enemy.global_position
 
+func op_enemy_by_health(most: bool) -> Node2D:
+	var best: Node2D = null
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if best == null or (e.current_health > best.current_health if most else e.current_health < best.current_health):
+			best = e
+	return best
+
+func op_average_distance() -> float:
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	if enemies.is_empty():
+		return INF
+	var total := 0.0
+	for e in enemies:
+		total += _player.global_position.distance_to(e.global_position)
+	return total / enemies.size()
+
+func op_average_position() -> Variant:
+	return _mean_position(get_tree().get_nodes_in_group("enemies"))
+
+# The enemy farthest from the average position.
+func op_outlier_enemy() -> Node2D:
+	var center: Variant = op_average_position()
+	var outlier: Node2D = null
+	var farthest := -1.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var d: float = e.global_position.distance_squared_to(center)
+		if d > farthest:
+			farthest = d
+			outlier = e
+	return outlier
+
+# The middle of the group around whichever enemy has the most neighbours.
+func op_cluster_center() -> Variant:
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	var biggest: Array = []
+	for candidate in enemies.slice(0, CLUSTER_SAMPLES):
+		var group := enemies.filter(func(e: Node2D) -> bool:
+			return e.global_position.distance_to(candidate.global_position) <= CLUSTER_RADIUS)
+		if group.size() > biggest.size():
+			biggest = group
+	return _mean_position(biggest)
+
+func _mean_position(enemies: Array) -> Variant:
+	if enemies.is_empty():
+		return null
+	var total := Vector2.ZERO
+	for e in enemies:
+		total += e.global_position
+	return total / enemies.size()
+
 # --- Verbs ---
+
+func op_shoot_k_nearest(k: int) -> void:
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	var origin := _player.global_position
+	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
+	for e in enemies.slice(0, k):
+		op_shoot_at(e)
+
+func op_train() -> void:
+	_training += (1.0 - _training) * TRAINING_RATE
+
+func op_set_variable(value: float) -> void:
+	if not is_nan(value):
+		variable = clampf(value, -BlockInterpreter.MAX_RESULT, BlockInterpreter.MAX_RESULT)
+
+func _current_damage() -> int:
+	return int(projectile_damage * _damage_mult * (1.0 + _training))
 
 func op_heal_self(amount: int) -> void:
 	# Grants a temporary buffer above max HP, so it does something even at full health.
@@ -208,7 +284,7 @@ func op_damage_area(center: Vector2, radius_units: float) -> void:
 	var radius := radius_units * AOE_RADIUS_SCALE
 	if radius <= 0.0:
 		return
-	var dmg := int(projectile_damage * _damage_mult)
+	var dmg := _current_damage()
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if center.distance_to(e.global_position) <= radius and e.has_method("take_damage"):
 			e.take_damage(dmg)

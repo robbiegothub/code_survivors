@@ -7,6 +7,8 @@ extends CanvasLayer
 # Block definitions (ports, colors, which are unlocked) come from the BlockCatalog
 # autoload. Toggle with the "toggle_block_editor" input action.
 
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
+
 signal program_applied(program: WeaponProgram)
 
 # Palette is grouped into one dropdown per category so the toolbar stays compact no
@@ -167,8 +169,12 @@ func _rebuild_palette() -> void:
 			var available := _available(type)
 			popup.add_item("%s  (%d)" % [spec["display_name"], available], i)
 			popup.set_item_disabled(i, available <= 0)
+			popup.set_item_tooltip(i, _block_help(type))
 		mb.disabled = types.is_empty()
 	_update_status()
+
+func _block_help(type: StringName) -> String:
+	return "%s\n\n%s" % [BlockCatalog.get_spec(type)["description"], BlockLessons.lesson_of(type)]
 
 func _owned_types_in_category(category: StringName) -> Array:
 	var out: Array = []
@@ -362,6 +368,7 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 	gn.name = String(block.id)
 	gn.title = spec["display_name"]
 	gn.position_offset = block.position
+	gn.tooltip_text = _block_help(block.type)
 	gn.set_meta("block_type", block.type)
 	_place_counter += 1
 	gn.set_meta("place_order", _place_counter)

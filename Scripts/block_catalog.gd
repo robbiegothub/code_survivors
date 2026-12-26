@@ -23,11 +23,31 @@ const COMPLEXITY_TIER_START := 2    # 2 = O(n): a single loop works out of the b
 # Special grant id (not a block) for the Big-O compute-budget upgrade.
 const GRANT_COMPLEXITY := &"upgrade_complexity"
 
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
+
+# Level-up bundles: which block to add when one can't work alone yet.
+const MAX_BUNDLE := 3               # most blocks on one card
+const NO_PARTNER := &""             # nothing simple would help; don't offer the block yet
+const DEFAULT_SOURCE := { KIND_NUMBER: &"number", KIND_BOOL: &"coin_flip", KIND_POSITION: &"player_position" }
+const DEFAULT_USER := { KIND_NUMBER: &"repeat", KIND_BOOL: &"if", KIND_POSITION: &"damage_area" }
+# Needs beyond wiring: at least one block from each list.
+const PARTNERS := {
+	&"variable": [[&"change_variable", &"set_variable"]],
+	&"set_variable": [[&"variable"]],
+	&"change_variable": [[&"variable"]],
+	&"break": [[&"repeat", &"while"], [&"if"]],
+	&"return": [[&"if"]],
+}
+const WRITES_VARIABLE := [&"set_variable", &"change_variable"]
+# These only matter once there are two actions to choose between or split up.
+const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_self", &"if": &"shoot_toward" }
+
 var _specs: Dictionary = {}      # StringName type -> spec Dictionary
 var _owned: Dictionary = {}      # StringName type -> count the player has earned
 
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
+var _last_offer: Array = []      # card ids from the previous level-up, to avoid repeats
 
 func _ready() -> void:
 	_specs = _build_specs()
@@ -36,6 +56,7 @@ func _ready() -> void:
 # Reset the economy for a fresh run: start with the default program's blocks only.
 func reset() -> void:
 	_owned.clear()
+	_last_offer.clear()
 	_owned[&"find_nearest_enemy"] = 1
 	_owned[&"shoot_toward"] = 1
 	number_cap = NUMBER_CAP_START
@@ -76,45 +97,177 @@ func big_o_label(tier: int) -> String:
 
 # --- Level-up grants ---
 
-# Apply a chosen grant: a block type (+1 owned, and bump the cap for Number), or the
-# complexity upgrade.
+# Apply a chosen card. Its id is a block type, several joined with "+", or the
+# complexity upgrade. Each block is +1 owned, and a Number also raises the cap.
 func apply_grant(id: StringName) -> void:
 	if id == GRANT_COMPLEXITY:
 		complexity_tier += 1
 		return
-	if not _specs.has(id):
-		return
-	_owned[id] = get_owned(id) + 1
-	if id == &"number":
-		number_cap += NUMBER_CAP_STEP
+	for part in String(id).split("+"):
+		var type := StringName(part)
+		if not _specs.has(type):
+			continue
+		_owned[type] = get_owned(type) + 1
+		if type == &"number":
+			number_cap += NUMBER_CAP_STEP
 
-# Up to `count` random grant cards: every grantable block plus the complexity upgrade.
+# Up to `count` random cards, each from a different topic where possible. Every card is
+# usable as soon as it's picked: blocks that need a partner come bundled with it.
 func get_random_grants(count: int) -> Array:
-	var pool: Array = []
-	for t in _specs:
-		if t != &"on_fire_tick":  # the hat is always present, never granted
-			pool.append(_block_grant_card(t))
-	pool.append(_complexity_grant_card())
-	pool.shuffle()
-	return pool.slice(0, mini(count, pool.size()))
+	var by_topic := _usable_grants_by_topic()
+	var topics := by_topic.keys()
+	topics.shuffle()
 
-func _block_grant_card(type: StringName) -> Dictionary:
-	var spec: Dictionary = _specs[type]
-	var desc: String = spec["description"]
-	if type == &"number":
-		desc += "\n(value cap %d → %d)" % [number_cap, number_cap + NUMBER_CAP_STEP]
-	return {
-		"id": type,
-		"title": spec["display_name"],
-		"description": "%s\n\n[own %d]" % [desc, get_owned(type)],
-	}
+	var cards: Array = []
+	var picked: Array = []   # sorted block lists, so A+B and B+A don't both show up
+	while cards.size() < count and not topics.is_empty():
+		var topic: StringName = topics.pop_front()
+		var grants: Array = by_topic[topic]
+		while not grants.is_empty():
+			var grant: Array = grants.pop_front()
+			var key := grant.duplicate()
+			key.sort()
+			if not picked.has(key):
+				picked.append(key)
+				cards.append(_grant_card(grant))
+				topics.append(topic)  # may be used again once the other topics have had a turn
+				break
+	_last_offer = cards.map(func(card: Dictionary) -> StringName: return card["id"])
+	return cards
 
-func _complexity_grant_card() -> Dictionary:
-	return {
-		"id": GRANT_COMPLEXITY,
-		"title": "Compute Budget +",
-		"description": "Raise your Big-O budget so loops can nest deeper.\n\n%s → %s" % [big_o_label(complexity_tier), big_o_label(complexity_tier + 1)],
+# topic -> shuffled list of grants (each a list of block types), with anything from the
+# last offer moved to the back.
+func _usable_grants_by_topic() -> Dictionary:
+	var grants: Array = []
+	for type in _specs:
+		if type != &"on_fire_tick" and not _is_redundant(type):  # that hat is always present
+			var bundle := _bundle_for(type)
+			if not bundle.is_empty():
+				grants.append(bundle)
+	if get_owned(&"repeat") + get_owned(&"while") > max_loop_depth():
+		grants.append([GRANT_COMPLEXITY])  # only useful with more loops than can be nested
+	grants.shuffle()
+
+	var fresh := grants.filter(func(g: Array) -> bool: return not _last_offer.has(_grant_id(g)))
+	var repeats := grants.filter(func(g: Array) -> bool: return _last_offer.has(_grant_id(g)))
+	var by_topic := {}
+	for grant in fresh + repeats:
+		var topic := BlockLessons.topic_of(grant[0])
+		if not by_topic.has(topic):
+			by_topic[topic] = []
+		by_topic[topic].append(grant)
+	return by_topic
+
+# A second copy that could never do anything: only the first event block of a type runs,
+# and a sensor with no inputs can already feed any number of blocks.
+func _is_redundant(type: StringName) -> bool:
+	if get_owned(type) == 0 or type == &"number":
+		return false
+	if _specs[type]["category"] == &"event":
+		return true
+	return _input_kinds(type).is_empty() and _output_kind(type) != KIND_EXEC
+
+# `type` plus the partners it needs to work with what the player owns, or [] if that
+# would take too many.
+func _bundle_for(type: StringName) -> Array:
+	var bundle: Array = [type]
+	var i := 0
+	while i < bundle.size():
+		for partner in _missing_partners(bundle[i], bundle):
+			if partner == NO_PARTNER:
+				return []
+			if not bundle.has(partner):
+				bundle.append(partner)
+		if bundle.size() > MAX_BUNDLE:
+			return []
+		i += 1
+	return bundle
+
+# The blocks to add before `type` can do something, given what's owned plus `bundle`.
+func _missing_partners(type: StringName, bundle: Array) -> Array:
+	var have := bundle.duplicate()
+	for owned_type in _owned:
+		if _owned[owned_type] > 0 and not have.has(owned_type):
+			have.append(owned_type)
+	var others := have.filter(func(t: StringName) -> bool: return t != type)
+	var missing: Array = []
+
+	# Something has to feed every input. An operator needs a different source for each:
+	# comparing a number with itself is pointless.
+	var inputs := _input_kinds(type)
+	var feeders := others
+	if type in WRITES_VARIABLE:  # x starts at 0, so feeding x only from itself keeps it there
+		feeders = others.filter(func(t: StringName) -> bool: return t != &"variable")
+	for kind in [KIND_ENEMY, KIND_NUMBER, KIND_BOOL, KIND_POSITION]:
+		var needed := inputs.count(kind)
+		var sources := feeders.filter(func(t: StringName) -> bool: return _output_kind(t) == kind).size()
+		if needed > 1 and sources < needed:
+			missing.append(NO_PARTNER)
+		elif needed == 1 and sources == 0:
+			missing.append(DEFAULT_SOURCE.get(kind, NO_PARTNER))
+
+	# Something has to use the output.
+	var output := _output_kind(type)
+	if output != KIND_EXEC and not others.any(func(t: StringName) -> bool: return _input_kinds(t).has(output)):
+		missing.append(DEFAULT_USER.get(output, NO_PARTNER))
+
+	for options in PARTNERS.get(type, []):
+		if not options.any(func(t: StringName) -> bool: return have.has(t)):
+			missing.append(options[0])
+	if SECOND_ACTION.has(type) and _count_actions(bundle) < 2:
+		missing.append(SECOND_ACTION[type])
+	return missing
+
+func _count_actions(bundle: Array) -> int:
+	var total := 0
+	for type in _specs:
+		if _specs[type]["category"] == &"verb":
+			total += get_owned(type) + bundle.count(type)
+	return total
+
+# The kinds of a block's data inputs, one entry per input.
+func _input_kinds(type: StringName) -> Array:
+	var kinds: Array = []
+	for row in _specs[type]["rows"]:
+		if not row["left"].is_empty() and row["left"]["kind"] != KIND_EXEC:
+			kinds.append(row["left"]["kind"])
+	return kinds
+
+# The kind of value a block produces, or KIND_EXEC if it doesn't produce one.
+func _output_kind(type: StringName) -> int:
+	for row in _specs[type]["rows"]:
+		if not row["right"].is_empty() and row["right"]["kind"] != KIND_EXEC:
+			return row["right"]["kind"]
+	return KIND_EXEC
+
+func _grant_id(grant: Array) -> StringName:
+	return StringName("+".join(grant))
+
+func _grant_card(grant: Array) -> Dictionary:
+	var type: StringName = grant[0]
+	var card := {
+		"id": _grant_id(grant),
+		"topic": BlockLessons.topic_of(type),
+		"lesson": BlockLessons.lesson_of(type),
 	}
+	if type == GRANT_COMPLEXITY:
+		card["title"] = "Compute Budget +"
+		card["description"] = "Lets loops nest one level deeper."
+		card["note"] = "%s → %s" % [big_o_label(complexity_tier), big_o_label(complexity_tier + 1)]
+		return card
+
+	card["title"] = _specs[type]["display_name"]
+	card["description"] = _specs[type]["description"]
+	var notes: Array = []
+	if grant.size() > 1:
+		var names := grant.slice(1).map(func(t: StringName) -> String: return _specs[t]["display_name"])
+		notes.append("Comes with: %s" % ", ".join(names))
+	if get_owned(type) > 0:
+		notes.append("You own %d" % get_owned(type))
+	if grant.has(&"number"):
+		notes.append("Number cap %d → %d" % [number_cap, number_cap + NUMBER_CAP_STEP])
+	card["note"] = "\n".join(notes)
+	return card
 
 func port_color(kind: int) -> Color:
 	match kind:
@@ -192,7 +345,7 @@ func _build_specs() -> Dictionary:
 		# --- Control flow (needs the interpreter's body-execution support) ---
 		&"repeat": {
 			"display_name": "Repeat (for)",
-			"description": "Runs the body N times. A for-loop.",
+			"description": "Runs the body N times, up to your Number cap.",
 			"category": &"control", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
@@ -344,6 +497,175 @@ func _build_specs() -> Dictionary:
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
 				{ "label": "center", "left": { "name": &"center", "kind": KIND_POSITION }, "right": {} },
 				{ "label": "radius", "left": { "name": &"radius", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+
+		# --- Coding: memory, arithmetic and logic ---
+		&"variable": {
+			"display_name": "Variable x",
+			"description": "The value stored in x. It lasts for the whole run and starts at 0.",
+			"category": &"value", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "x  ▶", "left": {}, "right": { "name": &"value", "kind": KIND_NUMBER } },
+			],
+		},
+		&"set_variable": {
+			"display_name": "Set x",
+			"description": "Store a number in x.",
+			"category": &"value", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "value", "left": { "name": &"value", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+		&"change_variable": {
+			"display_name": "Add to x",
+			"description": "Add a number to x. x stays between -100 and 100.",
+			"category": &"value", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "amount", "left": { "name": &"amount", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+		&"add": {
+			"display_name": "A + B",
+			"description": "Adds two numbers. The result stops at 100.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_NUMBER }, "right": { "name": &"result", "kind": KIND_NUMBER } },
+				{ "label": "b", "left": { "name": &"b", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+		&"multiply": {
+			"display_name": "A × B",
+			"description": "Multiplies two numbers. The result stops at 100.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_NUMBER }, "right": { "name": &"result", "kind": KIND_NUMBER } },
+				{ "label": "b", "left": { "name": &"b", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+		&"and": {
+			"display_name": "A and B",
+			"description": "True when both sides are true.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_BOOL }, "right": { "name": &"result", "kind": KIND_BOOL } },
+				{ "label": "b", "left": { "name": &"b", "kind": KIND_BOOL }, "right": {} },
+			],
+		},
+		&"or": {
+			"display_name": "A or B",
+			"description": "True when at least one side is true.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_BOOL }, "right": { "name": &"result", "kind": KIND_BOOL } },
+				{ "label": "b", "left": { "name": &"b", "kind": KIND_BOOL }, "right": {} },
+			],
+		},
+		&"not": {
+			"display_name": "Not",
+			"description": "Turns true into false, and false into true.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_BOOL }, "right": { "name": &"result", "kind": KIND_BOOL } },
+			],
+		},
+
+		# --- Data science: pick out the smallest and largest ---
+		&"weakest_enemy": {
+			"display_name": "Weakest Enemy",
+			"description": "Returns the enemy with the least health.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "enemy  ▶", "left": {}, "right": { "name": &"enemy", "kind": KIND_ENEMY } },
+			],
+		},
+		&"strongest_enemy": {
+			"display_name": "Strongest Enemy",
+			"description": "Returns the enemy with the most health.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "enemy  ▶", "left": {}, "right": { "name": &"enemy", "kind": KIND_ENEMY } },
+			],
+		},
+
+		# --- Statistics ---
+		&"coin_flip": {
+			"display_name": "Coin Flip",
+			"description": "True half the time.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "heads  ▶", "left": {}, "right": { "name": &"heads", "kind": KIND_BOOL } },
+			],
+		},
+		&"one_in_n": {
+			"display_name": "1 in N Chance",
+			"description": "True about once in every N tries.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "n", "left": { "name": &"n", "kind": KIND_NUMBER }, "right": { "name": &"result", "kind": KIND_BOOL } },
+			],
+		},
+		&"average_distance": {
+			"display_name": "Average Distance",
+			"description": "The average distance from you to every enemy.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "mean  ▶", "left": {}, "right": { "name": &"mean", "kind": KIND_NUMBER } },
+			],
+		},
+		&"average_position": {
+			"display_name": "Average Position",
+			"description": "The middle point of all enemies.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "pos  ▶", "left": {}, "right": { "name": &"pos", "kind": KIND_POSITION } },
+			],
+		},
+		&"outlier_enemy": {
+			"display_name": "Outlier Enemy",
+			"description": "Returns the enemy farthest from the rest of the group.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "enemy  ▶", "left": {}, "right": { "name": &"enemy", "kind": KIND_ENEMY } },
+			],
+		},
+
+		# --- Machine learning ---
+		&"cluster_center": {
+			"display_name": "Cluster Center",
+			"description": "The middle of the most crowded group of enemies.",
+			"category": &"sensor", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "pos  ▶", "left": {}, "right": { "name": &"pos", "kind": KIND_POSITION } },
+			],
+		},
+		&"shoot_k_nearest": {
+			"display_name": "Shoot K Nearest",
+			"description": "Fires one shot at each of the K closest enemies, up to your Number cap.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "k", "left": { "name": &"k", "kind": KIND_NUMBER }, "right": {} },
+			],
+		},
+		&"train": {
+			"display_name": "Train",
+			"description": "Your weapon learns a little each time this runs, up to double damage.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"perceptron": {
+			"display_name": "Perceptron",
+			"description": "True when A + B is more than the threshold.",
+			"category": &"operator", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "a", "left": { "name": &"a", "kind": KIND_NUMBER }, "right": { "name": &"result", "kind": KIND_BOOL } },
+				{ "label": "b", "left": { "name": &"b", "kind": KIND_NUMBER }, "right": {} },
+				{ "label": "threshold", "left": { "name": &"threshold", "kind": KIND_NUMBER }, "right": {} },
 			],
 		},
 	}
