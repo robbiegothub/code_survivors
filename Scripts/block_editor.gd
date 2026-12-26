@@ -496,6 +496,9 @@ func _on_connection_request(from_node: StringName, from_port: int, to_node: Stri
 	if not _has_free_thread(from_node, from_port, to_node):
 		_refresh_errors(_thread_limit_message())
 		return
+	if _closes_value_circle(from_node, to_node, to_port):
+		_refresh_errors("That wire would make a circle, and a value can't be worked out from itself")
+		return
 	# Each input accepts a single source: drop any existing wire into this port first.
 	for c in graph.get_connection_list():
 		if c["to_node"] == to_node and c["to_port"] == to_port:
@@ -517,6 +520,26 @@ func _thread_limit_message() -> String:
 	if BlockCatalog.threads == 1:
 		return "One thread does one thing at a time. Chain blocks using 'next', or find a Multithreading upgrade"
 	return "You have %d threads, so one output can split into %d branches at most" % [BlockCatalog.threads, BlockCatalog.threads]
+
+# Whether a value wire would make a block depend on its own output. Looks back through
+# everything that feeds `from_node`.
+func _closes_value_circle(from_node: StringName, to_node: StringName, to_port: int) -> bool:
+	if not _is_value_input(to_node, to_port):
+		return false
+	var sources: Array[StringName] = [from_node]
+	var i := 0
+	while i < sources.size():
+		if sources[i] == to_node:
+			return true
+		for c in graph.get_connection_list():
+			if c["to_node"] == sources[i] and _is_value_input(c["to_node"], c["to_port"]) and not sources.has(c["from_node"]):
+				sources.append(c["from_node"])
+		i += 1
+	return false
+
+func _is_value_input(node: StringName, port: int) -> bool:
+	var type: StringName = graph.get_node(NodePath(node)).get_meta("block_type")
+	return _ports_on_side(type, "left")[port]["kind"] != BlockCatalog.KIND_EXEC
 
 func _on_disconnection_request(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
 	graph.disconnect_node(from_node, from_port, to_node, to_port)
