@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const LABEL_WIDTH := 400.0
 const INPUT_WIDTH := 240.0
 
@@ -36,6 +37,7 @@ func _ready() -> void:
 	content.add_child(tabs)
 	_build_sound(_add_tab("Sound"))
 	_build_display(_add_tab("Display"))
+	_build_accessibility(_add_tab("Accessibility"))
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -76,6 +78,34 @@ func _build_display(tab: VBoxContainer) -> void:
 	_add_list(tab, "max_fps", "Frame rate limit",
 		{ 30: "30", 60: "60", 120: "120", 144: "144", 240: "240", 0: "No limit" },
 		"A lower limit uses less power.")
+
+func _build_accessibility(tab: VBoxContainer) -> void:
+	_add_list(tab, "color_filter", "Color blindness", {
+		"off": "Off", "protanopia": "Red (protanopia)", "deuteranopia": "Green (deuteranopia)",
+		"tritanopia": "Blue (tritanopia)" }, "Shifts colors that are hard to tell apart.")
+	_add_slider(tab, "color_filter_strength", "Color shift strength")
+	_refreshers.append(func() -> void:
+		inputs["color_filter_strength"].editable = Settings.color_filter != "off")
+	_add_color_samples(tab)
+
+# Colors that mean something in the game, to judge the color blindness setting by.
+func _add_color_samples(tab: VBoxContainer) -> void:
+	var samples := HBoxContainer.new()
+	samples.add_theme_constant_override("separation", 6)
+	tab.add_child(samples)
+	for topic in BlockLessons.TOPICS.values():
+		samples.add_child(_sample(topic["label"], topic["color"]))
+	samples.add_child(_sample("Enemy", BlockCatalog.port_color(BlockCatalog.KIND_ENEMY)))
+
+func _sample(text: String, color: Color) -> Label:
+	var sample := _label(text, 14)
+	sample.size_flags_horizontal = SIZE_EXPAND_FILL
+	sample.add_theme_color_override("font_color", Color.BLACK)
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.set_content_margin_all(4)
+	sample.add_theme_stylebox_override("normal", box)
+	return sample
 
 # === Rows ===
 

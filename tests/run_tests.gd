@@ -65,6 +65,7 @@ func _run() -> void:
 		_test_saved_options,
 		_test_options_menu,
 		_test_options_from_pause,
+		_test_color_filter,
 		_test_death,
 	]
 	var part := _part_to_run()
@@ -878,6 +879,7 @@ func _test_saved_options() -> void:
 	var different := {
 		"master_volume": 40, "music_volume": 0, "effects_volume": 75,
 		"fullscreen": true, "vsync": false, "max_fps": 144,
+		"color_filter": "tritanopia", "color_filter_strength": 60,
 	}
 	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
 	for option in different:
@@ -1021,6 +1023,26 @@ func _test_options_from_pause() -> void:
 	_check("pausing afterwards shows the pause menu, not the options", [pause_menu.visible, is_instance_valid(options)], [true, false])
 	pause_menu.toggle()
 
+
+func _test_color_filter() -> void:
+	_check("no color filter by default", Settings._filter_layer.visible, false)
+	for i in 3:
+		Settings.change("color_filter", ["protanopia", "deuteranopia", "tritanopia"][i])
+		_check("filter %d is on, above popups" % i, [Settings._filter_layer.visible, Settings._filter_layer.layer > 1024,
+			Settings._filter_material.get_shader_parameter("mode")], [true, true, i + 1])
+	_check("the filter lets clicks through", Settings._filter_layer.get_child(0).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().current_scene.options_button.pressed.emit()
+	var options: Control = get_tree().current_scene.get_child(-1)
+	_check("the menu shows the filter in use", options.inputs["color_filter"].text, "Blue (tritanopia)")
+	options.inputs["color_filter_strength"].value = 70
+	_check("its strength can change", Settings._filter_material.get_shader_parameter("strength"), 0.7)
+	options.inputs["color_filter"].item_selected.emit(0)
+	_check("without a filter its strength can't", [Settings._filter_layer.visible, options.inputs["color_filter_strength"].editable], [false, false])
+	Settings.reset()
 
 func _test_death() -> void:
 	await _fresh_run()

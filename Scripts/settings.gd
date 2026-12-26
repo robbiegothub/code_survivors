@@ -10,10 +10,12 @@ const CHOICES := {
 	"fullscreen": [false, true],
 	"vsync": [true, false],
 	"max_fps": [30, 60, 120, 144, 240, 0],  # 0 is unlimited
+	"color_filter": ["off", "protanopia", "deuteranopia", "tritanopia"],
 }
 # Options that are a whole percentage, with the lowest one allowed.
-const PERCENTAGES := { "master_volume": 0, "music_volume": 0, "effects_volume": 0 }
+const PERCENTAGES := { "master_volume": 0, "music_volume": 0, "effects_volume": 0, "color_filter_strength": 50 }
 const BUSES := { "master_volume": &"Master", "music_volume": &"Music", "effects_volume": &"SFX" }
+const COLOR_FILTER := preload("res://Scripts/color_filter.gdshader")
 
 var master_volume := 100
 var music_volume := 100
@@ -21,13 +23,18 @@ var effects_volume := 100
 var fullscreen := false
 var vsync := true
 var max_fps := 0
+var color_filter := "off"
+var color_filter_strength := 100
 
 var _path := "user://settings.cfg"
 var _defaults := {}
+var _filter_layer: CanvasLayer
+var _filter_material: ShaderMaterial
 
 func _ready() -> void:
 	for option in CHOICES.keys() + PERCENTAGES.keys():
 		_defaults[option] = get(option)
+	_build_color_filter()
 	use_file(_path)
 
 # Tests use a file of their own, so they never touch the player's.
@@ -70,6 +77,7 @@ func _save() -> void:
 func _apply() -> void:
 	_apply_volumes()
 	_apply_display()
+	_apply_color_filter()
 	changed.emit()
 
 # === Sound ===
@@ -96,3 +104,22 @@ func _apply_display() -> void:
 	var is_fullscreen := window.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 	if is_fullscreen != fullscreen:
 		window.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+
+# === Accessibility ===
+
+func _build_color_filter() -> void:
+	_filter_layer = CanvasLayer.new()
+	_filter_layer.layer = 1025  # Godot draws popups on 1024
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_filter_material = ShaderMaterial.new()
+	_filter_material.shader = COLOR_FILTER
+	rect.material = _filter_material
+	_filter_layer.add_child(rect)
+	add_child(_filter_layer)
+
+func _apply_color_filter() -> void:
+	_filter_layer.visible = color_filter != "off"  # hidden, it costs nothing
+	_filter_material.set_shader_parameter("mode", CHOICES["color_filter"].find(color_filter))
+	_filter_material.set_shader_parameter("strength", color_filter_strength / 100.0)
