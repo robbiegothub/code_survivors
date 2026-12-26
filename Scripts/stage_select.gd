@@ -16,7 +16,7 @@ const COPPER := Color("d08a4c")
 var content: VBoxContainer
 var cards: Array[Button] = []
 var _grid: GridContainer
-var _hero := HeroLook.new()
+var _hero: HeroLook
 
 func _ready() -> void:
 	var backdrop := Backdrop.new()
@@ -119,8 +119,8 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 
 # The hero stands on whichever stage is picked.
 func _stand_on(card: Button) -> void:
-	if _hero.get_parent() != null:
-		_hero.get_parent().remove_child(_hero)
+	if _hero != null:
+		_hero.queue_free()
 	_hero = HeroLook.new()
 	_hero.position = Vector2(CARD_SIZE.x - 40.0, -27.0)
 	card.add_child(_hero)
