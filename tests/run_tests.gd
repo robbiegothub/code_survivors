@@ -1550,29 +1550,32 @@ func _test_linear_blocks() -> void:
 	_check("Dot Product: no enemy", weapon.op_dot_product(null), 0.0)
 
 func _test_pretrained_models() -> void:
-	SceneManager.stage_index = 1
 	var models: Dictionary = main.Pretrained.MODELS
-	for id in models:
-		await _fresh_run()
-		var title: String = models[id]["title"]
-		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
-		for btn in level_up.choices_container.get_children():
-			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(1).text],
-				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
-		level_up._on_choice_pressed(id)
-		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
-		var placed := {}
-		for node in weapon.get_program().nodes:
-			placed[node.type] = placed.get(node.type, 0) + 1
-		var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
-		_check("%s: every block is owned and used" % title, spare, [])
-		_check("%s: starts at level 30" % title, [player.current_level, player.xp_needed, main.stage.goal_value()], [30, 300, 0.0])
-		editor._on_apply()
-		for i in 3:
-			_spawn(Vector2(150 + i * 60, 0)).current_health = 500
-		weapon.execute()
-		await _physics(40)
-		_check("%s: does damage" % title, enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
+	for start in [[1, 30], [2, 46]]:
+		var stage: int = start[0]
+		var level: int = start[1]
+		SceneManager.stage_index = stage
+		for id in models:
+			await _fresh_run()
+			var title: String = models[id]["title"]
+			_check("stage %d, %s: offered before a fresh start" % [stage + 1, title], [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
+			for btn in level_up.choices_container.get_children():
+				_check("stage %d, %s: the card's text fits (%s)" % [stage + 1, title, btn.get_child(0).get_child(0).get_child(1).text],
+					btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
+			level_up._on_choice_pressed(id)
+			_check("stage %d, %s: opens in the editor with no problems" % [stage + 1, title], [editor.visible, editor._validate()], [true, []])
+			var placed := {}
+			for node in weapon.get_program().nodes:
+				placed[node.type] = placed.get(node.type, 0) + 1
+			var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
+			_check("stage %d, %s: every block is owned and used" % [stage + 1, title], spare, [])
+			_check("stage %d, %s: starts at the right level" % [stage + 1, title], [player.current_level, player.xp_needed, main.stage.goal_value()], [level, level * 10, 0.0])
+			editor._on_apply()
+			for i in 3:
+				_spawn(Vector2(150 + i * 60, 0)).current_health = 500
+			weapon.execute()
+			await _physics(40)
+			_check("stage %d, %s: does damage" % [stage + 1, title], enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
 	SceneManager.stage_index = 0
 	await _fresh_run()
 	_check("the first stage starts with nothing", [level_up.visible, player.current_level], [false, 1])
