@@ -7,6 +7,7 @@ extends Node
 
 const MAIN := "res://Scenes/Main.tscn"
 const ENEMY := preload("res://Scenes/enemy.tscn")
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const LETHAL := 9999
 
 var main: Node
@@ -66,6 +67,7 @@ func _run() -> void:
 		_test_options_menu,
 		_test_options_from_pause,
 		_test_color_filter,
+		_test_larger_text,
 		_test_death,
 	]
 	var part := _part_to_run()
@@ -232,6 +234,9 @@ func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 
 func _test_cards_fit() -> void:
 	await _fresh_run()
+	await _check_cards_fit("100%")
+
+func _check_cards_fit(text_size: String) -> void:
 	var cards: Array = []
 	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS] + BlockCatalog.Upgrades.ALL.keys()
 	for type in BlockCatalog._specs.keys() + upgrades:
@@ -247,7 +252,7 @@ func _test_cards_fit() -> void:
 	for btn in level_up.choices_container.get_children():
 		if btn.get_child(0).get_combined_minimum_size().y > btn.custom_minimum_size.y:
 			too_tall.append(btn.get_child(0).get_child(0).get_child(1).text)
-	_check("the text fits on all %d cards" % cards.size(), too_tall, [])
+	_check("%s: the text fits on all %d cards" % [text_size, cards.size()], too_tall, [])
 	level_up.visible = false
 	get_tree().paused = false
 
@@ -880,6 +885,7 @@ func _test_saved_options() -> void:
 		"master_volume": 40, "music_volume": 0, "effects_volume": 75,
 		"fullscreen": true, "vsync": false, "max_fps": 144,
 		"color_filter": "tritanopia", "color_filter_strength": 60,
+		"text_size": 115,
 	}
 	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
 	for option in different:
@@ -942,12 +948,14 @@ func _test_options_menu() -> void:
 	_check("Options opens with the keyboard", options.get_script() == menu.OptionsMenu, true)
 	_check("opening the menu changes nothing", FileAccess.file_exists(Settings._path), false)
 	_check("its text stays sharp when scaled", options.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR)
-	for size in WINDOW_SIZES:
-		await _resize(size)
-		for tab in options.tabs.get_tab_count():
-			options.tabs.current_tab = tab
-			await get_tree().process_frame
-			_check_centred("%s: options tab %d" % [size, tab], options.content)
+	for text_size in [100, 130]:
+		Settings.change("text_size", text_size)
+		for size in WINDOW_SIZES:
+			await _resize(size)
+			for tab in options.tabs.get_tab_count():
+				options.tabs.current_tab = tab
+				await get_tree().process_frame
+				_check_centred("%s: options tab %d, text %d%%" % [size, tab, text_size], options.content)
 	Settings.reset()
 	await _resize(WINDOW_SIZES[0])
 
@@ -1043,6 +1051,44 @@ func _test_color_filter() -> void:
 	options.inputs["color_filter"].item_selected.emit(0)
 	_check("without a filter its strength can't", [Settings._filter_layer.visible, options.inputs["color_filter_strength"].editable], [false, false])
 	Settings.reset()
+
+func _test_larger_text() -> void:
+	for text_size in [115, 130]:
+		await _fresh_run()
+		var goal_top: float = main.hud.goal.offset_top
+		Settings.change("text_size", text_size)
+		_check("%d%%: a size set in a scene grows" % text_size, main.hud.timer.get_theme_font_size("font_size"), roundi(30 * text_size / 100.0))
+		_check("%d%%: the usual size grows" % text_size, pause_menu.resume_button.get_theme_font_size("font_size"), roundi(16 * text_size / 100.0))
+		await get_tree().process_frame
+		_check("%d%%: the goal stays under the timer" % text_size, main.hud.goal.offset_top > goal_top, true)
+		main.hud.show_boss(_add_enemy_scene("res://Scenes/infinite_loop.tscn", Vector2(400, 0)), "Boss")
+		main.hud.show_banner("Title", "Hint")
+		await get_tree().process_frame
+		_check("%d%%: the banner is clear of the boss bar" % text_size,
+			main.hud.banner.get_global_rect().intersects(main.hud.boss_bar.get_global_rect()), false)
+		var late := Label.new()
+		late.add_theme_font_size_override("font_size", 20)
+		main.add_child(late)
+		_check("%d%%: text added later is larger too" % text_size, late.get_theme_font_size("font_size"), text_size / 5)
+		await _check_cards_fit("%d%%" % text_size)
+
+		# The longest end screen there is: a win with an unlock and the three longest lessons.
+		var longest: Array = BlockLessons.LESSONS.keys()
+		longest.sort_custom(func(a: StringName, b: StringName) -> bool: return BlockLessons.LESSONS[a][1].length() > BlockLessons.LESSONS[b][1].length())
+		BlockCatalog.reset()
+		for type in longest.slice(0, 3):
+			BlockCatalog.apply_grant(type)
+		main.end_screen.show_result(true, main.stage.data, 600, 999, 30, 1)
+		await _resize(WINDOW_SIZES[0])
+		_check_centred("%d%%: end screen" % text_size, main.end_screen.content)
+
+		await _open_stages()
+		var select := get_tree().current_scene
+		_check("%d%%: every stage is on screen" % text_size, _on_screen(select.content), true)
+		_check("%d%%: the text fits on every stage card" % text_size, select.cards.all(func(c: Button) -> bool:
+			return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
+		Settings.reset()
+		_check("%d%%: and back to normal" % text_size, select.cards[0].get_theme_font_size("font_size"), 16)
 
 func _test_death() -> void:
 	await _fresh_run()

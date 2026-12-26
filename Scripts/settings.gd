@@ -11,6 +11,7 @@ const CHOICES := {
 	"vsync": [true, false],
 	"max_fps": [30, 60, 120, 144, 240, 0],  # 0 is unlimited
 	"color_filter": ["off", "protanopia", "deuteranopia", "tritanopia"],
+	"text_size": [100, 115, 130],  # percent
 }
 # Options that are a whole percentage, with the lowest one allowed.
 const PERCENTAGES := { "master_volume": 0, "music_volume": 0, "effects_volume": 0, "color_filter_strength": 50 }
@@ -25,16 +26,24 @@ var vsync := true
 var max_fps := 0
 var color_filter := "off"
 var color_filter_strength := 100
+var text_size := 100
 
 var _path := "user://settings.cfg"
 var _defaults := {}
 var _filter_layer: CanvasLayer
 var _filter_material: ShaderMaterial
+var _normal_font_size := 0
+var _normal_type_sizes := {}  # [type, name] -> size, for types the theme sizes separately
 
 func _ready() -> void:
 	for option in CHOICES.keys() + PERCENTAGES.keys():
 		_defaults[option] = get(option)
 	_build_color_filter()
+	for type in _theme().get_font_size_type_list():
+		for size_name in _theme().get_font_size_list(type):
+			_normal_type_sizes[[type, size_name]] = _theme().get_font_size(size_name, type)
+	_normal_font_size = _theme().default_font_size
+	get_tree().node_added.connect(_scale_text)
 	use_file(_path)
 
 # Tests use a file of their own, so they never touch the player's.
@@ -78,6 +87,7 @@ func _apply() -> void:
 	_apply_volumes()
 	_apply_display()
 	_apply_color_filter()
+	_apply_text_size()
 	changed.emit()
 
 # === Sound ===
@@ -123,3 +133,32 @@ func _apply_color_filter() -> void:
 	_filter_layer.visible = color_filter != "off"  # hidden, it costs nothing
 	_filter_material.set_shader_parameter("mode", CHOICES["color_filter"].find(color_filter))
 	_filter_material.set_shader_parameter("strength", color_filter_strength / 100.0)
+
+# For sizes that have to grow with the text in them, such as cards.
+func text_scale() -> float:
+	return text_size / 100.0
+
+func _apply_text_size() -> void:
+	var default_size := roundi(_normal_font_size * text_scale())
+	if _theme().default_font_size != default_size:
+		_theme().default_font_size = default_size
+		for key in _normal_type_sizes:
+			_theme().set_font_size(key[1], key[0], roundi(_normal_type_sizes[key] * text_scale()))
+	for control in get_tree().root.find_children("*", "Control", true, false):
+		_scale_text(control)
+
+# The project's own theme if it has one, or else Godot's.
+func _theme() -> Theme:
+	return ThemeDB.get_project_theme() if ThemeDB.get_project_theme() != null else ThemeDB.get_default_theme()
+
+# Controls with a font size of their own ignore the theme's, so scale those one by one,
+# from the size they were made with.
+func _scale_text(node: Node) -> void:
+	var control := node as Control
+	if control == null or not control.has_theme_font_size_override("font_size"):
+		return
+	if not control.has_meta("normal_font_size"):
+		if text_size == 100:
+			return
+		control.set_meta("normal_font_size", control.get_theme_font_size("font_size"))
+	control.add_theme_font_size_override("font_size", roundi(control.get_meta("normal_font_size") * text_scale()))

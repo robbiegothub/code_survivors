@@ -46,7 +46,8 @@ func _card(index: int) -> Button:
 	var stage: Dictionary = Stages.ALL[index]
 	var unlocked := Progress.is_unlocked(index)
 	var card := Button.new()
-	card.custom_minimum_size = CARD_SIZE
+	# Only taller with larger text: there is no room for wider cards.
+	card.custom_minimum_size = CARD_SIZE * Vector2(1.0, Settings.text_scale())
 	card.disabled = not unlocked or not Stages.is_built(index)
 	card.pressed.connect(SceneManager.start_game.bind(index))
 

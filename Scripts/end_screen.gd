@@ -51,7 +51,8 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 func _add_text(text: String, font_size: int, color: Color) -> void:
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size.x = TEXT_WIDTH
+	# Extra wide with larger text, so it takes fewer lines and still fits.
+	label.custom_minimum_size.x = TEXT_WIDTH * Settings.text_scale() ** 2
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", font_size)

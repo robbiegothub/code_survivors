@@ -87,6 +87,7 @@ func _build_accessibility(tab: VBoxContainer) -> void:
 	_refreshers.append(func() -> void:
 		inputs["color_filter_strength"].editable = Settings.color_filter != "off")
 	_add_color_samples(tab)
+	_add_list(tab, "text_size", "Text size", { 100: "Normal", 115: "Large", 130: "Larger" })
 
 # Colors that mean something in the game, to judge the color blindness setting by.
 func _add_color_samples(tab: VBoxContainer) -> void:

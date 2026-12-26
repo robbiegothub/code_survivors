@@ -30,7 +30,7 @@ func show_choices(choices: Array) -> void:
 func _build_choice_button(choice: Dictionary) -> Button:
 	var topic: Dictionary = BlockLessons.TOPICS[choice["topic"]]
 	var btn := Button.new()
-	btn.custom_minimum_size = CARD_SIZE
+	btn.custom_minimum_size = CARD_SIZE * Settings.text_scale()
 	btn.pressed.connect(_on_choice_pressed.bind(choice["id"]))
 
 	var margin := MarginContainer.new()
