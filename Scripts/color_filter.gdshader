@@ -31,20 +31,21 @@ const mat3 SEEN_TRITAN_B = mat3( // Brettel 1997, the other side
 	vec3(-0.37562, 1.12767, 0.24796));
 const vec3 TRITAN_PLANE = vec3(0.03901, -0.02788, -0.01113);
 
-// Where the lost difference goes, in sRGB. Chosen by measuring how far apart this game's
-// colors end up, so measure again if the art changes a lot.
+// Where the lost difference goes, in sRGB. Chosen by measuring how far apart the colors in
+// Scripts/look.gd, block_lessons.gd and block_catalog.gd end up for each type, while keeping
+// enemies easy to see against the board. Measure again if those colors change.
 const mat3 SHIFT_PROTAN = mat3(
-	vec3(0.35, 0.0, 0.0),
-	vec3(-0.35, 0.0, 0.0),
-	vec3(0.7, 0.0, 0.0));
+	vec3(0.46, -0.05, 0.0),
+	vec3(-0.2, 0.02, 0.0),
+	vec3(-0.15, -0.33, 0.0));
 const mat3 SHIFT_DEUTAN = mat3(
-	vec3(-0.35, 0.0, 0.0),
-	vec3(-0.35, 0.0, 0.0),
-	vec3(1.0, 0.0, 0.0));
+	vec3(1.18, 1.2, 0.0),
+	vec3(0.5, 0.22, 0.0),
+	vec3(-0.31, -0.65, 0.0));
 const mat3 SHIFT_TRITAN = mat3(
-	vec3(1.0, 0.0, 0.7),
-	vec3(0.0, 1.0, 0.7),
-	vec3(0.0, 0.0, 0.0));
+	vec3(-0.2, 0.0, -0.15),
+	vec3(-1.2, 1.0, 0.0),
+	vec3(-0.5, 0.0, 0.0));
 
 vec3 to_linear(vec3 c) {
 	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045)));
