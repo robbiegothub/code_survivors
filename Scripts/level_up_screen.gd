@@ -15,8 +15,13 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("pausing_overlay")
 
+# A second line in the title is shown smaller, so that it still fits with larger text.
 func show_choices(choices: Array, title := "Level Up!") -> void:
-	$Panel/Content/Title.text = title
+	var hint := title.get_slice("\n", 1) if title.contains("\n") else ""
+	$Panel/Content/Title.text = title.get_slice("\n", 0)
+	$Panel/Content/Hint.text = hint
+	$Panel/Content/Hint.visible = hint != ""
+	$Panel/Content.add_theme_constant_override("separation", 24 if hint == "" else 8)
 	# Clear any leftover buttons from a previous level up
 	for child in choices_container.get_children():
 		child.queue_free()

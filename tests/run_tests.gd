@@ -1308,6 +1308,13 @@ func _test_larger_text() -> void:
 
 		await _open_stages()
 		var select := get_tree().current_scene
+		var pretrained: Script = load("res://Scripts/pretrained.gd")
+		for stage in [1, 2]:
+			level_up.show_choices(pretrained.cards(stage), pretrained.heading(stage))
+			await _resize(WINDOW_SIZES[0])
+			_check("%d%%: the models for stage %d are on screen" % [text_size, stage + 1], _on_screen(level_up.get_node("Panel/Content")), true)
+		level_up.hide()
+		get_tree().paused = false
 		_check("%d%%: every stage is on screen" % text_size, _on_screen(select.content), true)
 		_check("%d%%: the text fits on every stage card" % text_size, select.cards.all(func(c: Button) -> bool:
 			return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
