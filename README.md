@@ -146,4 +146,10 @@ GitHub also runs the tests on every pull request.
 
 ## License
 
-A license hasn't been chosen yet. Until then, the credited files above keep their own licenses, and nobody has permission to reuse the rest.
+Copyright 2026 Robert Tedesco. You can use, change and share this game for free, but you can't sell it or use it commercially. Schools and other educational institutions are welcome to use it. Because of the limit on selling, this isn't an open source license.
+
+- **Code:** [PolyForm Noncommercial 1.0.0](LICENSE.md). If you share it, include the license and its `Required Notice` line.
+- **Lesson text, documentation and original art:** [CC BY-NC 4.0](LICENSE-ART-AND-TEXT.txt). Give credit, link to the license and say if you changed anything. This covers the sentences in `Scripts/block_lessons.gd`, the hints and boss lessons in `Scripts/stages.gd`, and any art not listed under Credits.
+- **Everything under Credits** keeps its own license.
+
+The game's name and logo aren't included in either license. This is a summary; the license files are what counts.
