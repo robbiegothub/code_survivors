@@ -8,14 +8,25 @@ signal closed
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const LABEL_WIDTH := 400.0
 const INPUT_WIDTH := 240.0
+const ACTIONS := {
+	&"move_up": "Move up",
+	&"move_down": "Move down",
+	&"move_left": "Move left",
+	&"move_right": "Move right",
+	&"toggle_block_editor": "Weapon editor",
+	&"pause": "Pause",
+}
 
 var content: VBoxContainer
 var tabs: TabContainer
 var reset_button: Button
 var inputs := {}               # option name -> the control that changes it
+var key_buttons := {}          # action -> its buttons, main key first
 var _rows: Array[Array] = []   # for each tab, the controls in each of its rows
 var _back: Button
 var _refreshers: Array[Callable] = []
+var _key_message: Label
+var _waiting_for_key: Array = []  # [action, slot] while listening for a new key
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR
@@ -38,6 +49,7 @@ func _ready() -> void:
 	_build_sound(_add_tab("Sound"))
 	_build_display(_add_tab("Display"))
 	_build_accessibility(_add_tab("Accessibility"))
+	_build_controls(_add_tab("Controls"))
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -59,6 +71,17 @@ func _ready() -> void:
 func close() -> void:
 	closed.emit()
 	queue_free()
+
+func _input(event: InputEvent) -> void:
+	if _waiting_for_key.is_empty() or not is_visible_in_tree():
+		return
+	if event is InputEventMouseButton and event.pressed:
+		_stop_waiting("")  # clicking anything else gives up
+	elif event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		# Alt and the Windows key are for switching windows.
+		if event.pressed and not event.echo and not event.physical_keycode in [KEY_NONE, KEY_ALT, KEY_META]:
+			_on_key_chosen(event.physical_keycode)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
@@ -108,6 +131,24 @@ func _sample(text: String, color: Color) -> Label:
 	box.set_content_margin_all(4)
 	sample.add_theme_stylebox_override("normal", box)
 	return sample
+
+func _build_controls(tab: VBoxContainer) -> void:
+	for action in ACTIONS:
+		var pair := HBoxContainer.new()
+		key_buttons[action] = []
+		for slot in 2:
+			var button := Button.new()
+			button.size_flags_horizontal = SIZE_EXPAND_FILL
+			button.pressed.connect(_on_key_button_pressed.bind(action, slot))
+			if Settings.is_fixed_key(action, slot):
+				button.disabled = true
+				button.focus_mode = FOCUS_NONE
+			pair.add_child(button)
+			key_buttons[action].append(button)
+		_add_row(tab, ACTIONS[action], pair, "", key_buttons[action].filter(func(b: Button) -> bool: return not b.disabled))
+	_key_message = _label("", 15)
+	tab.add_child(_key_message)
+	_stop_waiting("")
 
 # === Rows ===
 
@@ -208,6 +249,54 @@ func _link_rows(tab: int) -> void:
 func _refresh() -> void:
 	for refresh in _refreshers:
 		refresh.call()
+	_show_keys()
+
+# === Changing keys ===
+
+func _show_keys() -> void:
+	for action in key_buttons:
+		for slot in 2:
+			key_buttons[action][slot].text = _key_name(Settings.keys[action][slot])
+	if not _waiting_for_key.is_empty():
+		key_buttons[_waiting_for_key[0]][_waiting_for_key[1]].text = "Press a key"
+
+func _key_name(physical: Key) -> String:
+	if physical == KEY_NONE:
+		return "-"
+	# What is printed on that key on the player's own keyboard layout.
+	var label := physical
+	if DisplayServer.get_name() != "headless":
+		label = DisplayServer.keyboard_get_label_from_physical(physical)
+	return OS.get_keycode_string(label if label != KEY_NONE else physical)
+
+func _on_key_button_pressed(action: StringName, slot: int) -> void:
+	_waiting_for_key = [action, slot]
+	_key_message.text = "Press the new key for \"%s\". Esc cancels." % ACTIONS[action]
+	_show_keys()
+
+func _on_key_chosen(key: Key) -> void:
+	var action: StringName = _waiting_for_key[0]
+	var slot: int = _waiting_for_key[1]
+	if key == KEY_ESCAPE:
+		_stop_waiting("")
+		return
+	var before := Settings.find_key(key)
+	if not Settings.change_key(action, slot, key):
+		_stop_waiting("%s is the only key for \"%s\", so it can't be used here." % [_key_name(key), ACTIONS[before[0]]])
+	elif not before.is_empty() and before[0] != action:
+		var message := "%s was used for \"%s\" and moved here." % [_key_name(key), ACTIONS[before[0]]]
+		var instead: Key = Settings.keys[before[0]][before[1]]
+		if instead != KEY_NONE:
+			message = "%s was used for \"%s\", which is now %s." % [_key_name(key), ACTIONS[before[0]], _key_name(instead)]
+		_stop_waiting(message)
+	else:
+		_stop_waiting("")
+
+func _stop_waiting(message: String) -> void:
+	_waiting_for_key = []
+	_key_message.text = message if message != "" else "Choose a key to change it. Every action can have two."
+	if key_buttons.size() == ACTIONS.size():
+		_show_keys()
 
 # === Reset ===
 

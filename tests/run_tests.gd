@@ -67,6 +67,8 @@ func _run() -> void:
 		_test_options_menu,
 		_test_options_from_pause,
 		_test_color_filter,
+		_test_changing_keys,
+		_test_saved_keys,
 		_test_larger_text,
 		_test_reduced_flashing,
 		_test_death,
@@ -1053,6 +1055,71 @@ func _test_color_filter() -> void:
 	options.inputs["color_filter"].item_selected.emit(0)
 	_check("without a filter its strength can't", [Settings._filter_layer.visible, options.inputs["color_filter_strength"].editable], [false, false])
 	Settings.reset()
+
+func _test_changing_keys() -> void:
+	await _fresh_run()
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu.get_child(-1)
+	options.tabs.current_tab = 3
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_ESCAPE)
+	_check("Esc only cancels choosing a key", [is_instance_valid(options), Settings.keys[&"toggle_block_editor"]], [true, [KEY_B, KEY_NONE]])
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_ENTER)
+	_check("even Enter can be chosen", [Settings.keys[&"toggle_block_editor"][0], options._waiting_for_key], [KEY_ENTER, []])
+	options.key_buttons[&"toggle_block_editor"][0].pressed.emit()
+	await _press(KEY_W)
+	_check("a key in use swaps", [Settings.keys[&"toggle_block_editor"], Settings.keys[&"move_up"]], [[KEY_W, KEY_NONE], [KEY_ENTER, KEY_UP]])
+	_check("the menu says so", options._key_message.text, "W was used for \"Move up\", which is now Enter.")
+	options.key_buttons[&"toggle_block_editor"][1].pressed.emit()
+	await _press(KEY_ALT)
+	_check("Alt isn't taken, so Alt+Tab can't be", options._waiting_for_key, [&"toggle_block_editor", 1])
+	await _press(KEY_S)
+	_check("an empty slot takes a key over", options._key_message.text, "S was used for \"Move down\" and moved here.")
+	Settings.reset()
+	Settings.keys[&"move_down"] = [KEY_S, KEY_NONE]
+	_check("an action's only key can't be moved into an empty slot",
+		[Settings.change_key(&"toggle_block_editor", 1, KEY_S), Settings.keys[&"move_down"][0]], [false, KEY_S])
+	_check("but it can move within the action", [Settings.change_key(&"move_down", 1, KEY_S), Settings.keys[&"move_down"]], [true, [KEY_NONE, KEY_S]])
+	Settings.reset()
+	_check("Esc always pauses", [Settings.change_key(&"pause", 0, KEY_F), Settings.change_key(&"move_up", 0, KEY_ESCAPE)], [false, false])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	options.close()
+	pause_menu.toggle()
+	await get_tree().process_frame
+	for key in [KEY_TAB, KEY_DOWN, KEY_ENTER]:
+		Settings.change_key(&"pause", 1, key)
+		await _press(key)
+		_check("%s can pause" % OS.get_keycode_string(key), pause_menu.visible, true)
+		await _press(key)
+		_check("%s can resume" % OS.get_keycode_string(key), pause_menu.visible, false)
+	await _press(KEY_B)
+	_check("the old key does nothing", editor.visible, false)
+	await _press(KEY_E)
+	_check("the new key works", editor.visible, true)
+	editor._close()
+	Settings.reset()
+	await _press(KEY_B)
+	_check("reset brings the old key back", editor.visible, true)
+	editor._close()
+
+func _test_saved_keys() -> void:
+	var save: String = Settings._path
+	var other := save.replace(".cfg", "_2.cfg")
+	var defaults: Dictionary = Settings._default_keys
+	Settings.use_file(other)
+	_check("the default keys are the project's", [Settings.keys, defaults[&"move_up"]], [defaults, [KEY_W, KEY_UP]])
+	Settings.change_key(&"toggle_block_editor", 0, KEY_E)
+	Settings.use_file(save)
+	_check("another file has its own keys", Settings.keys, defaults)
+	Settings.use_file(other)
+	_check("keys are kept between sessions", Settings.keys[&"toggle_block_editor"], [KEY_E, KEY_NONE])
+	for broken in ["move_up=5", "pause=[]", "move_up=[0, 0]", "move_up=[83, 0]", "pause=[80, 0]", "move_up=[\"W\", 0]", "move_up=[-3, 0]"]:
+		_use_options_file(other, "[keys]\n" + broken)
+		_check("damaged keys give the defaults (%s)" % broken, Settings.keys, defaults)
+	DirAccess.remove_absolute(other)
+	Settings.use_file(save)
 
 func _test_larger_text() -> void:
 	for text_size in [115, 130]:

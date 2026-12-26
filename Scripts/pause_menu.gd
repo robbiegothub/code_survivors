@@ -21,6 +21,12 @@ func _ready() -> void:
 	menu_button.pressed.connect(_on_menu_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 
+# Closing comes before the buttons get the key: Tab or an arrow can be the pause key too.
+func _input(event: InputEvent) -> void:
+	if visible and not is_instance_valid(_options) and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_resume()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		# Don't open over the level-up screen or the block editor
