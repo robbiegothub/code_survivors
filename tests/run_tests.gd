@@ -374,9 +374,19 @@ func _test_threads() -> void:
 	_check("three threads: every branch runs", [_count_shots(), health_after < health_before], [4, true])
 	_check("three threads: reload is as shown", is_equal_approx(weapon._reload, 1.0), true)
 
+	# At 12x speed a frame covers a lot of time, like on a very slow computer.
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	_spawn(Vector2(300, 0)).speed = 0.0
+	Engine.time_scale = 12.0
+	weapon.execute()
+	await get_tree().create_timer(1.5).timeout
+	Engine.time_scale = 1.0
+	_check("shots don't skip past enemies when frames are slow", _count_hurt(), 1)
+
 	# The fire timer really uses it.
 	weapon._timer = 0.0
-	weapon._process(0.01)
+	weapon._physics_process(0.01)
 	_check("the next shot waits for the reload", is_equal_approx(weapon._timer, 1.0), true)
 
 	await _fresh_run()
@@ -476,7 +486,7 @@ func _test_lasting_actions() -> void:
 	weapon.execute()
 	weapon.execute()
 	_check("there are at most 3 bots", get_tree().get_nodes_in_group("helper_bots").size(), 3)
-	await get_tree().process_frame
+	await _physics(2)
 	_check("bots shoot by themselves", _count_shots(), 3)
 
 	await _action_scene(&"breakpoint", [Vector2(300, 0), Vector2(330, 0)])
@@ -1130,7 +1140,7 @@ func _fresh_run() -> void:
 	editor = main.get_node("BlockEditor")
 	pause_menu = main.get_node("PauseMenu")
 	main.get_node("Spawner").set_process(false)
-	weapon.set_process(false)
+	weapon.set_physics_process(false)
 	for leftover in enemies.get_children() + projectiles.get_children():
 		leftover.free()
 

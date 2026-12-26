@@ -10,7 +10,7 @@ var damage := 1
 var _life := LIFETIME
 var _timer := 0.0
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_life -= delta
 	if _life <= 0.0:
 		queue_free()

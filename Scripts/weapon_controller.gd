@@ -61,7 +61,7 @@ func _ready() -> void:
 	if _player.has_signal("took_damage"):
 		_player.connect("took_damage", _on_player_took_damage)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:
 		execute()
