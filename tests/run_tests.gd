@@ -26,6 +26,15 @@ const WINDOW_SIZES: Array[Vector2i] = [
 	Vector2i(1024, 768), Vector2i(640, 360), Vector2i(720, 1280),
 ]
 
+# A script error ends the test it's in, and the checks after it never run. Count it as a failure.
+class CrashCounter extends Logger:
+	var crashes := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String,
+			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			crashes += 1
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -92,9 +101,13 @@ func _run() -> void:
 		_test_editor_sounds,
 	]
 	var part := _part_to_run()
+	var counter := CrashCounter.new()
+	OS.add_logger(counter)
 	for i in tests.size():
 		if i % part[1] == part[0]:
 			await tests[i].call()
+	OS.remove_logger(counter)
+	_check("no test stopped early because of a script error", counter.crashes, 0)
 	for path in [save, settings_save]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -1295,6 +1308,13 @@ func _test_larger_text() -> void:
 		main.add_child(late)
 		_check("%d%%: text added later is larger too" % text_size, late.get_theme_font_size("font_size"), text_size / 5)
 		await _check_cards_fit("%d%%" % text_size)
+		var pretrained: Script = load("res://Scripts/pretrained.gd")
+		for stage in [1, 2]:
+			level_up.show_choices(pretrained.cards(stage), pretrained.heading(stage))
+			await _resize(WINDOW_SIZES[0])
+			_check("%d%%: the models for stage %d are on screen" % [text_size, stage + 1], _on_screen(level_up.get_node("Panel/Content")), true)
+		level_up.hide()
+		get_tree().paused = false
 
 		# The longest end screen there is: a win with an unlock and the three longest lessons.
 		var longest: Array = BlockLessons.LESSONS.keys()
@@ -1308,13 +1328,6 @@ func _test_larger_text() -> void:
 
 		await _open_stages()
 		var select := get_tree().current_scene
-		var pretrained: Script = load("res://Scripts/pretrained.gd")
-		for stage in [1, 2]:
-			level_up.show_choices(pretrained.cards(stage), pretrained.heading(stage))
-			await _resize(WINDOW_SIZES[0])
-			_check("%d%%: the models for stage %d are on screen" % [text_size, stage + 1], _on_screen(level_up.get_node("Panel/Content")), true)
-		level_up.hide()
-		get_tree().paused = false
 		_check("%d%%: every stage is on screen" % text_size, _on_screen(select.content), true)
 		_check("%d%%: the text fits on every stage card" % text_size, select.cards.all(func(c: Button) -> bool:
 			return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
@@ -2168,6 +2181,9 @@ func _test_singular_matrix() -> void:
 	boss._squash()
 	_check("Singular Matrix: squashes enemies onto its line", beside.global_position.distance_to(Vector2(300, 100)) < 1.0, true)
 	_check("Singular Matrix: off the line is safe", player.current_health, health)
+	var flash: Node2D = projectiles.get_children().back()
+	_check("Singular Matrix: the flash is exactly where it hits", [flash.strip, flash.width, flash.points[0].distance_to(flash.points[1])],
+		[true, boss.LINE_HALF_WIDTH * 2.0, boss.LINE_LENGTH * 2.0])
 	boss.second = PI
 	boss._squash()
 	_check("Singular Matrix: on the line hurts", player.current_health < health, true)
@@ -2188,9 +2204,6 @@ func _test_algorithm_blocks() -> void:
 	enemies.get_child(1).is_boss = true
 	enemies.get_child(1).current_health = 1000
 	weapon.op_binary_search()
-	var flash: Node2D = projectiles.get_children().back()
-	_check("Singular Matrix: the flash is exactly where it hits", [flash.strip, flash.width, flash.points[0].distance_to(flash.points[1])],
-		[true, boss.LINE_HALF_WIDTH * 2.0, boss.LINE_LENGTH * 2.0])
 	_check("Binary Search doesn't halve a boss", enemies.get_child(1).current_health, 1000 - 19)
 
 	await _action_scene(&"hash_table", [Vector2(400, 0)])
@@ -2202,6 +2215,7 @@ func _test_algorithm_blocks() -> void:
 
 func _test_linear_blocks() -> void:
 	await _action_scene(&"projection", [Vector2(80, 0), Vector2(150, 90), Vector2(-100, -80), Vector2(500, 90)])
+	_check("Projection draws a straight line", projectiles.get_children().back().traced, false)
 	_check("Projection hurts nearby enemies", _hurt_flags(), [true, true, true, false])
 	await _physics(60)
 	_check("Projection slides them onto the line", enemies.get_children().map(func(e: Node2D) -> bool: return absf(e.position.y) < 15.0), [true, true, true, false])
@@ -2222,7 +2236,6 @@ func _test_linear_blocks() -> void:
 		[&"hat", &"next", &"one", &"exec"], [&"one", &"next", &"scale", &"exec"], [&"scale", &"next", &"two", &"exec"], [&"hat", &"next", &"other", &"exec"],
 		[&"near", &"enemy", &"one", &"target"], [&"near", &"enemy", &"two", &"target"], [&"near", &"enemy", &"other", &"target"],
 	])
-	_check("Projection draws a straight line", projectiles.get_children().back().traced, false)
 	weapon.execute()
 	var usual: float = weapon.projectile_speed
 	_check("Scale doubles the speed of the shots after it", projectiles.get_children().map(func(p: Node) -> float: return p.speed), [usual, usual * 2.0, usual])
