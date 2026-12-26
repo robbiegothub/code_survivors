@@ -43,6 +43,8 @@ func _run() -> void:
 		_test_cards_fit,
 		_test_loop_caps,
 		_test_logic_and_maths_blocks,
+		_test_value_circles,
+		_test_value_chains,
 		_test_enemy_data_blocks,
 		_test_action_blocks,
 		_test_threads,
@@ -278,6 +280,95 @@ func _test_logic_and_maths_blocks() -> void:
 	weapon.variable = 99.5
 	weapon.execute()
 	_check("x stops at 100", weapon.variable, 100.0)
+
+# A value wired back into itself used to freeze the game.
+func _test_value_circles() -> void:
+	for types in [[&"add", &"multiply"], [&"or", &"and"]]:
+		await _fresh_run()
+		for type in types + [&"number", &"coin_flip", &"heal_self", &"if"]:
+			BlockCatalog.apply_grant(type)
+		editor.open()
+		var first := _place(types[0], Vector2(100, 400))
+		var second := _place(types[1], Vector2(400, 400))
+		var source := _place(&"number" if types[0] == &"add" else &"coin_flip", Vector2(100, 600))
+		editor._on_connection_request(first, 0, first, 0)
+		_check("%s can't feed itself" % types[0], editor.graph.is_node_connected(first, 0, first, 0), false)
+		_check("the editor says why", "circle" in editor._error_label.text, true)
+		editor._on_connection_request(first, 0, second, 0)
+		editor._on_connection_request(first, 0, second, 1)
+		_check("%s can feed both inputs of %s" % types, [editor.graph.get_connection_count(first, 0), "circle" in editor._error_label.text], [2, false])
+		editor._on_connection_request(source, 0, first, 1)
+		editor._on_connection_request(second, 0, first, 1)
+		_check("%s can't feed back into %s" % [types[1], types[0]], [editor.graph.is_node_connected(second, 0, first, 1), "circle" in editor._error_label.text], [false, true])
+		_check("the refused wire leaves the old one", editor.graph.is_node_connected(source, 0, first, 1), true)
+		editor._on_apply()
+
+	# Should a circle get into a program some other way, it still has to finish.
+	for types in [[&"add", &"add", &"heal_self", &"amount"], [&"or", &"or", &"if", &"cond"]]:
+		_use_program({&"hat": &"on_fire_tick", &"a": types[0], &"b": types[1], &"user": types[2]}, [
+			[&"hat", &"next", &"user", &"exec"], [&"a", &"result", &"user", types[3]],
+			[&"a", &"result", &"b", &"a"], [&"a", &"result", &"b", &"b"],
+			[&"b", &"result", &"a", &"a"], [&"b", &"result", &"a", &"b"],
+		])
+		_check("a circle of %s finishes" % types[0], _time_event_ms() < 1000, true)
+
+# Each block feeding both inputs of the next must not double the work every time.
+func _test_value_chains() -> void:
+	await _fresh_run()
+	var blocks := {&"hat": &"on_fire_tick", &"set": &"set_variable", &"tiny": &"number"}
+	var wires := [[&"hat", &"next", &"set", &"exec"]]
+	var last := [&"tiny", &"value"]
+	for i in 40:
+		var id := StringName("add_%d" % i)
+		blocks[id] = &"add"
+		wires += [[last[0], last[1], id, &"a"], [last[0], last[1], id, &"b"]]
+		last = [id, &"result"]
+	_use_program(blocks, wires + [[last[0], last[1], &"set", &"value"]])
+	_check("a chain of 40 A + B is quick", _time_event_ms() < 1000, true)
+	_check("each block in it is worked out once", weapon._interpreter._data_reads, 41)
+	_check("and it gives the right answer", weapon.variable, 100.0)
+	weapon.execute()
+	_check("the count starts again each event", weapon._interpreter._data_reads, 41)
+
+	# x changes during the event, so what one statement read can't be reused by the next.
+	weapon.variable = 1.0
+	_use_program({&"hat": &"on_fire_tick", &"first": &"change_variable", &"second": &"change_variable", &"x": &"variable"}, [
+		[&"hat", &"next", &"first", &"exec"], [&"first", &"next", &"second", &"exec"],
+		[&"x", &"value", &"first", &"amount"], [&"x", &"value", &"second", &"amount"],
+	])
+	weapon.execute()
+	_check("each statement reads x again", weapon.variable, 4.0)
+
+	# One coin wired into both sides is still two flips: heads twice is 25%, not 50%.
+	var program := WeaponProgram.new()
+	var both := program.add_node(BlockNode.new(&"both", &"and"))
+	program.add_node(BlockNode.new(&"coin", &"coin_flip"))
+	for side in [&"a", &"b"]:
+		program.connect_ports(&"coin", &"heads", &"both", side)
+	var heads := 0
+	for i in 4000:
+		heads += int(BlockInterpreter.new(program, weapon)._eval_data(both, &""))
+	_check("a coin is flipped for every read", absf(heads / 4000.0 - 0.25) < 0.05, true)
+
+	# So a chain that depends on a coin does double its work each time, up to a limit. All
+	# of these are false, which makes every OR read both of its sides.
+	blocks = {&"hat": &"on_fire_tick", &"if": &"if", &"coin": &"coin_flip", &"never": &"and"}
+	wires = [[&"hat", &"next", &"if", &"exec"], [&"coin", &"heads", &"never", &"a"]]
+	last = [&"never", &"result"]
+	for i in 25:
+		var id := StringName("or_%d" % i)
+		blocks[id] = &"or"
+		wires += [[last[0], last[1], id, &"a"], [last[0], last[1], id, &"b"]]
+		last = [id, &"result"]
+	_use_program(blocks, wires + [[last[0], last[1], &"if", &"cond"]])
+	_check("a chain of 25 random ORs is quick", _time_event_ms() < 1000, true)
+	_check("because it stops at the limit", weapon._interpreter._data_reads, BlockInterpreter.MAX_DATA_READS)
+
+# How long one event takes, in milliseconds.
+func _time_event_ms() -> int:
+	var started := Time.get_ticks_msec()
+	weapon.execute()
+	return Time.get_ticks_msec() - started
 
 func _test_enemy_data_blocks() -> void:
 	await _fresh_run()
