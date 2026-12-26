@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal died
+
 @export var speed: float = 101.0
 @export var max_health: int = 32.5
 @export var contact_damage: int = 10
@@ -10,6 +12,8 @@ var current_health: int
 var _player: Node2D
 var _damage_timer: float = 0.0
 var _dead: bool = false
+var is_boss := false           # can't be frozen, pushed around or pruned
+var extra_reach := 0.0         # how much further its edge is from its centre than usual
 
 # Effects from the player's actions.
 const PUSH_FRICTION := 900.0
@@ -32,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	
 	# Move toward the player
 	var direction := (_player.global_position - global_position).normalized()
-	velocity = _push if _sleep_time > 0.0 else direction * speed + _push
+	velocity = _push if _sleep_time > 0.0 else _wanted_velocity(direction) + _push
 	move_and_slide()
 	_process_effects(delta)
 	if _dead or _sleep_time > 0.0:
@@ -52,12 +56,30 @@ func _physics_process(delta: float) -> void:
 				_damage_timer = damage_cooldown
 				break
 
+func _wanted_velocity(direction: Vector2) -> Vector2:
+	return direction * speed
+
+# Shown under a boss's health bar.
+func status_text() -> String:
+	return ""
+
+# Whether a shot flying in this direction bounces off.
+func blocks_shot(_direction: Vector2) -> bool:
+	return false
+
 func take_damage(amount: int) -> void:
 	if _dead:
 		return
 	current_health -= amount
 	if current_health <= 0:
 		die()
+
+# Call before adding it to the scene.
+func make_boss(health: int, size: float) -> void:
+	is_boss = true
+	max_health = health
+	extra_reach = 15.0 * (size - 1.0)
+	scale *= size
 
 func die() -> void:
 	# queue_free only takes effect at the end of the frame. Until then, make sure this
@@ -70,6 +92,7 @@ func die() -> void:
 		if _player.has_method("register_kill"):
 			_player.register_kill()
 	queue_free()
+	died.emit()
 
 func _process_effects(delta: float) -> void:
 	_push = _push.move_toward(Vector2.ZERO, PUSH_FRICTION * delta)
@@ -90,9 +113,13 @@ func _process_effects(delta: float) -> void:
 
 # Slide by roughly `offset` pixels, slowing to a stop.
 func push_by(offset: Vector2) -> void:
+	if is_boss:
+		return
 	_push = offset.normalized() * sqrt(2.0 * PUSH_FRICTION * offset.length())
 
 func fall_asleep(seconds: float) -> void:
+	if is_boss:
+		return
 	_sleep_time = maxf(_sleep_time, seconds)
 
 # Take `damage` spread over the next few seconds. Repeat leaks add up.

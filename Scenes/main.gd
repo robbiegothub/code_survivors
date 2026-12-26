@@ -3,9 +3,15 @@ extends Node2D
 @onready var level_up_screen: CanvasLayer = $LevelUpScreen
 @onready var block_editor: CanvasLayer = $BlockEditor
 @onready var hud: Control = $Hud/HUD
+@onready var stage: Node = $Stage
+@onready var end_screen: CanvasLayer = $EndScreen
+
+const DEATH_PAUSE := 1.0         # seconds between dying and the end screen
+const CLEARED_PAUSE := 1.5       # long enough to see the boss go
 
 var run_time: float = 0.0        # seconds played this run; stops while the game is paused
 var _pending_level_ups: int = 0  # levels gained whose upgrade hasn't been picked yet
+var _ended := false              # won or lost; whichever comes first decides
 var _has_new_gear := false       # picked something the editor is needed for
 
 func _ready() -> void:
@@ -20,6 +26,15 @@ func _ready() -> void:
 	player.leveled_up.connect(_on_player_leveled_up.bind(player))
 	level_up_screen.choice_selected.connect(_on_choice_selected.bind(player))
 
+	player.died.connect(_end_run.bind(false, player))
+	stage.cleared.connect(_end_run.bind(true, player))
+	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
+		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
+	stage.boss_warning.connect(func() -> void:
+		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))
+	stage.boss_arrived.connect(func(boss: Node2D) -> void:
+		hud.show_boss(boss, stage.data["boss"]["name"]))
+
 	# Hand the block editor a reference to the weapon controller so it can read and
 	# overwrite the running weapon program. Toggled with "toggle_block_editor" (B).
 	var weapon_controller := player.get_node("WeaponController")
@@ -28,8 +43,33 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	run_time += delta
 	hud.show_time(run_time)
+	hud.show_goal(stage.goal_text() if stage.state == stage.State.GOAL else "")
+
+func _end_run(won: bool, player: Node) -> void:
+	if _ended:
+		return
+	_ended = true
+	# Take the numbers now: the game keeps moving for a moment.
+	var next: int = SceneManager.stage_index + 1
+	var unlocked := won and Progress.unlock(next)
+	var result := [won, stage.data, run_time, player.kill_count, player.current_level, next if unlocked else -1]
+	_close_overlays()  # e.g. a level-up from the same kill
+	if won:
+		for threat in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_shots"):
+			threat.queue_free()
+		$Spawner.set_process(false)
+	await get_tree().create_timer(CLEARED_PAUSE if won else DEATH_PAUSE).timeout
+	_close_overlays()
+	end_screen.show_result.callv(result)
+
+func _close_overlays() -> void:
+	for overlay in [level_up_screen, block_editor, $PauseMenu]:
+		overlay.visible = false
+	get_tree().paused = false
 
 func _on_player_leveled_up(_new_level: int, _player: Node) -> void:
+	if _ended:
+		return
 	# Several levels can land in one frame (e.g. an area kill); each gets its own pick.
 	_pending_level_ups += 1
 	if _pending_level_ups == 1:

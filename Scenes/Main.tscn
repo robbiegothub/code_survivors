@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" uid="uid://6lwpby1y400k" path="res://Scenes/enemy.tscn" id="5_pbw6q"]
 [ext_resource type="PackedScene" uid="uid://dby5oyayepkjy" path="res://Scenes/LevelUpScreen.tscn" id="7_50glp"]
 [ext_resource type="PackedScene" uid="uid://bdt5oco5q2wbb" path="res://Scenes/pause_menu.tscn" id="8_50glp"]
+[ext_resource type="Script" path="res://Scripts/stage.gd" id="10_stage"]
+[ext_resource type="Script" path="res://Scripts/end_screen.gd" id="11_end"]
 [ext_resource type="PackedScene" uid="uid://cblkedt7x2yqn" path="res://Scenes/BlockEditor.tscn" id="9_blked"]
 
 [node name="MainScene" type="Node2D" unique_id=1957162124]
@@ -30,6 +32,9 @@ region_rect = Rect2(-2000, -2000, 4000, 4000)
 script = ExtResource("4_rgh2o")
 enemy_scene = ExtResource("5_pbw6q")
 
+[node name="Stage" type="Node" parent="."]
+script = ExtResource("10_stage")
+
 [node name="Projectiles" type="Node2D" parent="." unique_id=82138303]
 
 [node name="LevelUpScreen" parent="." unique_id=1977707822 instance=ExtResource("7_50glp")]
@@ -39,3 +44,6 @@ visible = false
 visible = false
 
 [node name="PauseMenu" parent="." unique_id=1523814748 instance=ExtResource("8_50glp")]
+
+[node name="EndScreen" type="CanvasLayer" parent="."]
+script = ExtResource("11_end")

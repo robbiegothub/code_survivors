@@ -21,7 +21,7 @@ func setup(dir: Vector2, spd: float, dmg: int) -> void:
 	damage = dmg
 	rotation = direction.angle()  # rotate sprite to face travel direction
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if is_instance_valid(homing_target) and homing_target.is_in_group("enemies"):
 		var wanted := direction.angle_to(homing_target.global_position - global_position)
 		direction = direction.rotated(clampf(wanted, -TURN_SPEED * delta, TURN_SPEED * delta))
@@ -36,6 +36,9 @@ func _on_body_entered(body: Node) -> void:
 		if _hit.has(body):
 			return  # already pierced this one
 		_hit[body] = true
+		if body.blocks_shot(direction):
+			queue_free()
+			return
 		body.take_damage(damage)
 		if splits > 0:
 			_split()

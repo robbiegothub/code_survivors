@@ -34,6 +34,8 @@ func _ready() -> void:
 func _run() -> void:
 	# Step out of the current-scene slot so tests can change scenes without freeing us.
 	get_tree().current_scene = null
+	var save := "user://test_progress_%d.cfg" % OS.get_process_id()
+	Progress.use_file(save)
 	var tests: Array[Callable] = [
 		_test_kills,
 		_test_level_up_picks,
@@ -48,6 +50,11 @@ func _run() -> void:
 		_test_lasting_actions,
 		_test_character_upgrades,
 		_test_enemies_dont_latch,
+		_test_pacing,
+		_test_stage,
+		_test_new_enemies,
+		_test_infinite_loop,
+		_test_stage_select,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -59,6 +66,8 @@ func _run() -> void:
 	for i in tests.size():
 		if i % part[1] == part[0]:
 			await tests[i].call()
+	if FileAccess.file_exists(save):
+		DirAccess.remove_absolute(save)
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
 
@@ -365,9 +374,21 @@ func _test_threads() -> void:
 	_check("three threads: every branch runs", [_count_shots(), health_after < health_before], [4, true])
 	_check("three threads: reload is as shown", is_equal_approx(weapon._reload, 1.0), true)
 
+	# Five frames a second, like on a very slow computer. The shot is fast, so moving once
+	# per frame would carry it from one side of the enemy to the other.
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	_spawn(Vector2(320, 0)).speed = 0.0
+	Engine.max_fps = 5
+	await get_tree().process_frame
+	weapon.spawn_shot(Vector2.ZERO, Vector2.RIGHT, 13).speed = 1600.0
+	await get_tree().create_timer(1.0).timeout
+	Engine.max_fps = 0
+	_check("shots don't skip past enemies when frames are slow", _count_hurt(), 1)
+
 	# The fire timer really uses it.
 	weapon._timer = 0.0
-	weapon._process(0.01)
+	weapon._physics_process(0.01)
 	_check("the next shot waits for the reload", is_equal_approx(weapon._timer, 1.0), true)
 
 	await _fresh_run()
@@ -467,7 +488,7 @@ func _test_lasting_actions() -> void:
 	weapon.execute()
 	weapon.execute()
 	_check("there are at most 3 bots", get_tree().get_nodes_in_group("helper_bots").size(), 3)
-	await get_tree().process_frame
+	await _physics(2)
 	_check("bots shoot by themselves", _count_shots(), 3)
 
 	await _action_scene(&"breakpoint", [Vector2(300, 0), Vector2(330, 0)])
@@ -530,6 +551,68 @@ func _test_enemies_dont_latch() -> void:
 		_check(what + "the player gets away", player.global_position.distance_to(player_start) > 80.0, true)
 		_check(what + "the enemy isn't carried along",
 			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
+
+# Difficulty follows the stage clock, so it's the same however strong the player arrives.
+func _test_pacing() -> void:
+	await _fresh_run()
+	var spawner := main.get_node("Spawner")
+	_check("each level needs 10 more XP", [player.xp_needed, _xp_after_level_up(), _xp_after_level_up()], [10, 20, 30])
+
+	spawner.kinds = []
+	var opening := _spawn_wave(spawner, 0.0)
+	for i in 30:
+		player.level_up()
+	_check("a high level doesn't bring more or tougher enemies", _spawn_wave(spawner, 0.0), opening)
+	var ending := _spawn_wave(spawner, 600.0)
+	_check("the end of a stage has more, tougher and faster enemies",
+		[ending[0] > opening[0] * 4, ending[1] > opening[1], ending[2] > opening[2]], [true, true, true])
+	_check("it stops getting harder after that", _spawn_wave(spawner, 6000.0), ending)
+	level_up.visible = false
+	get_tree().paused = false
+
+	_clear_enemies()
+	for i in spawner.max_alive + 20:
+		_spawn(Vector2(300, 0))
+	spawner._due = 50.0
+	spawner._process(0.0)
+	_check("no more enemies arrive past the limit", enemies.get_child_count(), spawner.max_alive + 20)
+
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_clear_enemies()
+		for i in 200:
+			spawner._spawn_enemy()
+		var half := get_viewport().get_visible_rect().size / 2.0
+		var offsets := enemies.get_children().map(func(e: Node2D) -> Vector2: return (e.global_position - player.global_position).abs())
+		_check("%s: enemies arrive just out of sight" % size, offsets.all(func(o: Vector2) -> bool:
+			return (o.x > half.x + 40 or o.y > half.y + 40) and o.x < half.x + 60 and o.y < half.y + 60), true)
+	await _resize(WINDOW_SIZES[0])
+
+	_clear_enemies()
+	var near := _spawn(Vector2(500, 0))
+	var far := _spawn(Vector2(3000, 0))
+	spawner._due = 0.0
+	spawner._process(0.0)
+	_check("only enemies left far behind are brought back", [near.position.distance_to(player.position), far.position.distance_to(player.position) < 800.0], [500.0, true])
+
+# [how many arrive in 20 seconds, their health, their speed] at a point in the stage.
+func _spawn_wave(spawner: Node, at: float) -> Array:
+	_clear_enemies()
+	spawner._due = 0.0
+	spawner.stage_time = at
+	for i in 20:
+		spawner.stage_time = at
+		spawner._process(1.0)
+	spawner.stage_time = at
+	return [enemies.get_child_count(), enemies.get_child(0).max_health, enemies.get_child(0).speed]
+
+func _clear_enemies() -> void:
+	for enemy in enemies.get_children():
+		enemy.free()
+
+func _xp_after_level_up() -> int:
+	player.level_up()
+	return player.xp_needed
 
 func _test_character_upgrades() -> void:
 	await _fresh_run()
@@ -777,15 +860,276 @@ func _test_death() -> void:
 	player.add_overheal(50)
 	_check("no level-up after death", player.current_level, 1)
 	_check("no healing after death", player.current_health, 0)
-	# Whatever paused the game while dying, the menu must come up running.
-	get_tree().paused = true
 	await get_tree().create_timer(1.3).timeout
-	_check("death returns to the menu", get_tree().current_scene.name, &"MainMenu")
-	_check("the menu isn't paused", get_tree().paused, false)
-	SceneManager.start_game()
+	var end: CanvasLayer = main.end_screen
+	_check("dying shows the end screen", [end.visible, get_tree().paused, _end_text().contains("Program stopped")], [true, true, true])
+	SceneManager.go_to_menu()
 	for i in 3:
 		await get_tree().process_frame
-	_check("Play starts a new run", get_tree().current_scene.name, &"MainScene")
+	_check("the menu isn't paused", [get_tree().current_scene.name, get_tree().paused], [&"MainMenu", false])
+
+	await _fresh_run()
+	player.take_damage(LETHAL)
+	level_up.show_choices(BlockCatalog.get_random_grants(3))  # open when the end screen arrives
+	await get_tree().create_timer(1.3).timeout
+	_check("the end screen replaces other menus", [main.end_screen.visible, level_up.visible], [true, false])
+	_end_button("Try Again").pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	_check("Try Again starts a new run", [get_tree().current_scene.name, get_tree().paused], [&"MainScene", false])
+
+# Goal, warning, boss, win: for each kind of goal.
+func _test_stage() -> void:
+	await _fresh_run()
+	var stage := main.get_node("Stage")
+	var spawner := main.get_node("Spawner")
+	for goal in stage.Stages.ALL.filter(func(s: Dictionary) -> bool: return s.has("goal")):
+		_check("%s: a known goal, and a lesson" % goal["title"], [goal["goal"] in ["time", "kills", "levels"], goal["boss"]["lesson"] != ""], [true, true])
+
+	stage.data = stage.data.duplicate()
+	for goal in [["kills", 5], ["levels", 2], ["time", 90]]:
+		stage.data["goal"] = goal[0]
+		stage.data["amount"] = goal[1]
+		stage.state = stage.State.GOAL
+		await get_tree().process_frame
+		_check("%s goal: starts unmet" % goal[0], stage.state, stage.State.GOAL)
+		_check("%s goal: shown on screen" % goal[0], main.hud.goal.text, {
+			"kills": "Kills until Infinite Loop: 0 / 5", "levels": "Levels until Infinite Loop: 0 / 2",
+			"time": "Infinite Loop arrives in 01:30"}[goal[0]])
+		match goal[0]:
+			"kills": player.kill_count = 5
+			"levels": player.current_level = 3
+			"time": spawner.stage_time = 90.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check("%s goal: meeting it brings the warning" % goal[0], [stage.state, main.hud.banner.visible, main.hud.goal.text], [stage.State.WARNING, true, ""])
+
+	stage._process(10.0)
+	var boss: Node2D = enemies.get_children().back()
+	await get_tree().process_frame
+	_check("the boss follows the warning", [stage.state, boss.is_boss, boss.current_health, main.hud.boss_bar.visible], [stage.State.BOSS, true, stage.data["boss"]["health"], true])
+	_check("fewer other enemies during the boss", spawner.crowd < 1.0, true)
+
+	# The player's own tools mustn't trivialise a boss.
+	boss.global_position = player.global_position + Vector2(100, 0)
+	boss.current_health = 200
+	weapon.op_prune()
+	weapon.op_sleep(boss)
+	weapon.op_group_by()
+	_check("bosses can't be pruned, frozen or pushed", [boss.current_health, boss._sleep_time, boss._push], [200, 0.0, Vector2.ZERO])
+	await get_tree().process_frame
+	_check("the boss bar follows its health", main.hud.boss_bar.get_node("Health").value, 200.0)
+	boss.global_position = player.global_position + Vector2(80, 0)
+	weapon.op_breakpoint()
+	await _physics(3)
+	_check("a Breakpoint reaches a boss touching the player", boss.current_health < 200, true)
+
+	BlockCatalog.apply_grant(&"train")
+	player.current_xp = player.xp_needed - 1  # the kill also levels up
+	boss._break_loop()
+	boss.take_damage(LETHAL)
+	_check("winning isn't interrupted by a level-up", [stage.state, level_up.visible, get_tree().paused], [stage.State.CLEARED, false, false])
+	player.take_damage(LETHAL)
+	await get_tree().create_timer(1.8).timeout
+	_check("beating the boss wins the run", _end_text().contains("Stage complete!") and _end_text().contains("You beat Infinite Loop"), true)
+	_check("the win screen teaches the boss's idea", _end_text().contains(stage.data["boss"]["lesson"]), true)
+	_check("the win screen explains blocks from the run", _end_text().contains("Train: "), true)
+	_check("winning unlocks the next stage", [_end_text().contains("New stage unlocked: Algorithms"), Progress.unlocked], [true, 2])
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check("%s: the whole end screen is on screen" % size, _on_screen(main.end_screen.content), true)
+		_check_centred("%s: end screen" % size, main.end_screen.content)
+		for part in [main.hud.boss_bar, main.hud.banner]:
+			part.visible = true
+			main.hud._banner_left = 5.0
+			await get_tree().process_frame
+			_check("%s: %s is on screen, top centre" % [size, part.name], _on_screen(part)
+				and absf(part.get_global_rect().get_center().x - get_viewport().get_visible_rect().get_center().x) <= 1.0, true)
+	await _resize(WINDOW_SIZES[0])
+
+func _test_new_enemies() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	var spawner := main.get_node("Spawner")
+	var kinds: Array = main.stage.data["enemies"]
+	_check("every kind has a scene, a hint and leaves room for the basic enemy", [
+		kinds.all(func(k: Dictionary) -> bool: return ResourceLoader.exists(k["scene"]) and k["hint"] != ""),
+		kinds.reduce(func(sum: float, k: Dictionary) -> float: return sum + k["share"], 0.0) < 0.6], [true, true])
+	for i in 100:
+		spawner._spawn_enemy()
+	_check("new kinds wait for their time", enemies.get_children().all(func(e: Node) -> bool: return e.scene_file_path == ENEMY.resource_path), true)
+	spawner.stage_time = 500.0  # before the boss
+	for i in 200:
+		spawner._spawn_enemy()
+	for kind in kinds:
+		_check("%s joins in" % kind["name"], enemies.get_children().any(func(e: Node) -> bool: return e.scene_file_path == kind["scene"]), true)
+	await get_tree().process_frame
+	_check("a new kind is introduced", [main.hud.banner.visible, main.hud.banner.get_node("Title").text.begins_with("New: ")], [true, true])
+
+	_clear_enemies()
+	spawner.kinds = [kinds[0].merged({ "share": 1.0 }, true)]
+	spawner._due = kinds[0]["cost"] * 5.0
+	spawner._process(0.0)
+	_check("special enemies take the place of several basic ones", enemies.get_child_count(), 5)
+
+	_clear_enemies()
+	spawner.kinds = kinds.filter(func(k: Dictionary) -> bool: return k.has("pair")).map(func(k: Dictionary) -> Dictionary: return k.merged({ "share": 1.0 }, true))
+	spawner._spawn_enemy()
+	var pair := _enemy_positions()
+	_check("Race Conditions come in pairs from opposite sides", [pair.size(), pair[0].is_equal_approx(-pair[1])], [2, true])
+
+	# 1 -> 2 -> 4, then it ends.
+	_clear_enemies()
+	_add_enemy_scene("res://Scenes/fork_bomb.tscn", Vector2(300, 0))
+	var counts: Array = []
+	for i in 3:
+		for enemy in enemies.get_children():
+			enemy.take_damage(LETHAL)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		counts.append(enemies.get_child_count())
+	_check("a Fork Bomb splits twice", counts, [2, 4, 0])
+	_check("every copy counts as a kill", player.kill_count, 7)
+	level_up.visible = false
+	get_tree().paused = false
+
+	# Shots along each side of a Firewall that faces the player, to its left.
+	for shot in [["front", Vector2.RIGHT, false], ["back", Vector2.LEFT, true], ["side", Vector2.UP, true]]:
+		_clear_enemies()
+		var wall := _add_enemy_scene("res://Scenes/firewall.tscn", Vector2(300, 0))
+		var arrow := weapon.spawn_shot(Vector2(300, 0) - shot[1] * 30.0, shot[1], 13)
+		arrow._on_body_entered(wall)
+		_check("Firewall: a shot from the %s %s" % [shot[0], "hurts" if shot[2] else "is blocked"], wall.current_health < wall.max_health, shot[2])
+	var wall := enemies.get_child(0)
+	wall.current_health = wall.max_health
+	weapon.explode(wall.global_position, 50.0, 13)
+	_check("Firewall: explosions get through", wall.current_health < wall.max_health, true)
+	player.global_position = Vector2(300, -400)
+	await _physics(10)
+	_check("Firewall: turns slowly", absf(wall.facing.angle_to(Vector2.LEFT)) < 0.3 and wall.facing != Vector2.LEFT, true)
+
+func _test_infinite_loop() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	player.max_health = 100000
+	player.current_health = 100000
+	var boss: Node2D = load("res://Scenes/infinite_loop.tscn").instantiate()
+	boss.make_boss(1000, 3.0)
+	boss.position = Vector2(250, 0)
+	enemies.add_child(boss)
+	await _physics(2)
+	boss.set_physics_process(false)  # step it by hand from here
+	_check("Infinite Loop: starts looping once it's close", [boss.loops, boss._exit], [1, null])
+
+	boss.take_damage(300)
+	_run_boss(boss, 11.5)
+	_check("Infinite Loop: the exit has opened", is_instance_valid(boss._exit), true)
+	_check("Infinite Loop: the damage shows for now", boss.current_health, 700)
+	_run_boss(boss, 0.6)
+	_check("Infinite Loop: heals at the end of the loop", [boss.current_health, boss.loops], [1000, 2])
+	_check("Infinite Loop: the exit closes with it", boss._exit, null)
+	boss.take_damage(LETHAL)
+	_check("Infinite Loop: can't be finished off while looping", [boss.current_health, boss._dead], [1, false])
+
+	# Breaking it with nothing but the starting weapon.
+	_run_boss(boss, 12.0)
+	boss.take_damage(400)
+	_run_boss(boss, 4.0)
+	var kills: int = player.kill_count
+	player.global_position = boss._exit.global_position + boss.global_position.direction_to(boss._exit.global_position) * 60.0
+	_check("the exit is what the weapon aims at from its side", weapon.op_find_nearest_enemy(), boss._exit)
+	var exit: Node2D = boss._exit
+	for i in 4:
+		weapon.execute()
+		await _physics(25)
+	_check("ordinary shots break the loop", [is_instance_valid(exit), boss.broken_left > 0.0], [false, true])
+	_check("the exit isn't counted as a kill", player.kill_count, kills)
+	var before: int = boss.current_health
+	boss.take_damage(100)
+	_check("a broken loop takes extra damage", boss.current_health, before - 150)
+	_run_boss(boss, 9.0)
+	_check("a broken loop starts again", [boss.broken_left <= 0.0, boss._loop_start_health < 700], [true, true])
+	_run_boss(boss, 12.0)
+	_check("damage from a broken loop sticks", boss.current_health < 700, true)
+	boss._break_loop()
+	boss.take_damage(LETHAL)
+	_check("a broken loop can be finished off", player.kill_count, kills + 1)
+
+	# Its shots.
+	await _fresh_run()
+	var shot: Node2D = load("res://Scripts/enemy_shot.gd").new()
+	shot.position = player.global_position + Vector2(60, 0)
+	shot.velocity = Vector2.LEFT * 170.0
+	projectiles.add_child(shot)
+	await _physics(25)
+	_check("boss shots hurt once", [player.current_health, is_instance_valid(shot)], [90, false])
+
+func _run_boss(boss: Node2D, seconds: float) -> void:
+	for i in roundi(seconds * 20.0):
+		if boss.broken_left > 0.0:
+			boss.broken_left -= 0.05
+			if boss.broken_left <= 0.0:
+				boss._begin_loop()
+		else:
+			boss._run_loop(0.05)
+
+func _test_stage_select() -> void:
+	var save: String = Progress._path
+	var other := save.replace(".cfg", "_2.cfg")
+	Progress.use_file(other)
+	_check("a new player has one stage", Progress.unlocked, 1)
+	await _open_stages()
+	var select := get_tree().current_scene
+	_check("only the first stage can be played", select.cards.map(func(c: Button) -> bool: return not c.disabled), [true, false, false, false, false, false, false, false])
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		_check("%s: every stage is on screen" % size, _on_screen(select.content), true)
+		_check_centred("%s: stage selection" % size, select.content)
+	await _resize(WINDOW_SIZES[0])
+	_check("the text fits on every stage card", select.cards.all(func(c: Button) -> bool:
+		return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
+
+	_check("unlocking is news only once", [Progress.unlock(1), Progress.unlock(1), Progress.unlock(0)], [true, false, false])
+	_check("the last stage unlocks nothing further", Progress.unlock(8), false)
+	Progress.unlocked = 1
+	Progress.use_file(other)
+	_check("unlocks are kept between sessions", Progress.unlocked, 2)
+	await _open_stages()
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[1].disabled, true)
+	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
+		var file := FileAccess.open(other, FileAccess.WRITE)
+		file.store_string(broken)
+		file.close()
+		Progress.use_file(other)
+		_check("a damaged save doesn't break anything (%s)" % broken.replace("\n", " "), Progress.unlocked >= 1 and Progress.unlocked <= 8, true)
+	DirAccess.remove_absolute(other)
+	Progress.use_file(save)
+
+	await _open_stages()
+	get_tree().current_scene.cards[0].pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	_check("choosing a stage starts it", [get_tree().current_scene.name, get_tree().current_scene.stage.data["title"]], [&"MainScene", "Coding"])
+
+func _open_stages() -> void:
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	get_tree().current_scene.play_button.pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+
+func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
+	var enemy: Node2D = load(path).instantiate()
+	enemy.position = at
+	enemies.add_child(enemy)
+	return enemy
+
+func _end_text() -> String:
+	return "\n".join(main.end_screen.content.get_children().map(func(c: Control) -> String: return c.text))
+
+func _end_button(text: String) -> Button:
+	return main.end_screen.content.get_children().filter(func(c: Control) -> bool: return c is Button and c.text == text)[0]
 
 # === Helpers ===
 
@@ -804,7 +1148,7 @@ func _fresh_run() -> void:
 	editor = main.get_node("BlockEditor")
 	pause_menu = main.get_node("PauseMenu")
 	main.get_node("Spawner").set_process(false)
-	weapon.set_process(false)
+	weapon.set_physics_process(false)
 	for leftover in enemies.get_children() + projectiles.get_children():
 		leftover.free()
 

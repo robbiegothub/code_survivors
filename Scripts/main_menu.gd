@@ -8,7 +8,7 @@ func _ready() -> void:
 	quit_button.pressed.connect(_on_quit_pressed)
 
 func _on_play_pressed() -> void:
-	SceneManager.start_game()
+	SceneManager.go_to_stages()
 
 func _on_quit_pressed() -> void:
 	SceneManager.quit_game()

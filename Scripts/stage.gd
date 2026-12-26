@@ -1,0 +1,69 @@
+extends Node
+
+# Runs one stage: goal -> warning -> boss -> cleared. What each stage asks for is in
+# stages.gd; showing it is up to the HUD and main.gd.
+
+signal boss_warning
+signal boss_arrived(boss: Node2D)
+signal cleared
+
+const Stages := preload("res://Scripts/stages.gd")
+const WARNING_SECONDS := 4.0
+const CROWD_DURING_BOSS := 0.25  # share of the usual enemies, so the boss gets the attention
+const BOSS_SCALE := 3.0
+
+enum State { GOAL, WARNING, BOSS, CLEARED }
+
+var data: Dictionary = Stages.ALL[SceneManager.stage_index]
+var state := State.GOAL
+var _warning_left := 0.0
+var _kills_at_start := 0
+var _level_at_start := 1
+
+@onready var _player: Node2D = get_tree().get_first_node_in_group("player")
+@onready var _spawner: Node = get_parent().get_node("Spawner")
+@onready var _enemies: Node2D = get_parent().get_node("Enemies")
+
+func _ready() -> void:
+	_kills_at_start = _player.kill_count
+	_level_at_start = _player.current_level
+	_spawner.kinds = data["enemies"]
+
+func _process(delta: float) -> void:
+	match state:
+		State.GOAL:
+			if goal_value() >= data["amount"]:
+				state = State.WARNING
+				_warning_left = WARNING_SECONDS
+				boss_warning.emit()
+		State.WARNING:
+			_warning_left -= delta
+			if _warning_left <= 0.0:
+				_send_boss()
+
+func goal_value() -> float:
+	match data["goal"]:
+		"kills": return _player.kill_count - _kills_at_start
+		"levels": return _player.current_level - _level_at_start
+		_: return _spawner.stage_time
+
+func goal_text() -> String:
+	var boss: String = data["boss"]["name"]
+	if data["goal"] == "time":
+		var left := maxi(ceili(data["amount"] - goal_value()), 0)
+		return "%s arrives in %02d:%02d" % [boss, left / 60, left % 60]
+	return "%s until %s: %d / %d" % [String(data["goal"]).capitalize(), boss, goal_value(), data["amount"]]
+
+func _send_boss() -> void:
+	state = State.BOSS
+	_spawner.crowd = CROWD_DURING_BOSS
+	var boss: Node2D = load(data["boss"]["scene"]).instantiate()
+	boss.make_boss(data["boss"]["health"], BOSS_SCALE)
+	boss.position = _spawner.edge_position()
+	boss.died.connect(_on_boss_died)
+	_enemies.add_child(boss)
+	boss_arrived.emit(boss)
+
+func _on_boss_died() -> void:
+	state = State.CLEARED
+	cleared.emit()

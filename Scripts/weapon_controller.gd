@@ -61,7 +61,7 @@ func _ready() -> void:
 	if _player.has_signal("took_damage"):
 		_player.connect("took_damage", _on_player_took_damage)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:
 		execute()
@@ -330,7 +330,7 @@ func explode(center: Vector2, radius: float, damage: int) -> void:
 
 func enemies_near(center: Vector2, radius: float) -> Array:
 	return get_tree().get_nodes_in_group("enemies").filter(func(e: Node2D) -> bool:
-		return center.distance_to(e.global_position) <= radius)
+		return center.distance_to(e.global_position) <= radius + e.extra_reach)
 
 func _flash_circle(center: Vector2, radius: float, color := Color(1.0, 0.6, 0.15)) -> void:
 	var flash := AoeFlash.new()
@@ -443,7 +443,7 @@ func op_monte_carlo() -> void:
 
 func op_prune() -> void:
 	for e in enemies_near(_player.global_position, ACTION_RANGE):
-		if e.current_health < e.max_health * 0.3:
+		if not e.is_boss and e.current_health < e.max_health * 0.3:
 			_flash_circle(e.global_position, 24.0, Color(0.85, 0.6, 1.0))
 			e.take_damage(e.current_health)
 

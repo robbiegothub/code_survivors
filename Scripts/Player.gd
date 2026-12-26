@@ -5,12 +5,14 @@ signal xp_changed(current: int, needed: int)
 signal leveled_up(new_level: int)
 signal kills_changed(total: int)
 signal enemy_killed       # fired when the player gets a kill (drives on_kill hats)
+signal died
 signal took_damage        # fired when the player actually loses HP (drives on_take_damage hats)
 
 
 @export var speed: float = 300.0
 @export var max_health: int = 100
 @export var xp_to_first_level: int = 10
+@export var xp_step_per_level: int = 10  # each level needs this much more XP than the last
 
 var current_health: int
 var current_xp: int = 0
@@ -138,20 +140,14 @@ func gain_xp(amount: int) -> void:
 
 func level_up() -> void:
 	current_level += 1
-	# Each level needs 10% more XP than the last. Tweak this curve later.
-	xp_needed = int(xp_needed * 1.1)
+	xp_needed += xp_step_per_level
 	leveled_up.emit(current_level)
 
 func die() -> void:
 	if _dead:
 		return
 	_dead = true
-	print("Player died!")
-	# Brief pause so the death actually feels like something happened.
-	# We'll replace this with a proper death animation/screen later.
-	await get_tree().create_timer(1.0).timeout
-	SceneManager.go_to_menu()
-	# We'll handle game over later
+	died.emit()
 
 func _process_regen(delta: float) -> void:
 	if current_health >= max_health or current_health <= 0:
