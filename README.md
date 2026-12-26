@@ -6,7 +6,7 @@ It's made for people who have never written code. The blocks and upgrades you co
 
 ![The player surrounded by enemies while the weapon fires](docs/screenshots/battle.png)
 
-The game is in development. One stage is playable, and the art is a placeholder that will be replaced.
+The game is in development. Two stages are playable, and the art is a placeholder that will be replaced.
 
 ## How to play
 
@@ -37,9 +37,9 @@ The weapon reloads in 1 second, and every action after the first adds 0.2 second
 
 At first, each white output can only lead to one block. *Multithreading* lets you split it into branches that run side by side, so only the slowest branch counts towards the reload. Programs that start from *On Kill* or *On Take Damage* never slow the weapon down.
 
-### Beating the stage
+### Beating a stage
 
-The Coding stage lasts 10 minutes, then its boss arrives. On the way you'll meet:
+In the first stage, Coding, the boss arrives after 10 minutes. On the way you'll meet:
 
 - **Fork Bombs**, which split into smaller copies of themselves
 - **Race Conditions**, fast pairs that rush you from opposite sides
@@ -49,7 +49,9 @@ The boss is the **Infinite Loop**. It repeats the same attacks, and at the end o
 
 ![The Infinite Loop boss with its green exit open](docs/screenshots/boss.png)
 
-Each run starts from scratch. Only the stages you've unlocked are saved.
+Beat the boss and you can carry your run on into the next stage, Algorithms, which asks for 1,000 kills. Its boss, the **Worst Case**, blocks more damage the more enemies are alive, so keep the crowd small.
+
+Each run starts from scratch, but the stages you've unlocked are saved. If you start at a later stage, you pick a *pretrained model*: a ready-made program that makes up for the levels you skipped.
 
 ## What it teaches
 
@@ -68,15 +70,15 @@ Every block and upgrade comes with one plain sentence about the real idea. You s
 
 **Built**
 
-- The Coding stage, with four kinds of enemy and a boss
-- 59 blocks (24 of them actions) and 10 character upgrades
+- Two stages, Coding and Algorithms, each with its own enemies and boss
+- Carrying your run on from one stage to the next, and pretrained models for starting later
+- 63 blocks (28 of them actions) and 10 character upgrades
 - The weapon editor, with warnings about mistakes
 - Stage selection with saved unlocks
 
 **Planned, not playable yet**
 
-- Seven more stages: Algorithms, Linear Algebra, Calculus, Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
-- Carrying your run on from one stage to the next
+- Six more stages: Linear Algebra, Calculus, Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
 - A new look to replace the current art
 
 ## Run it from source
@@ -124,6 +126,7 @@ GitHub also runs the tests on every pull request.
 | `Scripts/block_lessons.gd` | The idea behind each block and upgrade |
 | `Scripts/upgrades.gd` | Character upgrades |
 | `Scripts/stages.gd` | Stages, their enemies and bosses |
+| `Scripts/pretrained.gd` | Ready-made programs for starting at a later stage |
 | `Scripts/block_editor.gd` | The weapon editor |
 | `Scripts/blocks/` | The weapon program, and the interpreter that runs it |
 | `Scripts/weapon_controller.gd` | Firing, reloading and what each action does |
