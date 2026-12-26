@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const Look := preload("res://Scripts/look.gd")
+
 signal health_changed(current: int, max: int)
 signal xp_changed(current: int, needed: int)
 signal leveled_up(new_level: int)
@@ -106,7 +108,9 @@ func raise_shield() -> void:
 
 func _draw() -> void:
 	if has_shield:
-		draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 40, Color(0.45, 0.8, 1.0, 0.9), 1.5)
+		for i in 6:
+			var from := TAU * i / 6.0 + 0.1
+			draw_arc(Vector2.ZERO, 22.0, from, from + TAU / 6.0 - 0.2, 12, Look.MINT, 1.2, true)
 
 func _on_upgraded(id: StringName) -> void:
 	if id == &"more_ram" and not _dead:
