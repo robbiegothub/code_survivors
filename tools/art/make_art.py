@@ -349,6 +349,8 @@ for name, body in ui.icons().items():
     save(f"ui/{name}", 20, 20, body)
 for name, body in ui.ports().items():
     save(f"ui/{name}", 18, 18, body, scale=1)
+for name, (w, h, body) in ui.controls().items():
+    save(f"ui/{name}", w, h, body, scale=1)
 save("ui/socket", 64, 64, ui.socket())
 # Other characters, saved for later.
 save("led", 72, 72, led(), folder=HERE / "skins"); save("capacitor", 72, 72, cap(), folder=HERE / "skins"); save("robot", 72, 72, bot(), folder=HERE / "skins")
