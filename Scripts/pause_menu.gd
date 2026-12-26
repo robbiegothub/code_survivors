@@ -1,8 +1,13 @@
 extends CanvasLayer
 
+const OptionsMenu := preload("res://Scripts/options_menu.gd")
+
 @onready var resume_button: Button = $Buttons/ResumeButton
+@onready var options_button: Button = $Buttons/OptionsButton
 @onready var menu_button: Button = $Buttons/MenuButton
 @onready var quit_button: Button = $Buttons/QuitButton
+
+var _options: Control  # while they are open
 
 func _init() -> void:
 	# Must process while paused so we can resume the game
@@ -12,6 +17,7 @@ func _init() -> void:
 func _ready() -> void:
 	visible = false
 	resume_button.pressed.connect(_on_resume_pressed)
+	options_button.pressed.connect(_on_options_pressed)
 	menu_button.pressed.connect(_on_menu_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 
@@ -31,6 +37,7 @@ func toggle() -> void:
 func _pause() -> void:
 	get_tree().paused = true
 	visible = true
+	resume_button.grab_focus()  # so the keyboard works straight away
 
 func _resume() -> void:
 	get_tree().paused = false
@@ -38,6 +45,11 @@ func _resume() -> void:
 
 func _on_resume_pressed() -> void:
 	_resume()
+
+func _on_options_pressed() -> void:
+	_options = OptionsMenu.new()
+	_options.closed.connect(options_button.grab_focus)
+	add_child(_options)
 
 func _on_menu_pressed() -> void:
 	SceneManager.go_to_menu()

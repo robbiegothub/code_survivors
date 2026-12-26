@@ -39,6 +39,10 @@ horizontal_alignment = 1
 layout_mode = 2
 text = "Resume Game :)"
 
+[node name="OptionsButton" type="Button" parent="Buttons"]
+layout_mode = 2
+text = "Options"
+
 [node name="MenuButton" type="Button" parent="Buttons" unique_id=1370820580]
 layout_mode = 2
 text = "Main Menu :l"

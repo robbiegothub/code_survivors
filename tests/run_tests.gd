@@ -36,6 +36,8 @@ func _run() -> void:
 	get_tree().current_scene = null
 	var save := "user://test_progress_%d.cfg" % OS.get_process_id()
 	Progress.use_file(save)
+	var settings_save := "user://test_settings_%d.cfg" % OS.get_process_id()
+	Settings.use_file(settings_save)
 	var tests: Array[Callable] = [
 		_test_kills,
 		_test_level_up_picks,
@@ -60,14 +62,18 @@ func _run() -> void:
 		_test_duplicate_event_warning,
 		_test_unapplied_changes,
 		_test_layouts,
+		_test_saved_options,
+		_test_options_menu,
+		_test_options_from_pause,
 		_test_death,
 	]
 	var part := _part_to_run()
 	for i in tests.size():
 		if i % part[1] == part[0]:
 			await tests[i].call()
-	if FileAccess.file_exists(save):
-		DirAccess.remove_absolute(save)
+	for path in [save, settings_save]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
 
@@ -853,6 +859,169 @@ func _test_layouts() -> void:
 		_check_centred("%s: main menu" % size, get_tree().current_scene.get_node("MenuContainer"))
 	await _resize(original)
 
+func _test_saved_options() -> void:
+	var save: String = Settings._path
+	var other := save.replace(".cfg", "_2.cfg")
+	var defaults: Dictionary = Settings._defaults
+	var current := func() -> Dictionary:
+		var values := {}
+		for option in defaults:
+			values[option] = Settings.get(option)
+		return values
+	Settings.use_file(other)
+	_check("a missing options file gives the defaults", current.call(), defaults)
+	Settings.change("music_volume", 35)
+	Settings.use_file(other)
+	_check("a change is saved at once", Settings.music_volume, 35)
+
+	# Every option, changed to something that isn't its default.
+	var different := {
+		"master_volume": 40, "music_volume": 0, "effects_volume": 75,
+		"fullscreen": true, "vsync": false, "max_fps": 144,
+	}
+	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
+	for option in different:
+		Settings.change(option, different[option])
+	Settings.use_file(save)
+	_check("another file has its own options", current.call(), defaults)
+	Settings.use_file(other)
+	_check("options are kept between sessions", current.call(), different)
+
+	# The music and effects buses may not exist yet, so add what's missing for this test.
+	var added: Array[StringName] = []
+	for bus: StringName in [&"Music", &"SFX"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+			added.append(bus)
+	Settings.change("music_volume", 50)
+	for volume in [[&"Master", 40], [&"Music", 50], [&"SFX", 75]]:
+		var db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index(volume[0]))
+		_check("volume reaches the %s bus" % volume[0], absf(db - linear_to_db(pow(volume[1] / 100.0, 2))) < 0.01, true)
+	for bus in added:
+		AudioServer.remove_bus(AudioServer.get_bus_index(bus))
+	var master := AudioServer.get_bus_index(&"Master")
+	Settings.change("master_volume", 0)
+	_check("no volume is silent", AudioServer.is_bus_mute(master), true)
+	_check("the frame rate limit applies", Engine.max_fps, 144)
+
+	Settings.reset()
+	_check("reset restores everything", [current.call(), AudioServer.is_bus_mute(master), Engine.max_fps], [defaults, false, 0])
+	Settings.use_file(other)
+	_check("the reset is kept", current.call(), defaults)
+
+	var broken_files := ["not an options file [", "[options]\nmaster_volume=101\nmusic_volume=-1"]
+	for option in defaults:
+		for wrong in ["\"loud\"", "-5", "2.5", "[]", "null"]:
+			broken_files.append("[options]\n%s=%s" % [option, wrong])
+	for broken in broken_files:
+		_use_options_file(other, broken)
+		_check("a damaged options file gives the defaults (%s)" % broken.replace("\n", " "), current.call(), defaults)
+	_use_options_file(other, "[options]\nmusic_volume=30\nmax_fps=1\n")
+	_check("one bad option doesn't lose the others", [Settings.music_volume, Settings.max_fps], [30, 0])
+	DirAccess.remove_absolute(other)
+	Settings.use_file(save)
+
+func _use_options_file(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	Settings.use_file(path)
+
+func _test_options_menu() -> void:
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	var menu := get_tree().current_scene
+	_check("the keyboard starts on Play", menu.play_button.has_focus(), true)
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	var options: Control = menu.get_child(-1)
+	_check("Options opens with the keyboard", options.get_script() == menu.OptionsMenu, true)
+	_check("opening the menu changes nothing", FileAccess.file_exists(Settings._path), false)
+	_check("its text stays sharp when scaled", options.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR)
+	for size in WINDOW_SIZES:
+		await _resize(size)
+		for tab in options.tabs.get_tab_count():
+			options.tabs.current_tab = tab
+			await get_tree().process_frame
+			_check_centred("%s: options tab %d" % [size, tab], options.content)
+	Settings.reset()
+	await _resize(WINDOW_SIZES[0])
+
+	# Tab goes round inside the options, never to the menu behind them.
+	var strayed := false
+	for backwards in [false, true]:
+		for tab in options.tabs.get_tab_count():
+			options.tabs.current_tab = tab
+			await get_tree().process_frame
+			options.tabs.get_tab_bar().grab_focus()
+			for i in 20:
+				await _press(KEY_TAB, backwards)
+				strayed = strayed or not options.is_ancestor_of(get_viewport().gui_get_focus_owner())
+	_check("Tab stays in the options", strayed, false)
+
+	# Every control on every tab can be reached and used without a mouse.
+	options.tabs.current_tab = 0
+	await get_tree().process_frame
+	options.tabs.get_tab_bar().grab_focus()
+	for tab in options.tabs.get_tab_count():
+		var reached := {}
+		for i in 10:
+			await _press(KEY_DOWN)
+			reached[get_viewport().gui_get_focus_owner()] = true
+			if tab == 3:  # the only tab with two controls in a row
+				for side in [KEY_RIGHT, KEY_LEFT]:
+					await _press(side)
+					reached[get_viewport().gui_get_focus_owner()] = true
+		var wanted: Array = options.tabs.get_tab_control(tab).find_children("*", "", true, false).filter(func(c: Node) -> bool:
+			return c is Control and c.focus_mode == Control.FOCUS_ALL)
+		_check("tab %d: the keyboard reaches everything" % tab, wanted.filter(func(c: Control) -> bool: return not reached.has(c)), [])
+		_check("tab %d: it reaches the buttons below" % tab, reached.has(options._back), true)
+		options.tabs.get_tab_bar().grab_focus()
+		await _press(KEY_RIGHT)
+
+	Settings.reset()
+	options.inputs["master_volume"].value = 55
+	_check("a slider changes its option", Settings.master_volume, 55)
+	options.inputs["vsync"].button_pressed = false
+	_check("a switch changes its option", Settings.vsync, false)
+	for i in 4:
+		options.inputs["max_fps"].item_selected.emit(i)
+		_check("frame rate %d is what it says" % i, options.inputs["max_fps"].get_item_text(i), str(Settings.max_fps))
+
+	options.reset_button.pressed.emit()
+	_check("one press doesn't reset", Settings.master_volume, 55)
+	options.reset_button.pressed.emit()
+	_check("a second press does, and the menu shows it", [Settings.master_volume, options.inputs["master_volume"].value,
+		options.inputs["vsync"].button_pressed, options.inputs["max_fps"].text], [100, 100.0, true, "No limit"])
+
+	await _press(KEY_ESCAPE)
+	_check("Esc closes the options, back to the button", [is_instance_valid(options), menu.options_button.is_visible_in_tree(), menu.options_button.has_focus()], [false, true, true])
+
+func _test_options_from_pause() -> void:
+	await _fresh_run()
+	await _press(KEY_ESCAPE)
+	pause_menu.options_button.pressed.emit()
+	var options: Control = pause_menu.get_child(-1)
+	await _press(KEY_B)
+	_check("B does nothing over the options", editor.visible, false)
+	await _press(KEY_ESCAPE)
+	_check("Esc goes back to the pause menu", [is_instance_valid(options), pause_menu.visible, get_tree().paused], [false, true, true])
+	await _press(KEY_ESCAPE)
+	_check("Esc again resumes", [pause_menu.visible, get_tree().paused], [false, false])
+
+	# The end screen can arrive while the options are open.
+	pause_menu.toggle()
+	pause_menu.options_button.pressed.emit()
+	options = pause_menu.get_child(-1)
+	main._close_overlays()
+	_check("options hide with the pause menu", options.is_visible_in_tree(), false)
+	await _press(KEY_ESCAPE)
+	_check("pausing afterwards shows the pause menu, not the options", [pause_menu.visible, is_instance_valid(options)], [true, false])
+	pause_menu.toggle()
+
+
 func _test_death() -> void:
 	await _fresh_run()
 	player.take_damage(LETHAL)
@@ -1219,11 +1388,12 @@ func _use_kill_blast_program() -> void:
 		[&"near", &"enemy", &"pos", &"of"], [&"one", &"value", &"blast", &"radius"],
 	])
 
-func _press(keycode: Key) -> void:
+func _press(keycode: Key, shift := false) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = keycode
 		event.physical_keycode = keycode
 		event.pressed = down
+		event.shift_pressed = shift
 		get_viewport().push_input(event)
 	await get_tree().process_frame
