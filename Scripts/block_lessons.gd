@@ -47,7 +47,12 @@ const LESSONS := {
 	&"overclock": [&"coding", "Overclocking runs a chip faster than its normal speed."],
 	&"upgrade_complexity": [&"coding", "Big-O describes how work grows with data. A loop inside a loop is O(n²)."],
 	&"upgrade_threads": [&"coding", "Multithreading: split up work so the parts run at the same time."],
+	&"caching": [&"coding", "A cache keeps recent results close by, so you don't have to work them out again."],
+	&"bandwidth": [&"coding", "Bandwidth is how much data can move in a second."],
+	&"more_ram": [&"coding", "RAM is a computer's short-term memory. More of it lets you do more at once."],
 	# Data science
+	&"data_cleaning": [&"data", "Fixing gaps and mistakes in data is often the biggest part of the job."],
+	&"pipeline": [&"data", "A pipeline passes data from one step straight to the next."],
 	&"find_nearest_enemy": [&"data", "A linear search: check every item and keep the closest."],
 	&"weakest_enemy": [&"data", "Finding the minimum: the smallest value in your data."],
 	&"strongest_enemy": [&"data", "Finding the maximum: the largest value in your data."],
@@ -60,6 +65,8 @@ const LESSONS := {
 	&"group_by": [&"data", "Grouping gathers rows that belong together so you can study them as one."],
 	&"top_three": [&"data", "Sort your data, then keep the top few. It's a very common question to ask."],
 	# Statistics
+	&"sample_size": [&"statistics", "The bigger your sample, the more you can trust the result."],
+	&"critical_value": [&"statistics", "A result past the critical value is unlikely to be just luck."],
 	&"random_enemy": [&"statistics", "Random sampling: every item has the same chance of being picked."],
 	&"coin_flip": [&"statistics", "A 50% chance. The coin doesn't remember earlier flips."],
 	&"one_in_n": [&"statistics", "1 in 5 means about 20% over many tries, not every fifth try."],
@@ -69,6 +76,9 @@ const LESSONS := {
 	&"monte_carlo": [&"statistics", "Monte Carlo methods use lots of random tries to estimate an answer."],
 	&"bell_curve": [&"statistics", "In a bell curve, most values are near the middle and few are far away."],
 	# Machine learning
+	&"learning_rate": [&"ml", "The learning rate sets how big a step a model takes each time it learns."],
+	&"weights": [&"ml", "Weights set how much each input counts. Training is the search for good ones."],
+	&"regularization": [&"ml", "Regularization stops a model from reacting too strongly to noise."],
 	&"cluster_center": [&"ml", "Clustering finds groups in data without being told what they are."],
 	&"shoot_k_nearest": [&"ml", "k-nearest neighbours makes predictions from the k most similar examples."],
 	&"train": [&"ml", "A learning curve: big gains at first, then smaller and smaller ones."],

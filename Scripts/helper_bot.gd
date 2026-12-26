@@ -20,7 +20,8 @@ func _process(delta: float) -> void:
 		_timer = FIRE_INTERVAL
 		var target := weapon.nearest_enemy_to(global_position)
 		if target != null:
-			weapon.spawn_shot(global_position, global_position.direction_to(target.global_position), damage)
+			var shot := weapon.spawn_shot(global_position, global_position.direction_to(target.global_position), damage)
+			shot.pierce = int(BlockCatalog.bonus(&"pipeline"))  # not the program's own Pierce
 
 func _draw() -> void:
 	draw_rect(Rect2(-14, -12, 28, 24), Color(0.15, 0.2, 0.3))

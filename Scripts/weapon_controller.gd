@@ -104,7 +104,7 @@ func _drain_events() -> void:
 func _run_event(event_type: StringName) -> void:
 	_shots_at.clear()
 	_damage_mult = 1.0
-	_pierce = 0
+	_pierce = int(BlockCatalog.bonus(&"pipeline"))
 	_interpreter.max_loop_depth = BlockCatalog.max_loop_depth()
 	_interpreter.max_loop_iterations = BlockCatalog.number_cap
 	var actions := _interpreter.run(event_type)
@@ -113,7 +113,7 @@ func _run_event(event_type: StringName) -> void:
 
 # Time until the next fire tick, given how many actions the slowest thread did.
 func reload_time(actions: int) -> float:
-	return fire_interval + ACTION_TIME * maxi(actions - 1, 0)
+	return (fire_interval + ACTION_TIME * maxi(actions - 1, 0)) * (1.0 - BlockCatalog.bonus(&"caching"))
 
 # The boosts that build up along one thread.
 func get_modifiers() -> Array:
@@ -152,7 +152,7 @@ func set_program(program: WeaponProgram) -> void:
 # target fan out so they don't stack; the first shot at each target flies straight.
 func op_shoot_at(target: Node2D) -> void:
 	var base_dir := (target.global_position - _player.global_position).normalized()
-	for i in maxi(projectile_count, 1):
+	for i in maxi(projectile_count, 1) + int(BlockCatalog.bonus(&"sample_size")):
 		var index: int = _shots_at.get(target, 0)
 		_shots_at[target] = index + 1
 		op_shoot_in_direction(base_dir.rotated(deg_to_rad(_spread_offset_deg(index))))
@@ -172,13 +172,13 @@ func nearest_enemy_to(point: Vector2) -> Node2D:
 	return nearest
 
 func op_shoot_in_direction(dir: Vector2) -> void:
-	var p := spawn_shot(_player.global_position, dir, _current_damage())
-	p.pierce = _pierce
+	spawn_shot(_player.global_position, dir, _current_damage())
 
 func spawn_shot(from: Vector2, dir: Vector2, damage: int) -> Area2D:
 	var p: Area2D = projectile_scene.instantiate()
 	p.position = from
 	p.setup(dir, projectile_speed, damage)
+	p.pierce = _pierce
 	_projectiles_container.add_child(p)
 	return p
 
@@ -292,9 +292,13 @@ func op_set_variable(value: float) -> void:
 func _current_damage() -> int:
 	return _scaled_damage(1.0)
 
-# A share of a normal shot's damage, including boosts and training.
+# A share of a normal shot's damage, including boosts, training and upgrades.
 func _scaled_damage(share: float) -> int:
-	return maxi(int(projectile_damage * _damage_mult * (1.0 + _training) * share), 1)
+	var damage := projectile_damage * _damage_mult * (1.0 + _training) * share
+	damage *= 1.0 + BlockCatalog.bonus(&"weights")
+	if randf() < BlockCatalog.bonus(&"critical_value"):
+		damage *= 2.0
+	return maxi(int(damage), 1)
 
 func op_heal_self(amount: int) -> void:
 	# Grants a temporary buffer above max HP, so it does something even at full health.
@@ -309,7 +313,7 @@ func op_boost_damage(percent: float) -> void:
 
 # Make this run's shots pass through extra enemies.
 func op_pierce(times: int) -> void:
-	_pierce = maxi(_pierce, times)
+	_pierce = maxi(_pierce, times + int(BlockCatalog.bonus(&"pipeline")))
 
 # Deal damage to every enemy within `radius_units` (scaled to pixels) of a point.
 func op_damage_area(center: Vector2, radius_units: float) -> void:
@@ -346,8 +350,7 @@ func _flash_line(points: PackedVector2Array, color: Color, width := 4.0) -> void
 
 func op_broadcast() -> void:
 	for i in 8:
-		var p := spawn_shot(_player.global_position, Vector2.RIGHT.rotated(TAU * i / 8.0), _scaled_damage(0.5))
-		p.pierce = _pierce
+		spawn_shot(_player.global_position, Vector2.RIGHT.rotated(TAU * i / 8.0), _scaled_damage(0.5))
 
 func op_linked_list(target: Node2D) -> void:
 	var points: PackedVector2Array = [_player.global_position]

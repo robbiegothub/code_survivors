@@ -6,6 +6,7 @@ extends Node2D
 
 var run_time: float = 0.0        # seconds played this run; stops while the game is paused
 var _pending_level_ups: int = 0  # levels gained whose upgrade hasn't been picked yet
+var _has_new_gear := false       # picked something the editor is needed for
 
 func _ready() -> void:
 	# Fresh run: re-lock all blocks down to the starters.
@@ -35,7 +36,7 @@ func _on_player_leveled_up(_new_level: int, _player: Node) -> void:
 		_offer_grants()
 
 func _offer_grants() -> void:
-	# Offer three random grants: blocks (+1 each, one-time-use) or a compute-budget upgrade.
+	# Offer three random grants: blocks (+1 each, one-time-use) or upgrades.
 	var grants := BlockCatalog.get_random_grants(3)
 	if grants.is_empty():
 		_pending_level_ups = 0
@@ -44,9 +45,14 @@ func _offer_grants() -> void:
 
 func _on_choice_selected(choice_id: StringName, _player: Node) -> void:
 	BlockCatalog.apply_grant(choice_id)
+	if not BlockCatalog.Upgrades.ALL.has(choice_id):
+		_has_new_gear = true
 	_pending_level_ups -= 1
 	if _pending_level_ups > 0:
 		_offer_grants()
 		return
 	# Drop the player straight into the editor so they can wire up their new gear.
-	block_editor.open()
+	# Character upgrades already work, so get back to the action after those.
+	if _has_new_gear:
+		_has_new_gear = false
+		block_editor.open()

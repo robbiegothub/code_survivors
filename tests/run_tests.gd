@@ -46,6 +46,7 @@ func _run() -> void:
 		_test_threads,
 		_test_instant_actions,
 		_test_lasting_actions,
+		_test_character_upgrades,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -108,6 +109,16 @@ func _test_level_up_picks() -> void:
 	_check("each pick is granted", BlockCatalog.get_owned(&"repeat"), 2)
 	_check("the editor opens after the last pick", editor.visible and get_tree().paused, true)
 
+	# Nothing to wire up after a character upgrade, unless a block was picked as well.
+	for picked in [[&"weights", &"caching"], [&"train", &"weights"]]:
+		await _fresh_run()
+		for i in 8:
+			_spawn(Vector2(200, i * 40)).take_damage(LETHAL)
+		for id in picked:
+			level_up._on_choice_pressed(id)
+		_check("picking %s opens the editor" % " then ".join(picked), editor.visible, picked.has(&"train"))
+		_check("picking %s pauses only for the editor" % " then ".join(picked), get_tree().paused, editor.visible)
+
 # Play many random runs and check that every card offered can be used straight away.
 func _test_offers_are_usable() -> void:
 	var problems := {}
@@ -140,6 +151,7 @@ func _test_offers_are_usable() -> void:
 	_check("every offered card is usable, distinct and varied", problems.keys(), [])
 	var never := BlockCatalog._specs.keys().filter(
 		func(t: StringName) -> bool: return not seen.has(t))
+	_check("every character upgrade can be offered", seen.has_all(BlockCatalog.Upgrades.ALL.keys()), true)
 	# These two are owned from the start, and a second copy of either would do nothing.
 	_check("every other block can be offered", never, [&"on_fire_tick", &"find_nearest_enemy"])
 
@@ -162,6 +174,8 @@ func _offered_upgrades() -> Array:
 func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 	if type == BlockCatalog.GRANT_COMPLEXITY:
 		return ""
+	if BlockCatalog.Upgrades.ALL.has(type):
+		return "" if BlockCatalog._ranks.get(type, 0) < BlockCatalog.Upgrades.ALL[type]["max"] else "already at its highest rank"
 	if type == BlockCatalog.GRANT_THREADS:
 		var actions := 0
 		for t in BlockCatalog.get_owned_types():
@@ -194,7 +208,7 @@ func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 func _test_cards_fit() -> void:
 	await _fresh_run()
 	var cards: Array = []
-	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS]
+	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS] + BlockCatalog.Upgrades.ALL.keys()
 	for type in BlockCatalog._specs.keys() + upgrades:
 		var grant: Array = [type]
 		if not upgrades.has(type) and type != &"on_fire_tick":
@@ -485,6 +499,41 @@ func _test_lasting_actions() -> void:
 	await get_tree().create_timer(2.5).timeout
 	Engine.time_scale = 1.0
 	_check("Gradient Shot follows a target that moved", _count_hurt(), 1)
+
+func _test_character_upgrades() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for id in BlockCatalog.Upgrades.ALL:
+		BlockCatalog.apply_grant(id)
+	BlockCatalog.apply_grant(&"weights")
+	_check("Caching shortens the reload", is_equal_approx(weapon.reload_time(1), 0.9), true)
+	_check("Bandwidth raises your speed", is_equal_approx(player.current_speed(), 330.0), true)
+	_check("More RAM raises health and heals", [player.current_health, player.max_health], [125, 125])
+	player.take_damage(10)
+	_check("Regularization softens hits", player.current_health, 116)
+	player.gain_xp(4)
+	_check("Learning Rate raises XP", player.current_xp, 5)
+
+	player.current_health = 50
+	player._process_regen(1.0)
+	_check("Data Cleaning speeds up recovery", player.current_health, 53)  # 3% of 125 is 3.75
+
+	_spawn(Vector2(300, 0))
+	weapon.execute()
+	_check("Sample Size adds a shot", _count_shots(), 2)
+	_check("Pipeline adds pierce", projectiles.get_children().map(func(p: Node) -> int: return p.pierce), [1, 1])
+
+	var damages := {}
+	for i in 2000:
+		var damage := weapon._current_damage()
+		damages[damage] = damages.get(damage, 0) + 1
+	var amounts := damages.keys()
+	amounts.sort()
+	_check("two Weights add 40%, and Critical Value doubles it", amounts, [18, 36])
+	_check("Critical Value happens about 10% of the time", damages[36] > 120 and damages[36] < 280, true)
+
+	await _fresh_run()
+	_check("a new run starts without upgrades", [player.max_health, weapon.reload_time(1), weapon._current_damage()], [100, 1.0, 13])
 
 # A new run with enemies at `offsets` (and `healths`), whose program is just this action.
 func _action_scene(type: StringName, offsets: Array, healths: Array = []) -> void:

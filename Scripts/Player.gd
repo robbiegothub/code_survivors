@@ -52,6 +52,7 @@ func register_kill() -> void:
 func _ready() -> void:
 	current_health = max_health
 	xp_needed = xp_to_first_level
+	BlockCatalog.upgraded.connect(_on_upgraded)
 	# Emit initial values so the UI shows correct numbers on game start
 	health_changed.emit(current_health, max_health)
 	xp_changed.emit(current_xp, xp_needed)
@@ -81,6 +82,7 @@ func take_damage(amount: int) -> void:
 		_shield_wait = SHIELD_RECHARGE
 		queue_redraw()
 		return
+	amount = maxi(roundi(amount * (1.0 - BlockCatalog.bonus(&"regularization"))), 1)
 	current_health = maxi(0, current_health - amount)
 	health_changed.emit(current_health, max_health)
 	# Run on_take_damage hats now; an emergency heal can still save us this frame.
@@ -89,7 +91,7 @@ func take_damage(amount: int) -> void:
 		die()
 
 func current_speed() -> float:
-	return speed * (_speed_multiplier if _speed_time > 0.0 else 1.0)
+	return speed * (1.0 + BlockCatalog.bonus(&"bandwidth")) * (_speed_multiplier if _speed_time > 0.0 else 1.0)
 
 func speed_up(multiplier: float, seconds: float) -> void:
 	_speed_multiplier = multiplier
@@ -103,6 +105,13 @@ func raise_shield() -> void:
 func _draw() -> void:
 	if has_shield:
 		draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 40, Color(0.45, 0.8, 1.0, 0.9), 1.5)
+
+func _on_upgraded(id: StringName) -> void:
+	if id == &"more_ram" and not _dead:
+		var extra := int(BlockCatalog.Upgrades.ALL[id]["step"])
+		max_health += extra
+		current_health += extra
+		health_changed.emit(current_health, max_health)
 
 func heal(amount: int) -> void:
 	if _dead:
@@ -121,7 +130,7 @@ func add_overheal(amount: int) -> void:
 func gain_xp(amount: int) -> void:
 	if _dead:
 		return
-	current_xp += amount
+	current_xp += roundi(amount * (1.0 + BlockCatalog.bonus(&"learning_rate")))
 	while current_xp >= xp_needed:
 		current_xp -= xp_needed
 		level_up()
@@ -149,7 +158,8 @@ func _process_regen(delta: float) -> void:
 		return  # Don't regen if already full, or dead
 	
 	# Calculate fractional HP gained this frame, accumulate until we have a whole HP
-	var hp_per_sec := max_health * (health_regen_percent_per_sec / 100.0)
+	var regen_percent := health_regen_percent_per_sec + BlockCatalog.bonus(&"data_cleaning")
+	var hp_per_sec := max_health * (regen_percent / 100.0)
 	_regen_accumulator += hp_per_sec * delta
 	
 	if _regen_accumulator >= 1.0:

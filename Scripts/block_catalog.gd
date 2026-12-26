@@ -1,5 +1,7 @@
 extends Node
 
+signal upgraded(id: StringName)  # a character upgrade gained a rank
+
 # Autoload. The single source of truth for every block (its editor layout/ports and
 # level-up card text) AND the run's progression economy: how many of each block the
 # player owns, the Number value cap, and the Big-O compute budget (loop-nest depth).
@@ -26,6 +28,7 @@ const GRANT_COMPLEXITY := &"upgrade_complexity"
 const GRANT_THREADS := &"upgrade_threads"
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
+const Upgrades := preload("res://Scripts/upgrades.gd")
 
 # Level-up bundles: which block to add when one can't work alone yet.
 const MAX_BUNDLE := 3               # most blocks on one card
@@ -47,6 +50,8 @@ const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_
 var _specs: Dictionary = {}      # StringName type -> spec Dictionary
 var _owned: Dictionary = {}      # StringName type -> count the player has earned
 
+var _ranks: Dictionary = {}      # character upgrade id -> rank
+
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
 var threads: int = 1             # how many branches one output may split into
@@ -59,6 +64,7 @@ func _ready() -> void:
 # Reset the economy for a fresh run: start with the default program's blocks only.
 func reset() -> void:
 	_owned.clear()
+	_ranks.clear()
 	_last_offer.clear()
 	_owned[&"find_nearest_enemy"] = 1
 	_owned[&"shoot_toward"] = 1
@@ -72,6 +78,10 @@ func get_spec(type: StringName) -> Dictionary:
 # Actions are the blocks that take time to run.
 func is_action(type: StringName) -> bool:
 	return get_spec(type).get("category", &"") == &"verb"
+
+# What the ranks of a character upgrade add up to.
+func bonus(id: StringName) -> float:
+	return _ranks.get(id, 0) * Upgrades.ALL[id]["step"]
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -112,6 +122,10 @@ func apply_grant(id: StringName) -> void:
 		return
 	if id == GRANT_THREADS:
 		threads += 1
+		return
+	if Upgrades.ALL.has(id):
+		_ranks[id] = _ranks.get(id, 0) + 1
+		upgraded.emit(id)
 		return
 	for part in String(id).split("+"):
 		var type := StringName(part)
@@ -158,6 +172,9 @@ func _usable_grants_by_topic() -> Dictionary:
 		grants.append([GRANT_COMPLEXITY])  # only useful with more loops than can be nested
 	if _count_actions([]) > threads:
 		grants.append([GRANT_THREADS])     # only useful with an action for the new thread
+	for id in Upgrades.ALL:
+		if _ranks.get(id, 0) < Upgrades.ALL[id]["max"]:
+			grants.append([id])
 	grants.shuffle()
 
 	var fresh := grants.filter(func(g: Array) -> bool: return not _last_offer.has(_grant_id(g)))
@@ -272,6 +289,13 @@ func _grant_card(grant: Array) -> Dictionary:
 		card["title"] = "Multithreading"
 		card["description"] = "Lets an output split into one more branch. Your weapon only waits for the slowest branch."
 		card["note"] = "Threads %d → %d" % [threads, threads + 1]
+		return card
+
+	if Upgrades.ALL.has(type):
+		var rank: int = _ranks.get(type, 0)
+		card["title"] = Upgrades.ALL[type]["title"]
+		card["description"] = Upgrades.ALL[type]["description"]
+		card["note"] = "Works by itself\nRank %d of %d" % [rank + 1, Upgrades.ALL[type]["max"]]
 		return card
 
 	card["title"] = _specs[type]["display_name"]
