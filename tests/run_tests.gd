@@ -58,6 +58,7 @@ func _run() -> void:
 		_test_continuing,
 		_test_algorithm_enemies,
 		_test_worst_case,
+		_test_algorithm_blocks,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -136,6 +137,10 @@ func _test_level_up_picks() -> void:
 func _test_offers_are_usable() -> void:
 	var problems := {}
 	var seen := {}
+	BlockCatalog.reset()
+	BlockCatalog.stage = 0
+	_check("later stages' blocks aren't offered in the first", BlockCatalog._usable_grants().any(func(g: Array) -> bool: return g.has(&"sort")), false)
+	BlockCatalog.stage = 99  # everything
 	for run in 60:
 		BlockCatalog.reset()
 		var last_ids: Array = []
@@ -1220,6 +1225,25 @@ func _test_worst_case() -> void:
 	await get_tree().create_timer(1.8).timeout
 	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
 	SceneManager.stage_index = 0
+
+func _test_algorithm_blocks() -> void:
+	# The strongest is hit hardest, so check the order through the damage.
+	await _action_scene(&"sort", [Vector2(100, 0), Vector2(200, 0), Vector2(300, 0)], [300, 100, 200])
+	_check("Sort hits harder up the order", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [300 - 15, 100 - 7, 200 - 11])
+
+	await _action_scene(&"binary_search", [Vector2(100, 0), Vector2(200, 0)], [100, 201])
+	_check("Binary Search halves the healthiest", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [100, 100])
+	enemies.get_child(1).is_boss = true
+	enemies.get_child(1).current_health = 1000
+	weapon.op_binary_search()
+	_check("Binary Search doesn't halve a boss", enemies.get_child(1).current_health, 1000 - 19)
+
+	await _action_scene(&"hash_table", [Vector2(400, 0)])
+	_check("Hash Table hits at once", _count_hurt(), 1)
+
+	# Three in a row lead to the far one; the fourth is off to the side.
+	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
+	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
 
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()

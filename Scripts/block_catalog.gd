@@ -198,6 +198,8 @@ func _same_blocks(a: Array, b: Array) -> bool:
 func _usable_grants() -> Array:
 	var grants: Array = []
 	for type in _specs:
+		if _specs[type].get("stage", 0) > stage:
+			continue
 		if type != &"on_fire_tick" and not _is_redundant(type):  # that hat is always present
 			var bundle := _bundle_for(type)
 			if not bundle.is_empty():
@@ -839,6 +841,41 @@ func _build_specs() -> Dictionary:
 			"display_name": "Regression Line",
 			"description": "Fires a beam along the line that best fits all nearby enemies.",
 			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+
+		# --- Algorithms: offered from the second stage on ---
+		&"sort": {
+			"display_name": "Sort",
+			"description": "Hits up to 5 nearby enemies from weakest to strongest. Each hit is harder than the last.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"binary_search": {
+			"display_name": "Binary Search",
+			"description": "Halves the health of the enemy with the most health. Bosses just take a strong hit.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"hash_table": {
+			"display_name": "Hash Table",
+			"description": "Hits an enemy instantly, wherever it is. Nothing can block it.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"shortest_path": {
+			"display_name": "Shortest Path",
+			"description": "Lightning takes the quickest route through the crowd to a far enemy, hitting everything on the way.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
 			],
