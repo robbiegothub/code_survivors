@@ -7,6 +7,7 @@ extends CanvasLayer
 func _init() -> void:
 	# Must process while paused so we can resume the game
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("pausing_overlay")
 
 func _ready() -> void:
 	visible = false
@@ -16,9 +17,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		# Don't open pause menu if level-up screen is already showing
-		var level_up := get_tree().current_scene.get_node_or_null("LevelUpScreen")
-		if level_up != null and level_up.visible:
+		# Don't open over the level-up screen or the block editor
+		if SceneManager.is_overlay_open(self):
 			return
 		toggle()
 
@@ -40,7 +40,6 @@ func _on_resume_pressed() -> void:
 	_resume()
 
 func _on_menu_pressed() -> void:
-	get_tree().paused = false  # Unpause before scene change, important!
 	SceneManager.go_to_menu()
 
 func _on_quit_pressed() -> void:

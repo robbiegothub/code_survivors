@@ -9,6 +9,7 @@ extends CharacterBody2D
 var current_health: int
 var _player: Node2D
 var _damage_timer: float = 0.0
+var _dead: bool = false
 
 func _ready() -> void:
 	current_health = max_health
@@ -39,11 +40,17 @@ func _physics_process(delta: float) -> void:
 				break
 
 func take_damage(amount: int) -> void:
+	if _dead:
+		return
 	current_health -= amount
 	if current_health <= 0:
 		die()
 
 func die() -> void:
+	# queue_free only takes effect at the end of the frame. Until then, make sure this
+	# enemy can't be killed (and rewarded) again or be picked up by sensors and areas.
+	_dead = true
+	remove_from_group("enemies")
 	if _player != null:
 		if _player.has_method("gain_xp"):
 			_player.gain_xp(xp_value)

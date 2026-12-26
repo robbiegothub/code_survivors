@@ -1,0 +1,181 @@
+extends Node
+
+# Headless regression tests. Run from the project folder with:
+#   godot --headless --path . res://tests/run_tests.tscn
+# The exit code is the number of failed checks.
+
+const MAIN := "res://Scenes/Main.tscn"
+const ENEMY := preload("res://Scenes/enemy.tscn")
+const LETHAL := 9999
+
+var main: Node
+var player: Node2D
+var weapon: WeaponController
+var enemies: Node
+var projectiles: Node
+var level_up: CanvasLayer
+var editor: CanvasLayer
+var pause_menu: CanvasLayer
+var _failures := 0
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	# Step out of the current-scene slot so tests can change scenes without freeing us.
+	get_tree().current_scene = null
+	await _test_kills()
+	await _test_level_up_picks()
+	await _test_while_cap()
+	await _test_overlays()
+	await _test_death()
+	print("%d check(s) failed" % _failures)
+	get_tree().quit(_failures)
+
+func _check(what: String, actual: Variant, expected: Variant) -> void:
+	var ok: bool = actual == expected
+	if not ok:
+		_failures += 1
+	print("%s  %s%s" % ["PASS" if ok else "FAIL", what, "" if ok else " (got %s, expected %s)" % [actual, expected]])
+
+# === Tests ===
+
+func _test_kills() -> void:
+	await _fresh_run()
+	_spawn(Vector2(200, 0)).take_damage(LETHAL)
+	_check("a plain kill counts once", player.kill_count, 1)
+
+	await _fresh_run()
+	_use_kill_blast_program()
+	_spawn(Vector2(200, 0)).take_damage(LETHAL)
+	_check("On Kill -> Damage Area doesn't re-kill the dead enemy", player.kill_count, 1)
+	_check("one kill gives one enemy's XP", player.current_xp, 4)
+
+	# The chain reaction the block is meant for still has to work.
+	await _fresh_run()
+	_use_kill_blast_program()
+	var first := _spawn(Vector2(200, 0))
+	_spawn(Vector2(210, 0)).current_health = 1
+	first.take_damage(LETHAL)
+	_check("On Kill -> Damage Area still kills a neighbour", player.kill_count, 2)
+
+func _test_level_up_picks() -> void:
+	await _fresh_run()
+	for i in 8:  # 8 kills x 4 XP = 32 XP = two levels
+		_spawn(Vector2(200, i * 40)).take_damage(LETHAL)
+	_check("8 kills in a frame gain two levels", player.current_level, 3)
+	var picks := 0
+	while level_up.visible and picks < 10:
+		level_up._on_choice_pressed(&"repeat")
+		picks += 1
+	_check("each level gives a pick", picks, 2)
+	_check("each pick is granted", BlockCatalog.get_owned(&"repeat"), 2)
+	_check("the editor opens after the last pick", editor.visible and get_tree().paused, true)
+
+func _test_while_cap() -> void:
+	await _fresh_run()
+	_spawn(Vector2(200, 0))
+	_spawn(Vector2(-200, 0))
+	_use_program({
+		&"hat": &"on_fire_tick", &"loop": &"while", &"gt": &"greater_than", &"count": &"enemy_count",
+		&"one": &"number", &"shoot": &"shoot_toward", &"near": &"find_nearest_enemy",
+	}, [
+		[&"hat", &"next", &"loop", &"exec"], [&"gt", &"result", &"loop", &"cond"],
+		[&"count", &"count", &"gt", &"a"], [&"one", &"value", &"gt", &"b"],
+		[&"loop", &"body", &"shoot", &"exec"], [&"near", &"enemy", &"shoot", &"target"],
+	])
+	weapon.execute()
+	_check("While stops at the Number cap", projectiles.get_child_count(), BlockCatalog.number_cap)
+
+func _test_overlays() -> void:
+	await _fresh_run()
+	await _press(KEY_ESCAPE)
+	_check("Esc pauses", pause_menu.visible and get_tree().paused, true)
+	await _press(KEY_B)
+	_check("B does nothing over the pause menu", editor.visible, false)
+	await _press(KEY_ESCAPE)
+	_check("Esc resumes", pause_menu.visible or get_tree().paused, false)
+
+	await _press(KEY_B)
+	_check("B opens the editor", editor.visible and get_tree().paused, true)
+	await _press(KEY_ESCAPE)
+	_check("Esc does nothing over the editor", pause_menu.visible, false)
+	await _press(KEY_B)
+	_check("B closes the editor", editor.visible or get_tree().paused, false)
+
+	await _fresh_run()
+	player.gain_xp(10)
+	await _press(KEY_B)
+	await _press(KEY_B)
+	_check("B can't unpause the level-up screen", level_up.visible and get_tree().paused, true)
+
+func _test_death() -> void:
+	await _fresh_run()
+	player.take_damage(LETHAL)
+	player.gain_xp(10)
+	player.add_overheal(50)
+	_check("no level-up after death", player.current_level, 1)
+	_check("no healing after death", player.current_health, 0)
+	# Whatever paused the game while dying, the menu must come up running.
+	get_tree().paused = true
+	await get_tree().create_timer(1.3).timeout
+	_check("death returns to the menu", get_tree().current_scene.name, &"MainMenu")
+	_check("the menu isn't paused", get_tree().paused, false)
+
+# === Helpers ===
+
+# Load a new run with spawning and auto-fire off, so only the test makes things happen.
+func _fresh_run() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN)
+	for i in 3:
+		await get_tree().process_frame
+	main = get_tree().current_scene
+	player = main.get_node("Player")
+	weapon = player.get_node("WeaponController")
+	enemies = main.get_node("Enemies")
+	projectiles = main.get_node("Projectiles")
+	level_up = main.get_node("LevelUpScreen")
+	editor = main.get_node("BlockEditor")
+	pause_menu = main.get_node("PauseMenu")
+	main.get_node("Spawner").set_process(false)
+	weapon.set_process(false)
+	for leftover in enemies.get_children() + projectiles.get_children():
+		leftover.free()
+
+func _spawn(offset: Vector2) -> Node2D:
+	var enemy := ENEMY.instantiate()
+	enemy.position = player.global_position + offset
+	enemies.add_child(enemy)
+	return enemy
+
+# blocks: id -> type. wires: [from_node, from_port, to_node, to_port]. Numbers are 1.
+func _use_program(blocks: Dictionary, wires: Array) -> void:
+	var program := WeaponProgram.new()
+	for id in blocks:
+		program.add_node(BlockNode.new(id, blocks[id], {"value": 1} if blocks[id] == &"number" else {}))
+	for w in wires:
+		program.connect_ports(w[0], w[1], w[2], w[3])
+	weapon.set_program(program)
+
+# On Kill -> Damage Area around the nearest enemy.
+func _use_kill_blast_program() -> void:
+	_use_program({
+		&"hat": &"on_kill", &"blast": &"damage_area", &"pos": &"enemy_position",
+		&"near": &"find_nearest_enemy", &"one": &"number",
+	}, [
+		[&"hat", &"next", &"blast", &"exec"], [&"pos", &"pos", &"blast", &"center"],
+		[&"near", &"enemy", &"pos", &"of"], [&"one", &"value", &"blast", &"radius"],
+	])
+
+func _press(keycode: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = down
+		get_viewport().push_input(event)
+	await get_tree().process_frame

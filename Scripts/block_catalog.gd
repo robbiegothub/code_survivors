@@ -213,7 +213,7 @@ func _build_specs() -> Dictionary:
 		},
 		&"while": {
 			"display_name": "While",
-			"description": "Repeats the body while the condition is true. Costs compute budget like a loop.",
+			"description": "Repeats the body while the condition is true, up to your Number cap. Costs compute budget like a loop.",
 			"category": &"control", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },

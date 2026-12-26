@@ -32,6 +32,7 @@ var _id_counter := 0
 func _init() -> void:
 	# Process (and accept input) even while the game is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("pausing_overlay")
 
 func _ready() -> void:
 	_build_ui()
@@ -44,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_block_editor"):
 		if visible:
 			_close()
-		else:
+		elif not SceneManager.is_overlay_open(self):
 			open()
 		get_viewport().set_input_as_handled()
 

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://ykjr42bnvism" path="res://Assets/sprites/Characters/Tiles/tile_0110.png" id="1_hghv2"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1f0kj"]
-size = Vector2(28, 28)
+size = Vector2(29, 30)
 
 [node name="Enemy" type="CharacterBody2D" unique_id=1475045325 groups=["enemies"]]
 collision_layer = 2

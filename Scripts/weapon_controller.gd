@@ -89,6 +89,7 @@ func _run_event(event_type: StringName) -> void:
 	_damage_mult = 1.0
 	_pierce = 0
 	_interpreter.max_loop_depth = BlockCatalog.max_loop_depth()
+	_interpreter.max_while_iterations = BlockCatalog.number_cap
 	_interpreter.run(event_type)
 
 # The starting program, hand-built in code. It reproduces the original behavior:
