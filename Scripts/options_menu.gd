@@ -111,7 +111,9 @@ func _build_accessibility(tab: VBoxContainer) -> void:
 		"tritanopia": "Blue (tritanopia)" }, "Shifts colors that are hard to tell apart.")
 	_add_slider(tab, "color_filter_strength", "Color shift strength")
 	_refreshers.append(func() -> void:
-		inputs["color_filter_strength"].editable = Settings.color_filter != "off")
+		var strength: HSlider = inputs["color_filter_strength"]
+		strength.editable = Settings.color_filter != "off"
+		strength.get_parent().modulate.a = 1.0 if strength.editable else 0.5)  # Godot leaves it looking usable
 	_add_color_samples(tab)
 	_add_list(tab, "text_size", "Text size", { 100: "Normal", 115: "Large", 130: "Larger" })
 	_add_switch(tab, "reduce_flashing", "Reduce flashing", "Fainter attacks, and nothing flickers.")
