@@ -3,12 +3,24 @@ extends RefCounted
 # Every stage, in the order they're played. The boss arrives when the goal is met:
 #   time: seconds survived    kills: enemies defeated    levels: levels gained
 # Goals count from the start of the stage, so they work for runs carried into it too.
+#
+# enemies: what joins the basic enemy. `from` is seconds into the stage, `share` is how
+# much of the crowd it makes up, and `pair` sends two from opposite sides. The hint is
+# shown the first time one appears.
 
 const ALL := [
 	{
 		"title": "Coding",
 		"goal": "time",
 		"amount": 600,
+		"enemies": [
+			{ "name": "Fork Bomb", "scene": "res://Scenes/fork_bomb.tscn", "from": 90, "share": 0.15,
+				"hint": "A program that keeps making copies of itself." },
+			{ "name": "Race Condition", "scene": "res://Scenes/race_condition.tscn", "from": 210, "share": 0.1, "pair": true,
+				"hint": "Two tasks rush for the same thing. Who gets there first?" },
+			{ "name": "Firewall", "scene": "res://Scenes/firewall.tscn", "from": 330, "share": 0.08,
+				"hint": "It blocks traffic from the front. Go around!" },
+		],
 		"boss": {
 			"name": "Infinite Loop",
 			"hint": "It never stops by itself.",

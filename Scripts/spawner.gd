@@ -1,5 +1,7 @@
 extends Node
 
+signal new_kind_arrived(kind: Dictionary)
+
 # Sends in enemies. How many and how tough depends only on how long the stage has been
 # running, never on the player's level, so a stage is the same challenge whether the
 # player carried a run into it or started there. Leveling up is purely a reward.
@@ -18,6 +20,8 @@ const EDGE_MARGIN := 50.0      # how far outside the screen enemies appear
 const LEFT_BEHIND := 1.6       # beyond this many half-screens, an enemy comes back in at the edge
 
 var stage_time: float = 0.0
+var kinds: Array = []          # what joins the basic enemy; see stages.gd
+var _kinds_seen := {}
 var crowd: float = 1.0         # share of the usual number of enemies to send
 var _due: float = 1.0          # enemies owed; one is sent for each whole number
 var _player: Node2D
@@ -46,8 +50,31 @@ func spawns_per_second() -> float:
 	return lerpf(spawns_per_second_start, spawns_per_second_end, progress()) * crowd
 
 func _spawn_enemy() -> void:
-	var enemy := enemy_scene.instantiate()
-	enemy.position = edge_position()
+	var kind := _pick_kind()
+	if kind.is_empty():
+		_add_enemy(enemy_scene, edge_position())
+		return
+	var at := edge_position()
+	_add_enemy(load(kind["scene"]), at)
+	if kind.get("pair", false):
+		_add_enemy(load(kind["scene"]), 2.0 * _player.global_position - at)
+	if not _kinds_seen.has(kind["name"]):
+		_kinds_seen[kind["name"]] = true
+		new_kind_arrived.emit(kind)
+
+# One of `kinds` that has joined by now, or {} for the basic enemy.
+func _pick_kind() -> Dictionary:
+	var roll := randf()
+	for kind in kinds:
+		if stage_time >= kind["from"]:
+			roll -= kind["share"]
+			if roll < 0.0:
+				return kind
+	return {}
+
+func _add_enemy(scene: PackedScene, at: Vector2) -> void:
+	var enemy := scene.instantiate()
+	enemy.position = at
 	enemy.max_health = int(enemy.max_health * lerpf(1.0, health_multiplier_end, progress()))
 	enemy.speed *= lerpf(1.0, speed_multiplier_end, progress())
 	_enemies_container.add_child(enemy)

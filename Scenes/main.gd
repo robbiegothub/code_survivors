@@ -28,6 +28,8 @@ func _ready() -> void:
 
 	player.died.connect(_end_run.bind(false, player))
 	stage.cleared.connect(_end_run.bind(true, player))
+	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
+		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
 	stage.boss_warning.connect(func() -> void:
 		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))
 	stage.boss_arrived.connect(func(boss: Node2D) -> void:

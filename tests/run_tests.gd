@@ -50,6 +50,7 @@ func _run() -> void:
 		_test_enemies_dont_latch,
 		_test_pacing,
 		_test_stage,
+		_test_new_enemies,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -539,6 +540,7 @@ func _test_pacing() -> void:
 	var spawner := main.get_node("Spawner")
 	_check("each level needs 10 more XP", [player.xp_needed, _xp_after_level_up(), _xp_after_level_up()], [10, 20, 30])
 
+	spawner.kinds = []
 	var opening := _spawn_wave(spawner, 0.0)
 	for i in 30:
 		player.level_up()
@@ -921,10 +923,72 @@ func _test_stage() -> void:
 		_check_centred("%s: end screen" % size, main.end_screen.content)
 		for part in [main.hud.boss_bar, main.hud.banner]:
 			part.visible = true
+			main.hud._banner_left = 5.0
 			await get_tree().process_frame
 			_check("%s: %s is on screen, top centre" % [size, part.name], _on_screen(part)
 				and absf(part.get_global_rect().get_center().x - get_viewport().get_visible_rect().get_center().x) <= 1.0, true)
 	await _resize(WINDOW_SIZES[0])
+
+func _test_new_enemies() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	var spawner := main.get_node("Spawner")
+	var kinds: Array = main.stage.data["enemies"]
+	_check("every kind has a scene, a hint and leaves room for the basic enemy", [
+		kinds.all(func(k: Dictionary) -> bool: return ResourceLoader.exists(k["scene"]) and k["hint"] != ""),
+		kinds.reduce(func(sum: float, k: Dictionary) -> float: return sum + k["share"], 0.0) < 0.6], [true, true])
+	for i in 100:
+		spawner._spawn_enemy()
+	_check("new kinds wait for their time", enemies.get_children().all(func(e: Node) -> bool: return e.scene_file_path == ENEMY.resource_path), true)
+	spawner.stage_time = 500.0  # before the boss
+	for i in 200:
+		spawner._spawn_enemy()
+	for kind in kinds:
+		_check("%s joins in" % kind["name"], enemies.get_children().any(func(e: Node) -> bool: return e.scene_file_path == kind["scene"]), true)
+	await get_tree().process_frame
+	_check("a new kind is introduced", [main.hud.banner.visible, main.hud.banner.get_node("Title").text.begins_with("New: ")], [true, true])
+
+	_clear_enemies()
+	spawner.kinds = kinds.filter(func(k: Dictionary) -> bool: return k.has("pair")).map(func(k: Dictionary) -> Dictionary: return k.merged({ "share": 1.0 }, true))
+	spawner._spawn_enemy()
+	var pair := _enemy_positions()
+	_check("Race Conditions come in pairs from opposite sides", [pair.size(), pair[0].is_equal_approx(-pair[1])], [2, true])
+
+	# 1 -> 2 -> 4, then it ends.
+	_clear_enemies()
+	_add_enemy_scene("res://Scenes/fork_bomb.tscn", Vector2(300, 0))
+	var counts: Array = []
+	for i in 3:
+		for enemy in enemies.get_children():
+			enemy.take_damage(LETHAL)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		counts.append(enemies.get_child_count())
+	_check("a Fork Bomb splits twice", counts, [2, 4, 0])
+	_check("every copy counts as a kill", player.kill_count, 7)
+	level_up.visible = false
+	get_tree().paused = false
+
+	# Shots along each side of a Firewall that faces the player, to its left.
+	for shot in [["front", Vector2.RIGHT, false], ["back", Vector2.LEFT, true], ["side", Vector2.UP, true]]:
+		_clear_enemies()
+		var wall := _add_enemy_scene("res://Scenes/firewall.tscn", Vector2(300, 0))
+		var arrow := weapon.spawn_shot(Vector2(300, 0) - shot[1] * 30.0, shot[1], 13)
+		arrow._on_body_entered(wall)
+		_check("Firewall: a shot from the %s %s" % [shot[0], "hurts" if shot[2] else "is blocked"], wall.current_health < wall.max_health, shot[2])
+	var wall := enemies.get_child(0)
+	wall.current_health = wall.max_health
+	weapon.explode(wall.global_position, 50.0, 13)
+	_check("Firewall: explosions get through", wall.current_health < wall.max_health, true)
+	player.global_position = Vector2(300, -400)
+	await _physics(10)
+	_check("Firewall: turns slowly", absf(wall.facing.angle_to(Vector2.LEFT)) < 0.3 and wall.facing != Vector2.LEFT, true)
+
+func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
+	var enemy: Node2D = load(path).instantiate()
+	enemy.position = at
+	enemies.add_child(enemy)
+	return enemy
 
 func _end_text() -> String:
 	return "\n".join(main.end_screen.content.get_children().map(func(c: Control) -> String: return c.text))

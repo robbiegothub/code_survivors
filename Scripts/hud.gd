@@ -16,6 +16,7 @@ const BANNER_SECONDS := 4.0
 
 var _player: Node2D
 var _boss: Node2D
+var _banner_left := 0.0
 
 func _init() -> void:
 	# Keep the bars on the player if the window is resized while paused.
@@ -37,7 +38,11 @@ func _ready() -> void:
 
 
 # Hang the bars under wherever the player is drawn, whatever the window size or camera.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Stops with the game, so opening the editor doesn't use the message up.
+	if not get_tree().paused:
+		_banner_left -= delta
+		banner.visible = _banner_left > 0.0
 	if _player == null:
 		return
 	var player_pos := _player.get_global_transform_with_canvas().origin
@@ -69,8 +74,7 @@ func show_banner(title: String, hint: String) -> void:
 	banner.get_node("Title").text = title
 	banner.get_node("Hint").text = hint
 	banner.visible = true
-	# Pauses with the game, so opening the editor doesn't use the warning up.
-	get_tree().create_timer(BANNER_SECONDS, false).timeout.connect(func() -> void: banner.visible = false)
+	_banner_left = BANNER_SECONDS
 
 func show_boss(boss: Node2D, boss_name: String) -> void:
 	_boss = boss

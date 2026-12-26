@@ -56,6 +56,10 @@ func _physics_process(delta: float) -> void:
 				_damage_timer = damage_cooldown
 				break
 
+# Whether a shot flying in this direction bounces off.
+func blocks_shot(_direction: Vector2) -> bool:
+	return false
+
 func take_damage(amount: int) -> void:
 	if _dead:
 		return

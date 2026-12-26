@@ -27,6 +27,7 @@ var _level_at_start := 1
 func _ready() -> void:
 	_kills_at_start = _player.kill_count
 	_level_at_start = _player.current_level
+	_spawner.kinds = data["enemies"]
 
 func _process(delta: float) -> void:
 	match state:

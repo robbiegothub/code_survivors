@@ -36,6 +36,9 @@ func _on_body_entered(body: Node) -> void:
 		if _hit.has(body):
 			return  # already pierced this one
 		_hit[body] = true
+		if body.blocks_shot(direction):
+			queue_free()
+			return
 		body.take_damage(damage)
 		if splits > 0:
 			_split()

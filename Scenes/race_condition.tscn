@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/race_condition.gd" id="2"]
+
+[node name="RaceCondition" instance=ExtResource("1")]
+script = ExtResource("2")
+speed = 210.0
+max_health = 16
+contact_damage = 8
+xp_value = 4
+
+[node name="Sprite2D" parent="." index="0"]
+visible = false
