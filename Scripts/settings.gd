@@ -10,6 +10,7 @@ const CHOICES := {
 	"fullscreen": [false, true],
 	"vsync": [true, false],
 	"max_fps": [30, 60, 120, 144, 240, 0],  # 0 is unlimited
+	"pause_in_background": [false, true],
 	"color_filter": ["off", "protanopia", "deuteranopia", "tritanopia"],
 	"text_size": [100, 115, 130],  # percent
 	"reduce_flashing": [false, true],
@@ -28,6 +29,7 @@ var effects_volume := 100
 var fullscreen := false
 var vsync := true
 var max_fps := 0
+var pause_in_background := false
 var color_filter := "off"
 var color_filter_strength := 100
 var text_size := 100

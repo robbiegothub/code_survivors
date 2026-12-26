@@ -101,6 +101,7 @@ func _build_display(tab: VBoxContainer) -> void:
 	_add_list(tab, "max_fps", "Frame rate limit",
 		{ 30: "30", 60: "60", 120: "120", 144: "144", 240: "240", 0: "No limit" },
 		"A lower limit uses less power.")
+	_add_switch(tab, "pause_in_background", "Pause in the background", "Pauses when you switch to another window.")
 
 func _build_accessibility(tab: VBoxContainer) -> void:
 	_add_list(tab, "color_filter", "Color blindness", {

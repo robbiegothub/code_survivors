@@ -890,6 +890,7 @@ func _test_saved_options() -> void:
 		"color_filter": "tritanopia", "color_filter_strength": 60,
 		"text_size": 115,
 		"reduce_flashing": true,
+		"pause_in_background": true,
 	}
 	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
 	for option in different:
@@ -1035,6 +1036,17 @@ func _test_options_from_pause() -> void:
 	_check("pausing afterwards shows the pause menu, not the options", [pause_menu.visible, is_instance_valid(options)], [true, false])
 	pause_menu.toggle()
 
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("switching windows doesn't pause by default", pause_menu.visible, false)
+	Settings.change("pause_in_background", true)
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("switching windows pauses if asked to", [pause_menu.visible, get_tree().paused], [true, true])
+	pause_menu.toggle()
+	editor.open()
+	pause_menu.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("but not over the editor", pause_menu.visible, false)
+	editor._close()
+	Settings.reset()
 
 func _test_color_filter() -> void:
 	_check("no color filter by default", Settings._filter_layer.visible, false)
