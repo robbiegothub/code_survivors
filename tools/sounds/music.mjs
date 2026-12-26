@@ -336,6 +336,12 @@ const CHORDS = {
   Dm: "A3 D4 F4 A4",
   Bb: "A#3 D4 F4 G4",
   E7: "G#3 B3 D4 E4",
+  WideAm: "A3 E4 C5 G5",
+  WideF: "A3 F4 C5 G5",
+  WideC: "G3 E4 C5 G5",
+  WideG: "G3 D4 B4 G5",
+  WideDm: "A3 F4 C5 A5",
+  WideE: "G#3 E4 B4 G#5",
 };
 
 const barsOf = (text) => text.replaceAll("|", " ").trim().split(/\s+/);
@@ -661,6 +667,53 @@ const WORST_PRESSING = barsOf(WORST_CHORDS).flatMap((name, bar) => CHORDS[name].
 const WORST_CLIMB = melody(4, "A4 | - | C5 | - | C5 | - | D5 | - | E5 | - | F5 | - | A5 | - | G#5 | -");
 const WORST_BOOM = drums("x............... ................ ".repeat(8));
 
+// ---------------------------------------------------------------- Score: the singular matrix
+
+// The third boss is a matrix that tries to squash the plane onto a line. Its layers fade in
+// as the player pulls its two arrows apart, so here more music means the player is winning.
+
+// One dimension: a single line that mostly steps to the next note and back. Everything that
+// plays it does so in octaves at exactly the same time, so there is never a chord.
+const SINGULAR_LINE = melody(0.5, `
+  A1! A1 A1 A1! A1 A1 B1! A1 | A1! A1 A1 A1! A1 A1 G1! A1
+  | F1! F1 F1 F1! F1 F1 G1! F1 | F1! F1 F1 F1! F1 F1 E1! F1
+  | C2! C2 C2 C2! C2 C2 D2! C2 | C2! C2 C2 C2! C2 C2 B1! C2
+  | G1! G1 G1 G1! G1 G1 A1! G1 | G1! G1 G1 G1! G1 G1 F1! G1
+  | A1! A1 A1 A1! A1 A1 B1! A1 | A1! A1 A1 A1! A1 A1 G1! A1
+  | D2! D2 D2 D2! D2 D2 E2! D2 | D2! D2 D2 D2! D2 D2 C2! D2
+  | F1! F1 F1 F1! F1 F1 G1! F1 | F1! F1 F1 F1! F1 F1 E1! F1
+  | E1! E1 E1 E1! E1 E1 F1! E1 | E1! E1 E1 E1! E1 F1 G#1! B1`);
+const inOctave = (notes, up) => notes.map((one) => ({ ...one, note: octaves(one.note, up) }));
+
+// Two dimensions: a second voice with its own shape and rhythm. Two different notes at
+// once make harmony, so this is where the first chords are heard.
+const SINGULAR_VOICE = melody(0.5, `
+  C4! - E4 - - - D4 - | E4 - G4 - - - D5 - | A4! - - - C5 - D5 - | C5 - A4 - F4 - G4 -
+  | E4! - - - G4 - A4 - | G4 - E4 - C5 - D5 - | B4! - - - D5 - E5 - | D5 - B4 - G4 - A4 -
+  | C5! - - - A4 - D5 - | E5 - C5 - - - D5 - | A4! - - - F4 - G4 - | A4 - D5 - - - E5 -
+  | C5! - A4 - - - D5 - | A4 - C5 - A4 - G4 - | G#4! - - - B4 - D5 - | E5 - B4 - D5 - B4 -`);
+
+// The whole plane: chords spread over two octaves, and the hero's motif high above them.
+const SINGULAR_CHORDS = "WideAm WideAm WideF WideF | WideC WideC WideG WideG | WideAm WideAm WideDm WideDm | WideF WideF WideE WideE";
+const SINGULAR_MOTIF = melody(0.25, `
+  A5 - - E6! - - D6 - B5 - C6! - - - - - | - - - - . . . . G5 - - - A5 - - -
+  | A5 - - - - - C6! - - - - - G5 - - - | A5 - - - - - - - . . . . . . . .
+  | E5 - - B5! - - A5 - F5 - G5! - - - - - | - - - - . . . . C6 - - - D6 - - -
+  | B5 - - D6! - - C6 - A5 - B5! - - - - - | - - - - . . . . D6 - - - B5 - - -
+  | A5 - - E6! - - D6 - B5 - C6! - - - - - | - - - - E6! - - - - - D6 - C6 - - -
+  | D5 - - A5! - - G5 - E5 - F5! - - - - - | - - - - . . . . A5 - - - D6 - - -
+  | C6! - - - - - A5 - - - G5 - - - - - | A5 - - C6 - - E6! - - - - - - - . .
+  | D6! - - - B5 - - - G#5 - - - - - . . | . . . . B5 - - - D6! - - - B5 - - -`);
+const SINGULAR_ARPEGGIO = arpeggio(SINGULAR_CHORDS, Array.from({ length: 16 }, (_, bar) =>
+  (bar % 2 ? "1.231.231.231.32" : "0.123.123.123.12")), 0);
+const SINGULAR_KICK = drums(`
+  x.....x.x..o.... x.....x.x.....o. x.....x.x..o.... x.....x.x..o..o.
+  x.....x.x..o.... x.....x.x.....o. x.....x.x..o.... x.....x.x.o.....`.repeat(2));
+const SINGULAR_SPACEBAR = drums(`
+  ....x.......x... ....x.......x..o ....x.......x... ....x..o....x...
+  ....x.......x... ....x.......x..o ....x.......x... ....x.......x.oo`.repeat(2));
+const SINGULAR_KEYS = drums("o.xoo.xoo.xoo.xo ".repeat(7) + "o.xoo.xoo.xo.... " + "o.xoo.xoo.xoo.xo ".repeat(7) + "o.xoo.xoo.......");
+
 // ---------------------------------------------------------------- Score: the other directions
 
 // Menu: a soft piano in a large, empty room.
@@ -833,6 +886,36 @@ const TRACKS = {
       { name: "boom", play: strike, sound: BOOM, notes: WORST_BOOM, level: 0.13, room: 0.2 },
     ],
   },
+  singular_line: {
+    beats: 64,
+    parts: [
+      { name: "low", play: synth, sound: { ...DRIVEN_BASS, sweep: 700 }, notes: SINGULAR_LINE, level: 0.54, exact: true },
+      { name: "middle", play: string, sound: { ...MUTED_STRING, pick: 0.07 }, notes: inOctave(SINGULAR_LINE, 1), level: 0.26, exact: true },
+      { name: "high", play: synth, sound: PULSE, notes: inOctave(SINGULAR_LINE, 2), level: 0.24, exact: true },
+      { name: "contact", play: strike, sound: KEY_DOWN, notes: SINGULAR_LINE, level: 0.07, exact: true },
+    ],
+  },
+  singular_plane: {
+    beats: 64,
+    parts: [
+      { name: "voice", play: synth, sound: { ...SINGING, attack: 0.02, cutoff: 1100, sweep: 900 }, notes: SINGULAR_VOICE, level: 0.22, room: 0.45, echo: 0.25 },
+      { name: "string", play: string, sound: OPEN_STRING, notes: SINGULAR_VOICE, level: 0.17, room: 0.4, echo: 0.3 },
+      { name: "shine", play: bell, sound: GLASS, notes: inOctave(SINGULAR_VOICE, 1), level: 0.05, room: 0.6, echo: 0.3 },
+    ],
+  },
+  singular_open: {
+    beats: 64,
+    kicks: SINGULAR_KICK,
+    parts: [
+      { name: "motif", play: bell, sound: WARM_BELL, notes: SINGULAR_MOTIF, level: 0.115, room: 0.45, echo: 0.3 },
+      { name: "body", play: synth, sound: SINGING, notes: SINGULAR_MOTIF, level: 0.1, room: 0.4, echo: 0.2 },
+      { name: "chords", play: synth, sound: { ...PAD, attack: 0.1, cutoff: 900, swell: 900 }, notes: pads(SINGULAR_CHORDS), level: 0.12, room: 0.5, dip: 0.45, cutBelow: 260 },
+      { name: "arpeggio", play: synth, sound: PLUCK, notes: SINGULAR_ARPEGGIO, level: 0.12, room: 0.25, echo: 0.2, dip: 0.3 },
+      { name: "kick", play: strike, sound: KICK, notes: SINGULAR_KICK, level: 0.19 },
+      { name: "spacebar", play: strike, sound: SPACEBAR, notes: SINGULAR_SPACEBAR, level: 0.2, room: 0.25 },
+      { name: "keys", play: strike, sound: KEY_DOWN, notes: SINGULAR_KEYS, level: 0.13, room: 0.1 },
+    ],
+  },
   stage_alt: {
     beats: 64,
     kicks: CLOCKWORK_KICK,
@@ -867,7 +950,7 @@ const TRACKS = {
 function renderPart(part, beats, seed) {
   const samples = new Float64Array(samplesIn(beats));
   const chance = random(seed);
-  const lateness = part.play === strike ? 0.003 : 0.007;
+  const lateness = part.exact ? 0 : part.play === strike ? 0.003 : 0.007;
   for (const { beat, beats: length, note, level } of part.notes) {
     const start = samplesIn(beat) + Math.round((chance() - 0.3) * lateness * RATE);
     part.play(samples, start, length * BEAT, note, level * (0.88 + 0.24 * chance()), part.sound, chance);
@@ -934,6 +1017,7 @@ const SETS = [
   { names: ["boss"], loudness: -18 },
   { names: ["boss_broken"], loudness: -18 },
   { names: ["worst_case_base", "worst_case_more", "worst_case_most"], loudness: -18 },
+  { names: ["singular_line", "singular_plane", "singular_open"], loudness: -18 },
   { names: ["stage_alt"], loudness: -20 },
   { names: ["menu_alt"], loudness: -22 },
 ];
@@ -948,6 +1032,9 @@ const ABOUT = {
   worst_case_base: "The second boss with a small crowd: a heartbeat, a few plucks and a lot of space. The hero's motif struggles back, from two notes to all five.",
   worst_case_more: "Added as the crowd grows. The work piles up: copies of one small pattern each start later than the last, over key presses that count one, two, three, four.",
   worst_case_most: "Added when the crowd is large. Heavy and crowded: the bars of each phrase hold 1, 4, 9 and then 16 hits, the way the work of a slow algorithm grows.",
+  singular_line: "The third boss with its arrows lined up: one dry line in unison and octaves, with no harmony at all. Flat and relentless.",
+  singular_plane: "Added when the arrows come apart. A second voice moves on its own path above the line, and the first harmony appears.",
+  singular_open: "Added when the arrows are wide apart: spread chords, driving percussion and the hero's motif high in the open. Time to attack.",
   stage_alt: "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
   menu_alt: "A quieter menu: a soft piano in a large, empty room, playing the same motif slowly with no beat at all.",
 };

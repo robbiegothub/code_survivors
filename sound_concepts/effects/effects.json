@@ -645,5 +645,135 @@
     "brightnessHz": 523,
     "offset": 0,
     "endsAt": 0
+  },
+  {
+    "name": "projection",
+    "about": "Scattered hiss and tones flatten into one pure note",
+    "seconds": 0.338,
+    "peakDb": -13.1,
+    "rmsDb": -22,
+    "brightnessHz": 645,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "transform",
+    "about": "Row of tiny switches flips over as one",
+    "seconds": 0.276,
+    "peakDb": -10.9,
+    "rmsDb": -22,
+    "brightnessHz": 573,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "scale",
+    "about": "Small tone answered by itself, an octave higher and bigger",
+    "seconds": 0.269,
+    "peakDb": -12,
+    "rmsDb": -22,
+    "brightnessHz": 424,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "puzzle_a",
+    "about": "Calm round plucked note",
+    "seconds": 0.35,
+    "peakDb": -11.8,
+    "rmsDb": -20,
+    "brightnessHz": 443,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "puzzle_b",
+    "about": "Calm glassy bowed note, a fifth higher",
+    "seconds": 0.35,
+    "peakDb": -13.5,
+    "rmsDb": -20,
+    "brightnessHz": 829,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "puzzle_solve",
+    "about": "Both arrow notes, then together, opening into a chord",
+    "seconds": 1.4,
+    "peakDb": -5.5,
+    "rmsDb": -16,
+    "brightnessHz": 546,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "puzzle_open",
+    "about": "Rows of soft lamps light up and keep glowing",
+    "seconds": 0.9,
+    "peakDb": -10,
+    "rmsDb": -18,
+    "brightnessHz": 537,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "arrow_new",
+    "about": "Curious glassy call that ends like a question",
+    "seconds": 0.8,
+    "peakDb": -12.7,
+    "rmsDb": -18,
+    "brightnessHz": 838,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "arrow_take",
+    "about": "Key snap, glassy note swings and settles",
+    "seconds": 0.5,
+    "peakDb": -12.4,
+    "rmsDb": -19,
+    "brightnessHz": 636,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "double_up",
+    "about": "One soft buzz comes back doubled and heavier",
+    "seconds": 0.3,
+    "peakDb": -14.1,
+    "rmsDb": -25,
+    "brightnessHz": 430,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "charge",
+    "about": "Low engine rush climbing steadily in one line",
+    "seconds": 0.5,
+    "peakDb": -17.3,
+    "rmsDb": -25,
+    "brightnessHz": 344,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "squash_warn",
+    "about": "Wide buzzing cluster squeezed tighter towards one pitch",
+    "seconds": 1.4,
+    "peakDb": -8,
+    "rmsDb": -17,
+    "brightnessHz": 516,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "squash",
+    "about": "Huge dry slam crushed into one flat note",
+    "seconds": 0.9,
+    "peakDb": -5,
+    "rmsDb": -14,
+    "brightnessHz": 239,
+    "offset": 0,
+    "endsAt": 0
   }
 ]
