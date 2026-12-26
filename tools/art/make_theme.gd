@@ -15,6 +15,7 @@ func _init() -> void:
 	_buttons()
 	_popups()
 	_fields()
+	_options()
 	_graph()
 	print("theme: ", error_string(ResourceSaver.save(theme, "res://Assets/art/theme.tres")))
 	quit()
@@ -70,6 +71,12 @@ func _buttons() -> void:
 		theme.set_constant("icon_max_width", kind, 20)
 		theme.set_constant("h_separation", kind, 8)
 
+	# A lower key, for lists with many rows. Everything else comes from Button.
+	theme.set_type_variation("SmallKey", "Button")
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var low: bool = state == "pressed"
+		theme.set_stylebox(state, "SmallKey", _pad(theme.get_stylebox(state, "Button").duplicate(), 12, 7 if low else 3, 7 if low else 11))
+
 	# The board's own small tools: zoom, grid and so on.
 	theme.set_type_variation("FlatButton", "Button")
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
@@ -120,6 +127,60 @@ func _fields() -> void:
 		theme.set_stylebox("grabber", kind, Look.panel(Look.EDGE, Look.EDGE, 0, 4))
 		theme.set_stylebox("grabber_highlight", kind, Look.panel(Look.DIM, Look.DIM, 0, 4))
 		theme.set_stylebox("grabber_pressed", kind, Look.panel(Look.MINT, Look.MINT, 0, 4))
+
+# Tabs, sliders, switches and drop-down lists.
+func _options() -> void:
+	var ring := Look.panel(Color.TRANSPARENT, Look.MINT, 3, 11)
+	ring.draw_center = false
+	ring.set_expand_margin_all(4)
+
+	for kind in ["TabContainer", "TabBar"]:
+		theme.set_stylebox("tab_selected", kind, _pad(Look.panel(Color("23404a"), Look.MINT, 2, 8), 16, 6))
+		theme.set_stylebox("tab_unselected", kind, _pad(Look.panel(Look.PANEL, Look.EDGE, 2, 8), 16, 6))
+		theme.set_stylebox("tab_hovered", kind, _pad(Look.panel(Look.EDGE, Look.EDGE, 2, 8), 16, 6))
+		theme.set_stylebox("tab_disabled", kind, _pad(Look.panel(Color.TRANSPARENT, Color(Look.EDGE, 0.35), 2, 8), 16, 6))
+		theme.set_stylebox("tab_focus", kind, ring)
+		theme.set_color("font_selected_color", kind, Look.BONE)
+		theme.set_color("font_hovered_color", kind, Look.BONE)
+		theme.set_color("font_unselected_color", kind, Look.DIM)
+		theme.set_color("font_disabled_color", kind, Color("5d7279"))
+		theme.set_constant("tab_separation", kind, 10)
+	theme.set_stylebox("panel", "TabContainer", Look.panel(Look.PANEL, Look.EDGE, 2, 12))
+	theme.set_stylebox("tabbar_background", "TabContainer", _pad(StyleBoxEmpty.new(), 0, 6, 10))
+	theme.set_constant("side_margin", "TabContainer", 6)
+
+	theme.set_stylebox("slider", "HSlider", _pad(Look.panel(Look.INK, Look.EDGE, 2, 4), 4, 5))
+	theme.set_stylebox("grabber_area", "HSlider", _pad(Look.panel(Color("5cc4b8"), Look.EDGE, 2, 4), 4, 5))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _pad(Look.panel(Look.MINT, Look.EDGE, 2, 4), 4, 5))
+	theme.set_icon("grabber", "HSlider", _icon("slider"))
+	theme.set_icon("grabber_highlight", "HSlider", _icon("slider_lit"))
+	theme.set_icon("grabber_disabled", "HSlider", _icon("slider_off"))
+
+	# Without styles of its own, a switch or a list would be drawn as a key, like any button.
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var over: bool = state in ["hover", "hover_pressed"]
+		theme.set_stylebox(state, "CheckButton", _pad(Look.panel(Color(Look.EDGE, 0.45 if over else 0.0), Color.TRANSPARENT, 0, 8), 10, 5))
+		var edge := Color(Look.EDGE, 0.35) if state == "disabled" else Look.DIM if over else Look.EDGE
+		theme.set_stylebox(state, "OptionButton", _pad(Look.panel(Look.INK, edge, 2, 8), 12, 6))
+	for kind in ["CheckButton", "OptionButton"]:
+		theme.set_stylebox("focus", kind, ring)
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			theme.set_color(state, kind, Look.BONE)
+		theme.set_color("font_disabled_color", kind, Color("5d7279"))
+	for state in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		var switch := _icon(state.replace("unchecked", "switch_off").replace("checked", "switch_on"))
+		theme.set_icon(state, "CheckButton", switch)
+	theme.set_constant("icon_max_width", "CheckButton", 0)  # no limit: buttons' own would shrink the switch
+	theme.set_icon("arrow", "OptionButton", _icon("arrow_down"))
+	theme.set_constant("arrow_margin", "OptionButton", 12)
+	theme.set_constant("modulate_arrow", "OptionButton", 1)
+	for state in ["checked", "unchecked"]:
+		var on := "_on" if state == "checked" else "_off"
+		theme.set_icon("radio_" + state, "PopupMenu", _icon("radio" + on))
+		theme.set_icon(state, "PopupMenu", _icon("check" + on))
+
+func _icon(name: String) -> Texture2D:
+	return load(UI + name + ".svg")
 
 func _graph() -> void:
 	theme.set_stylebox("panel", "GraphEdit", Look.panel(Color("0f1c22"), Color.TRANSPARENT, 0, 0))

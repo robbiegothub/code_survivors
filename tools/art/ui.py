@@ -64,6 +64,28 @@ def ports():
         "port_position": poly([(-2, -6), (2, -6), (2, -2), (6, -2), (6, 2), (2, 2), (2, 6), (-2, 6), (-2, 2), (-6, 2), (-6, -2), (-2, -2)]),
     }
 
+def controls():
+    """Parts of sliders, switches and lists: name -> (width, height, drawing), in screen pixels."""
+    keys = {"": ("#f3efe0", "#c9c3b0", "#8b8778"), "_lit": ("#ffffff", "#a9f0df", "#5cc4b8"), "_off": ("#35505a", "#253c45", "#172830")}
+    def key(x, look):                                       # a tiny key, seen from the front
+        face, side, front = keys[look]
+        return (P(cham(x - 9, -11, 18, 22, 4), KEY) + P(cham(x - 7.5, -9.5, 15, 19, 3), front)
+                + P(cham(x - 7.5, -9.5, 15, 15, 3), side) + P(cham(x - 5.5, -8.5, 11, 11, 2), face))
+    def switch(on, look, fill, edge):
+        return (48, 26, P(cham(-22, -8, 44, 16, 4), edge) + P(cham(-20, -6, 40, 12, 3), fill) + key(13 if on else -13, look))
+    def tick(on, square):
+        shape = cham(-7, -7, 14, 14, 1.6 if square else 4.4)
+        return (18, 18, P(shape, KEY, 'stroke="#8fa6ab" stroke-width="1.8"') + (P(cham(-3.8, -3.8, 7.6, 7.6, 1 if square else 2.4), "#a9f0df") if on else ""))
+    out = {"slider" + look: (20, 24, key(0, look)) for look in keys}
+    out["switch_on"] = switch(True, "", "#5cc4b8", "#a9f0df")
+    out["switch_off"] = switch(False, "", KEY, "#35505a")
+    out["switch_on_disabled"] = switch(True, "_off", "#1f4a4a", "#27393f")
+    out["switch_off_disabled"] = switch(False, "_off", KEY, "#27393f")
+    for name, square in (("radio", False), ("check", True)):
+        out[name + "_on"], out[name + "_off"] = tick(True, square), tick(False, square)
+    out["arrow_down"] = (16, 16, line([(-5, -2.5), (0, 2.5), (5, -2.5)], W, 2.4))
+    return out
+
 def icons():
     """20 pixel icons, white."""
     def L(*p, w=2.2, x=""): return line(p, W, w, x)
