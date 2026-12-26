@@ -306,6 +306,7 @@ func _grant_card(grant: Array) -> Dictionary:
 		"id": _grant_id(grant),
 		"topic": BlockLessons.topic_of(type),
 		"lesson": BlockLessons.lesson_of(type),
+		"picture": "res://Assets/art/cards/%s.svg" % type,
 	}
 	if type == GRANT_COMPLEXITY:
 		card["title"] = "Compute Budget +"

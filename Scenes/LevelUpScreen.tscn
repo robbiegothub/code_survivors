@@ -11,7 +11,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 1)
+color = Color(0.039, 0.075, 0.09, 1)
 
 [node name="Panel" type="CenterContainer" parent="." unique_id=952662500]
 texture_filter = 2
@@ -27,12 +27,12 @@ theme_override_constants/separation = 24
 
 [node name="Title" type="Label" parent="Panel/Content" unique_id=363322070]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.99330014, 0.28586245, 1, 1)
-theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(0.953, 0.937, 0.878, 1)
+theme_override_font_sizes/font_size = 34
 text = "Level Up!"
 horizontal_alignment = 1
 
 [node name="Choices" type="HBoxContainer" parent="Panel/Content" unique_id=1692731917]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 22

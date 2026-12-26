@@ -1,11 +1,12 @@
 extends CanvasLayer
 
 # Shows a row of choice cards on level up. Generic: each choice is a Dictionary
-# { id, topic, title, description, note, lesson }. Emits the chosen id.
+# { id, topic, title, description, note, lesson, picture }. Emits the chosen id.
 signal choice_selected(choice_id: StringName)
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
-const CARD_SIZE := Vector2(270, 340)
+const Look := preload("res://Scripts/look.gd")
+const CARD_SIZE := Vector2(280, 460)
 
 @onready var choices_container: HBoxContainer = $Panel/Content/Choices
 
@@ -27,12 +28,19 @@ func show_choices(choices: Array, title := "Level Up!") -> void:
 	for choice in choices:
 		choices_container.add_child(_build_choice_button(choice))
 
-# A card: topic, name, what the block does, then the real idea behind it.
+# A card: a picture of the idea, topic, name, what the block does, then the real idea behind it.
 func _build_choice_button(choice: Dictionary) -> Button:
 	var topic: Dictionary = BlockLessons.TOPICS[choice["topic"]]
+	var accent: Color = topic["color"]
 	var btn := Button.new()
 	btn.custom_minimum_size = CARD_SIZE
 	btn.pressed.connect(_on_choice_pressed.bind(choice["id"]))
+	btn.add_theme_stylebox_override("normal", Look.panel(Look.PANEL, Look.EDGE, 2, 16))
+	btn.add_theme_stylebox_override("hover", Look.panel(Look.PANEL.lightened(0.05), accent, 3, 16))
+	btn.add_theme_stylebox_override("pressed", Look.panel(Look.PANEL.lightened(0.1), accent, 3, 16))
+	var focus := Look.panel(Color.TRANSPARENT, Look.BONE, 2, 20)
+	focus.set_expand_margin_all(5)
+	btn.add_theme_stylebox_override("focus", focus)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,19 +50,41 @@ func _build_choice_button(choice: Dictionary) -> Button:
 	btn.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(column)
-	column.add_child(_card_label(topic["label"], 14, topic["color"]))
-	column.add_child(_card_label(choice["title"], 22, Color.WHITE))
-	column.add_child(_card_label(choice["description"], 16, Color(0.85, 0.85, 0.85)))
+	column.add_child(_picture(choice["picture"], accent))
+	column.add_child(_card_label(topic["label"], 14, accent))
+	column.add_child(_card_label(choice["title"], 24, Look.BONE))
+	column.add_child(_card_label(choice["description"], 16, Color("d5dcd8")))
 	if choice["note"] != "":
-		column.add_child(_card_label(choice["note"], 14, Color(0.6, 0.6, 0.6)))
-	var lesson := _card_label(choice["lesson"], 15, topic["color"])
-	lesson.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lesson.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	column.add_child(lesson)
+		column.add_child(_card_label(choice["note"], 14, Look.DIM))
+	var line := HSeparator.new()
+	var style := StyleBoxLine.new()
+	style.color = Color(accent, 0.45)
+	style.thickness = 2
+	line.add_theme_stylebox_override("separator", style)
+	line.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(line)
+	column.add_child(_card_label(choice["lesson"], 15, accent))
 	return btn
+
+func _picture(path: String, accent: Color) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", Look.panel(Color("0b1418"), Color(accent, 0.55), 2, 10))
+	frame.custom_minimum_size.y = 108.0
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var picture := TextureRect.new()
+	picture.texture = load(path)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size.y = 84.0
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(picture)
+	return frame
 
 func _card_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()

@@ -250,8 +250,9 @@ func _test_cards_fit() -> void:
 	var too_tall: Array = []
 	for btn in level_up.choices_container.get_children():
 		if btn.get_child(0).get_combined_minimum_size().y > btn.custom_minimum_size.y:
-			too_tall.append(btn.get_child(0).get_child(0).get_child(1).text)
+			too_tall.append(btn.get_child(0).get_child(0).get_child(2).text)
 	_check("the text fits on all %d cards" % cards.size(), too_tall, [])
+	_check("every card has a picture", cards.filter(func(c: Dictionary) -> bool: return not ResourceLoader.exists(c["picture"])).map(func(c: Dictionary) -> String: return c["title"]), [])
 	level_up.visible = false
 	get_tree().paused = false
 
