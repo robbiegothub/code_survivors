@@ -17,4 +17,5 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if points.size() >= 2:
-		draw_polyline(points, Color(color, maxf(_life, 0.0) / LIFETIME), width)
+		var strength := 0.6 if Settings.reduce_flashing else 1.0
+		draw_polyline(points, Color(color, strength * maxf(_life, 0.0) / LIFETIME), width)

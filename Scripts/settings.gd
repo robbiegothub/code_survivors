@@ -1,7 +1,7 @@
 extends Node
 
 # Autoload. The player's options: applies them, and keeps them in a file of their own.
-# Read one with e.g. `Settings.vsync`, change one with `Settings.change()`.
+# Read one with e.g. `Settings.reduce_flashing`, change one with `Settings.change()`.
 
 signal changed
 
@@ -12,6 +12,7 @@ const CHOICES := {
 	"max_fps": [30, 60, 120, 144, 240, 0],  # 0 is unlimited
 	"color_filter": ["off", "protanopia", "deuteranopia", "tritanopia"],
 	"text_size": [100, 115, 130],  # percent
+	"reduce_flashing": [false, true],
 }
 # Options that are a whole percentage, with the lowest one allowed.
 const PERCENTAGES := { "master_volume": 0, "music_volume": 0, "effects_volume": 0, "color_filter_strength": 50 }
@@ -27,6 +28,7 @@ var max_fps := 0
 var color_filter := "off"
 var color_filter_strength := 100
 var text_size := 100
+var reduce_flashing := false
 
 var _path := "user://settings.cfg"
 var _defaults := {}

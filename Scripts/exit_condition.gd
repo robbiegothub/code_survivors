@@ -17,7 +17,7 @@ func die() -> void:
 	died.emit()
 
 func _draw() -> void:
-	var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() / 120.0)
+	var pulse := 1.0 if Settings.reduce_flashing else 1.0 + 0.12 * sin(Time.get_ticks_msec() / 120.0)
 	draw_circle(Vector2.ZERO, 24.0 * pulse, Color(0.3, 1.0, 0.5, 0.3))
 	# A doorway.
 	draw_rect(Rect2(-13, -17, 26, 34), Color(0.03, 0.2, 0.08))

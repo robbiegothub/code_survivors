@@ -31,7 +31,9 @@ func blocks_shot(direction: Vector2) -> bool:
 func _draw() -> void:
 	draw_circle(Vector2.ZERO, 17.0, Color(0.2, 0.08, 0.05))
 	draw_circle(Vector2.ZERO, 14.0, Color(0.6, 0.25, 0.2))
-	var wall := Color.WHITE if _flash > 0.0 else Color(1.0, 0.45, 0.25)
+	var wall := Color(1.0, 0.45, 0.25)
+	if _flash > 0.0:
+		wall = wall.lightened(0.3) if Settings.reduce_flashing else Color.WHITE
 	draw_arc(Vector2.ZERO, 25.0, facing.angle() - COVER, facing.angle() + COVER, 16, Color(0.2, 0.08, 0.05), 11.0)
 	# Bricks, with gaps between them.
 	for i in 5:

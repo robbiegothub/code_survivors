@@ -68,6 +68,7 @@ func _run() -> void:
 		_test_options_from_pause,
 		_test_color_filter,
 		_test_larger_text,
+		_test_reduced_flashing,
 		_test_death,
 	]
 	var part := _part_to_run()
@@ -886,6 +887,7 @@ func _test_saved_options() -> void:
 		"fullscreen": true, "vsync": false, "max_fps": 144,
 		"color_filter": "tritanopia", "color_filter_strength": 60,
 		"text_size": 115,
+		"reduce_flashing": true,
 	}
 	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
 	for option in different:
@@ -1089,6 +1091,19 @@ func _test_larger_text() -> void:
 			return c.get_child(0).get_combined_minimum_size().y <= c.size.y), true)
 		Settings.reset()
 		_check("%d%%: and back to normal" % text_size, select.cards[0].get_theme_font_size("font_size"), 16)
+
+func _test_reduced_flashing() -> void:
+	# What an effect draws can't be read back headless, so this only makes sure it runs both ways.
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_flashing", reduced)
+		weapon._flash_circle(Vector2.ZERO, 50.0)
+		weapon._flash_line([Vector2.ZERO, Vector2(50, 0)], Color.WHITE)
+		var wall := _add_enemy_scene("res://Scenes/firewall.tscn", Vector2(200, 0))
+		wall._flash = 0.1
+		await _physics(3)
+		_check("effects show with reduced flashing %s" % reduced, projectiles.get_child_count(), 2)
+	Settings.reset()
 
 func _test_death() -> void:
 	await _fresh_run()
