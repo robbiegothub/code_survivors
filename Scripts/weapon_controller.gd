@@ -1,6 +1,8 @@
 extends Node
 class_name WeaponController
 
+signal action_ran(type: StringName, step: int)  # step: its place in its thread, from 1
+
 @export var projectile_scene: PackedScene
 @export var fire_interval: float = 1.0
 @export var projectile_speed: float = 200.0

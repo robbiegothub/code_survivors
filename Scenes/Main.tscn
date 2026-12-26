@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://bdt5oco5q2wbb" path="res://Scenes/pause_menu.tscn" id="8_50glp"]
 [ext_resource type="Script" path="res://Scripts/stage.gd" id="10_stage"]
 [ext_resource type="Script" path="res://Scripts/end_screen.gd" id="11_end"]
+[ext_resource type="Script" path="res://Scripts/game_sounds.gd" id="12_sounds"]
 [ext_resource type="PackedScene" uid="uid://cblkedt7x2yqn" path="res://Scenes/BlockEditor.tscn" id="9_blked"]
 
 [node name="MainScene" type="Node2D" unique_id=1957162124]
@@ -47,3 +48,6 @@ visible = false
 
 [node name="EndScreen" type="CanvasLayer" parent="."]
 script = ExtResource("11_end")
+
+[node name="GameSounds" type="Node" parent="."]
+script = ExtResource("12_sounds")

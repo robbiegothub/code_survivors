@@ -4,6 +4,7 @@ extends Control
 @onready var quit_button: Button = $MenuContainer/QuitButton
 
 func _ready() -> void:
+	Sound.play_music(&"menu")
 	play_button.pressed.connect(_on_play_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 
