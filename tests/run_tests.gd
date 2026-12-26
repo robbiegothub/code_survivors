@@ -47,6 +47,7 @@ func _run() -> void:
 		_test_instant_actions,
 		_test_lasting_actions,
 		_test_character_upgrades,
+		_test_enemies_dont_latch,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -510,6 +511,28 @@ func _test_lasting_actions() -> void:
 	await get_tree().create_timer(2.5).timeout
 	Engine.time_scale = 1.0
 	_check("Gradient Shot follows a target that moved", _count_hurt(), 1)
+
+# An enemy touching the player must only move under its own power, whichever side it's on.
+# In Godot's platformer movement mode, one above was carried along as if standing on them.
+func _test_enemies_dont_latch() -> void:
+	const FRAMES := 20
+	for side in [["above", Vector2(0, -50), "move_right"], ["above", Vector2(0, -50), "move_down"],
+			["below", Vector2(0, 55), "move_right"], ["below", Vector2(0, 55), "move_up"],
+			["left", Vector2(-50, 0), "move_down"], ["right", Vector2(50, 0), "move_down"]]:
+		await _fresh_run()
+		var enemy := _spawn(side[1])
+		await _physics(10)
+		var touching := player.global_position.distance_to(enemy.global_position)
+		var enemy_start := enemy.global_position
+		var player_start := player.global_position
+		Input.action_press(side[2])
+		await _physics(FRAMES)
+		Input.action_release(side[2])
+		var what := "enemy %s, %s: " % [side[0], side[2]]
+		_check(what + "starts out touching", touching < 52.0, true)
+		_check(what + "the player gets away", player.global_position.distance_to(player_start) > 80.0, true)
+		_check(what + "the enemy isn't carried along",
+			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
 
 func _test_character_upgrades() -> void:
 	await _fresh_run()
