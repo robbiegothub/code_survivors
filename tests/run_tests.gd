@@ -68,6 +68,10 @@ func _run() -> void:
 		_test_unapplied_changes,
 		_test_layouts,
 		_test_death,
+		_test_sound_limits,
+		_test_run_sounds,
+		_test_boss_sounds,
+		_test_editor_sounds,
 	]
 	var part := _part_to_run()
 	for i in tests.size():
@@ -1214,6 +1218,218 @@ func _test_stage_select() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	_check("choosing a stage starts it", [get_tree().current_scene.name, get_tree().current_scene.stage.data["title"]], [&"MainScene", "Coding"])
+
+func _test_sound_limits() -> void:
+	await _fresh_run()
+	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
+	_check("every action makes a sound", _actions_without_sound(), [])
+	_check("every sound has a file", _missing_sound_files(), [])
+	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
+	var bosses: Array = main.stage.Stages.ALL.filter(func(stage: Dictionary) -> bool: return stage.has("boss"))
+	_check("every boss has its music", bosses.all(func(stage: Dictionary) -> bool:
+		return game_sounds.BOSS_MUSIC.has(stage["boss"]["name"])), true)
+
+	_silent_sounds()
+	for i in 100:
+		Sound.play(&"kill")
+	_check("kills at the same moment make one sound", Sound.count_playing(&"kill"), 1)
+	for i in 10:
+		await get_tree().create_timer(0.05).timeout
+		Sound.play(&"kill")
+	_check("a crowd's kills stay under the limit", Sound.count_playing(&"kill"), Sound.EFFECTS[&"kill"][0])
+
+	# Fill every voice, then get hurt.
+	_silent_sounds()
+	for sound in Sound.EFFECTS:
+		if not Sound.EFFECTS[sound][2]:
+			Sound.play(sound)
+	_check("all voices can be busy", Sound._playing().size(), Sound.VOICES)
+	Sound.play(&"hurt")
+	_check("important sounds are heard anyway", Sound.count_playing(&"hurt"), 1)
+	Sound.play(&"click")
+	_check("ordinary sounds wait for a voice", Sound.count_playing(&"click"), 0)
+
+	_silent_sounds()
+	Sound.play(&"hurt")
+	Sound.play(&"kill")
+	var volumes := Sound._playing().map(func(voice: AudioStreamPlayer) -> float: return voice.volume_db)
+	_check("ordinary sounds are quieter during important ones", volumes, [0.0, Sound.BACKGROUND_DB])
+
+func _test_run_sounds() -> void:
+	await _fresh_run()
+	_check("the stage has its music", Sound.music, &"stage")
+	_silent_sounds()
+	weapon.execute()
+	_check("no shot sound without a target", _heard(), [])
+	var enemy := _spawn(Vector2(200, 0))
+	weapon.execute()
+	_check("a shot is heard", _heard(), ["shoot"])
+	enemy.take_damage(LETHAL)
+	_check("so is a kill", _heard(), ["shoot", "kill"])
+	player.take_damage(10)
+	player.raise_shield()
+	player.take_damage(10)
+	_check("getting hurt and the shield", _heard(), ["shoot", "kill", "hurt", "shield_up", "shield_break"])
+
+	# A program's actions are heard in order; threads are heard together.
+	_silent_sounds()
+	_use_program({&"hat": &"on_fire_tick", &"one": &"overclock", &"two": &"train", &"three": &"heal_self"}, [
+		[&"hat", &"next", &"one", &"exec"], [&"one", &"next", &"two", &"exec"], [&"hat", &"next", &"three", &"exec"]])
+	weapon.execute()
+	_check("threads are heard together", _heard(), ["speed_up", "heal"])
+	await get_tree().create_timer(0.2).timeout
+	_check("the next action is heard after them", _heard(), ["speed_up", "heal", "power_up"])
+
+	await _fresh_run()
+	_silent_sounds()
+	var fork := _add_enemy_scene("res://Scenes/fork_bomb.tscn", player.global_position + Vector2(200, 0))
+	fork.take_damage(LETHAL)
+	_check("a Fork Bomb splits instead of just dying", _heard().has("split") and not _heard().has("kill"), true)
+	weapon.op_breakpoint()
+	_check("a mine is heard being set", _heard().has("mine_set"), true)
+	await get_tree().process_frame
+	_spawn(Vector2(20, 0))
+	await _physics(3)
+	_check("and going off", _heard().has("blast"), true)
+
+	_silent_sounds()
+	player.take_damage(LETHAL)
+	main.stage.cleared.emit()
+	_check("losing is heard, and only that", [_heard().has("lose"), _heard().has("boss_down"), Sound.music], [true, false, &""])
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	_check("the menu has its music", Sound.music, &"menu")
+	_silent_sounds()
+	get_tree().current_scene.play_button.pressed.emit()
+	_check("menu buttons click", _heard(), ["click"])
+	for i in 3:
+		await get_tree().process_frame
+
+func _test_boss_sounds() -> void:
+	await _fresh_run()
+	_silent_sounds()
+	main.stage.boss_warning.emit()
+	_check("the music stops for the warning", [_heard(), Sound.music], [["boss_warning"], &""])
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.set_physics_process(false)
+	_check("the boss has its own music", [_heard().has("boss_arrive"), Sound.music], [true, &"boss"])
+	_silent_sounds()
+	boss._begin_loop()
+	_run_boss(boss, 4.7)
+	_check("each step of the loop is heard", _heard(), ["boss_burst", "exit_open", "boss_dash"])
+	_run_boss(boss, 7.5)
+	_check("so is the loop starting over", [_heard().has("boss_rewind"), Sound.music], [true, &"boss"])
+	_run_boss(boss, 4.0)
+	boss._exit.take_damage(LETHAL)
+	_check("breaking the loop changes the music", [_heard().has("loop_broken"), Sound.music], [true, &"boss_broken"])
+	_run_boss(boss, 8.5)
+	_check("until it starts looping again", Sound.music, &"boss")
+	boss._break_loop()
+	boss.take_damage(LETHAL)
+	_check("winning is heard", [_heard().has("boss_down"), _heard().has("lose"), Sound.music], [true, false, &""])
+	main.stage.state = main.stage.State.GOAL
+	await get_tree().process_frame
+	_check("the stage music comes back if the run carries on", Sound.music, &"stage")
+
+	# The Worst Case's music follows how much damage it blocks.
+	await _fresh_run()
+	SceneManager.stage_index = 1
+	main.stage.begin(1)
+	main.stage._send_boss()
+	var worst_case: Node2D = enemies.get_children().back()
+	worst_case.set_physics_process(false)
+	_check("the Worst Case has its own music", Sound.music, &"worst_case")
+	for i in 13:
+		_spawn(Vector2(400, i * 40)).speed = 0.0
+	for crowd in ["a crowd", "no crowd"]:
+		if crowd == "no crowd":
+			for enemy in enemies.get_children():
+				if enemy != worst_case:
+					enemy.free()
+		await get_tree().create_timer(1.3).timeout
+		_check("its music follows " + crowd, main.get_node("GameSounds")._crowd, worst_case.blocked())
+	_check("which blocks nothing", worst_case.blocked(), 0.0)
+	SceneManager.stage_index = 0
+
+	# Enemies that do something special.
+	await _fresh_run()
+	_silent_sounds()
+	_spawn(Vector2(200, 0))
+	var bubble := _add_enemy_scene("res://Scenes/bubble.tscn", player.global_position + Vector2(300, 0))
+	bubble._swap_forward()
+	_check("Bubble's swap is heard", _heard(), ["swap"])
+	_silent_sounds()
+	bubble._swap_forward()
+	_check("but not when it stays put", _heard(), [])
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", player.global_position + Vector2(400, 0))
+	await _physics(75)
+	_check("Binary Searcher warns before it jumps", _heard(), ["jump_mark"])
+	await _physics(30)
+	_check("and is heard landing", [_heard().has("jump"), is_instance_valid(searcher)], [true, true])
+
+func _test_editor_sounds() -> void:
+	await _fresh_run()
+	BlockCatalog.apply_grant(&"train")
+	_silent_sounds()
+	editor.open()
+	_check("opening the editor", _heard(), ["editor_open"])
+	_check("the music is muffled in menus", await _music_muffled(), true)
+	_silent_sounds()
+	var train := _place(&"train", Vector2(400, 400))
+	_check("placing a block", _heard(), ["block_place"])
+	_silent_sounds()
+	editor.graph.connection_request.emit(&"hat", 0, train, 0)
+	_check("one thread can't split", _heard(), ["wire_refused"])
+	_silent_sounds()
+	editor.graph.connection_request.emit(&"shoot", 0, train, 0)
+	_check("wiring blocks together", _heard(), ["wire_on"])
+	editor.graph.disconnection_request.emit(&"shoot", 0, train, 0)
+	_check("unwiring them", _heard(), ["wire_on", "wire_off"])
+	_silent_sounds()
+	editor._delete_node(editor.graph.get_node(NodePath(train)))
+	_check("removing a block", _heard(), ["block_remove"])
+	_silent_sounds()
+	editor._on_apply()
+	_check("applying", _heard(), ["editor_apply"])
+	_check("the music is clear again", await _music_muffled(), false)
+
+func _music_muffled() -> bool:
+	for i in 2:
+		await get_tree().process_frame
+	return AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(&"Music"), 0)
+
+func _missing_sound_files() -> Array:
+	var files := Sound.EFFECTS.keys()
+	for track in Sound.MUSIC:
+		for layer in Sound.MUSIC[track]:
+			files.append(layer[0])
+	return files.filter(func(file: String) -> bool: return Sound._load_file(file) == null)
+
+func _actions_without_sound() -> Array:
+	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
+	var elsewhere := [&"background_bot", &"breakpoint", &"try_catch"]
+	return BlockCatalog._specs.keys().filter(func(type: StringName) -> bool:
+		return BlockCatalog.is_action(type) and not elsewhere.has(type) and not Sound.EFFECTS.has(game_sounds.ACTIONS.get(type, &"")))
+
+# Stop everything, and use seconds of silence for each sound so the tests can see what plays.
+func _silent_sounds() -> void:
+	var seconds := PackedByteArray()
+	seconds.resize(20000)
+	for sound in Sound.EFFECTS:
+		var silence := AudioStreamWAV.new()
+		silence.data = seconds
+		silence.mix_rate = 5000
+		Sound._streams[sound] = silence
+	for voice in Sound._voices:
+		voice.stop()
+	Sound._last_start.clear()
+
+# Everything playing, oldest first.
+func _heard() -> Array:
+	var names := Sound._last_start.keys().filter(func(sound: StringName) -> bool: return Sound.count_playing(sound) > 0)
+	return names.map(func(sound: StringName) -> String: return String(sound))
 
 func _open_stages() -> void:
 	SceneManager.go_to_menu()

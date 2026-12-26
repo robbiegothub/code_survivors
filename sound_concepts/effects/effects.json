@@ -1,0 +1,649 @@
+[
+  {
+    "name": "shoot",
+    "about": "Soft key press with a small breath of air",
+    "seconds": 0.158,
+    "peakDb": -14.3,
+    "rmsDb": -26,
+    "brightnessHz": 684,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shoot_b",
+    "about": "Round, muted bell tap with a felt thump",
+    "alternative": true,
+    "seconds": 0.162,
+    "peakDb": -15.7,
+    "rmsDb": -26,
+    "brightnessHz": 544,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shoot_many",
+    "about": "Quick burst of small keys fanning out in pitch",
+    "seconds": 0.263,
+    "peakDb": -13.9,
+    "rmsDb": -22,
+    "brightnessHz": 469,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shoot_homing",
+    "about": "Key press, then a glassy tone wavering onto its note",
+    "seconds": 0.314,
+    "peakDb": -11.9,
+    "rmsDb": -22,
+    "brightnessHz": 468,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shoot_recursion",
+    "about": "Two-note motif repeating itself smaller and smaller",
+    "seconds": 0.276,
+    "peakDb": -15.1,
+    "rmsDb": -22,
+    "brightnessHz": 1206,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "blast",
+    "about": "Deep padded explosion with a rolling tail",
+    "seconds": 0.452,
+    "peakDb": -7.4,
+    "rmsDb": -17,
+    "brightnessHz": 542,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "blast_scatter",
+    "about": "Six small blasts scattered at random moments",
+    "seconds": 0.453,
+    "peakDb": -7.9,
+    "rmsDb": -17,
+    "brightnessHz": 234,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "chain",
+    "about": "Four quick contacts climbing link by link",
+    "seconds": 0.272,
+    "peakDb": -13.3,
+    "rmsDb": -22,
+    "brightnessHz": 759,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "beam",
+    "about": "Scattered tones snap into one clean, wide line",
+    "seconds": 0.347,
+    "peakDb": -12.4,
+    "rmsDb": -22,
+    "brightnessHz": 573,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "strike",
+    "about": "Three dry, identical, exact knocks",
+    "seconds": 0.175,
+    "peakDb": -7.1,
+    "rmsDb": -22,
+    "brightnessHz": 423,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "prune",
+    "about": "Sliding blades, a sharp snip, a tiny drop",
+    "seconds": 0.202,
+    "peakDb": -6.4,
+    "rmsDb": -22,
+    "brightnessHz": 860,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "freeze",
+    "about": "Icy glass ticks slowing down and sinking",
+    "seconds": 0.5,
+    "peakDb": -12.5,
+    "rmsDb": -22,
+    "brightnessHz": 854,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "leak",
+    "about": "Thick dark drips slowly losing strength",
+    "seconds": 0.393,
+    "peakDb": -13.2,
+    "rmsDb": -22,
+    "brightnessHz": 328,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "push",
+    "about": "Thump and a gust of air rushing outward",
+    "seconds": 0.35,
+    "peakDb": -9.5,
+    "rmsDb": -22,
+    "brightnessHz": 1443,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "pull",
+    "about": "Air drawn inward, ending in a soft catch",
+    "seconds": 0.223,
+    "peakDb": -11.6,
+    "rmsDb": -22,
+    "brightnessHz": 970,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "heal",
+    "about": "Warm soft notes blooming gently upward",
+    "seconds": 0.5,
+    "peakDb": -15.1,
+    "rmsDb": -22,
+    "brightnessHz": 274,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shield_up",
+    "about": "Latch closes and a clear glass dome rings",
+    "seconds": 0.4,
+    "peakDb": -8.6,
+    "rmsDb": -17,
+    "brightnessHz": 455,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "shield_break",
+    "about": "Glass cracks and its shards scatter away",
+    "seconds": 0.299,
+    "peakDb": -6.1,
+    "rmsDb": -18,
+    "brightnessHz": 2108,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "speed_up",
+    "about": "Clock ticks racing faster and higher",
+    "seconds": 0.317,
+    "peakDb": -10.7,
+    "rmsDb": -22,
+    "brightnessHz": 773,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "power_up",
+    "about": "Tiny contact tick with a rising charge",
+    "seconds": 0.2,
+    "peakDb": -16.8,
+    "rmsDb": -26,
+    "brightnessHz": 771,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "bot_out",
+    "about": "Relay click, tiny motor spins up, soft ready note",
+    "seconds": 0.301,
+    "peakDb": -12.5,
+    "rmsDb": -22,
+    "brightnessHz": 542,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "mine_set",
+    "about": "Heavy clunk, then a small sharp arming latch",
+    "seconds": 0.17,
+    "peakDb": -9,
+    "rmsDb": -22,
+    "brightnessHz": 605,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "hit",
+    "about": "Barely there soft tick",
+    "seconds": 0.054,
+    "peakDb": -15.2,
+    "rmsDb": -30,
+    "brightnessHz": 741,
+    "offset": -0.0002,
+    "endsAt": 0
+  },
+  {
+    "name": "hit_b",
+    "about": "Tiny crunch of digital static",
+    "alternative": true,
+    "seconds": 0.05,
+    "peakDb": -16.5,
+    "rmsDb": -30,
+    "brightnessHz": 180,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "blocked",
+    "about": "Hard dull tink that bounces and dies",
+    "seconds": 0.149,
+    "peakDb": -9.2,
+    "rmsDb": -26,
+    "brightnessHz": 951,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "kill",
+    "about": "Small pop crumbling into falling digital bits",
+    "seconds": 0.203,
+    "peakDb": -15.7,
+    "rmsDb": -26,
+    "brightnessHz": 527,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "kill_b",
+    "about": "Round hollow pop with two muted drops",
+    "alternative": true,
+    "seconds": 0.22,
+    "peakDb": -15.9,
+    "rmsDb": -26,
+    "brightnessHz": 273,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "split",
+    "about": "One buzzing voice tears into two",
+    "seconds": 0.35,
+    "peakDb": -12.5,
+    "rmsDb": -22,
+    "brightnessHz": 677,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "hurt",
+    "about": "Low heavy thud with a stuttering electric tear",
+    "seconds": 0.339,
+    "peakDb": -6.2,
+    "rmsDb": -16,
+    "brightnessHz": 419,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "hurt_b",
+    "about": "Heavy relay clunk as the power sags",
+    "alternative": true,
+    "seconds": 0.35,
+    "peakDb": -5.9,
+    "rmsDb": -17,
+    "brightnessHz": 166,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "level_up",
+    "about": "Bright bells step up into a proud chord",
+    "seconds": 1.2,
+    "peakDb": -10.2,
+    "rmsDb": -17,
+    "brightnessHz": 502,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "level_up_b",
+    "about": "Fast typing bursts into one warm glowing swell",
+    "alternative": true,
+    "seconds": 1.2,
+    "peakDb": -5.5,
+    "rmsDb": -17,
+    "brightnessHz": 552,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "card_pick",
+    "about": "Card slides into its slot and answers warmly",
+    "seconds": 0.5,
+    "peakDb": -11.8,
+    "rmsDb": -20,
+    "brightnessHz": 686,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "new_enemy",
+    "about": "Two sour flickering tones over a low rumble",
+    "seconds": 0.9,
+    "peakDb": -6.6,
+    "rmsDb": -17,
+    "brightnessHz": 371,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_warning",
+    "about": "Three strained alarm pulses, each one tenser",
+    "seconds": 1.8,
+    "peakDb": -4.4,
+    "rmsDb": -14,
+    "brightnessHz": 351,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_arrive",
+    "about": "Huge low impact, debris and a long growl",
+    "seconds": 1.77,
+    "peakDb": -4.8,
+    "rmsDb": -14,
+    "brightnessHz": 211,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "win",
+    "about": "Bells climb with key strokes and come to rest",
+    "seconds": 3,
+    "peakDb": -5.1,
+    "rmsDb": -14,
+    "brightnessHz": 451,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "lose",
+    "about": "Falling melody slows down as the power dies",
+    "seconds": 2.121,
+    "peakDb": -6.9,
+    "rmsDb": -14,
+    "brightnessHz": 219,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_burst",
+    "about": "Electric jolt throwing out a ring of shots",
+    "seconds": 0.515,
+    "peakDb": -3.5,
+    "rmsDb": -14,
+    "brightnessHz": 258,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_dash",
+    "about": "Shaking tension builds, cuts out, then a crashing rush",
+    "seconds": 1.05,
+    "peakDb": -5,
+    "rmsDb": -14,
+    "brightnessHz": 490,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_rewind",
+    "about": "Boss steps swallowed backwards on speeding tape",
+    "seconds": 1,
+    "peakDb": -5.1,
+    "rmsDb": -14,
+    "brightnessHz": 467,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "exit_open",
+    "about": "Latch opens, then three clear hopeful notes call",
+    "seconds": 0.9,
+    "peakDb": -9.6,
+    "rmsDb": -15,
+    "brightnessHz": 796,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "loop_broken",
+    "about": "Stuck fragment stutters, snaps, opens into a chord",
+    "seconds": 1.6,
+    "peakDb": -4.1,
+    "rmsDb": -14,
+    "brightnessHz": 501,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_down",
+    "about": "Heavy breaks, a sinking growl and raining debris",
+    "seconds": 1.882,
+    "peakDb": -5.7,
+    "rmsDb": -14,
+    "brightnessHz": 299,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "editor_open",
+    "about": "Relay closes and a charge spreads upward",
+    "seconds": 0.3,
+    "peakDb": -13.3,
+    "rmsDb": -22,
+    "brightnessHz": 350,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "editor_apply",
+    "about": "Three quick checks, then a firm running chord",
+    "seconds": 0.5,
+    "peakDb": -11.8,
+    "rmsDb": -22,
+    "brightnessHz": 420,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "block_place",
+    "about": "Solid low snap onto the board",
+    "seconds": 0.138,
+    "peakDb": -9,
+    "rmsDb": -22,
+    "brightnessHz": 275,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "block_remove",
+    "about": "Light upward unlatch, looser than placing",
+    "seconds": 0.155,
+    "peakDb": -9.5,
+    "rmsDb": -22,
+    "brightnessHz": 878,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "wire_on",
+    "about": "Contact spark, charge runs along, soft arrival",
+    "seconds": 0.3,
+    "peakDb": -11.8,
+    "rmsDb": -22,
+    "brightnessHz": 983,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "wire_on_b",
+    "about": "Magnetic relay clunk settling into a warm hum",
+    "alternative": true,
+    "seconds": 0.3,
+    "peakDb": -11.2,
+    "rmsDb": -22,
+    "brightnessHz": 337,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "wire_off",
+    "about": "Contact opens and the charge fizzles down",
+    "seconds": 0.188,
+    "peakDb": -7.1,
+    "rmsDb": -22,
+    "brightnessHz": 495,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "wire_refused",
+    "about": "Two padded low knocks, a polite no",
+    "seconds": 0.27,
+    "peakDb": -13,
+    "rmsDb": -22,
+    "brightnessHz": 200,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "click",
+    "about": "Small crisp key click",
+    "seconds": 0.1,
+    "peakDb": -13.5,
+    "rmsDb": -26,
+    "brightnessHz": 640,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "click_b",
+    "about": "Single soft fingertip tap on glass",
+    "alternative": true,
+    "seconds": 0.086,
+    "peakDb": -9.3,
+    "rmsDb": -26,
+    "brightnessHz": 903,
+    "offset": -0.0002,
+    "endsAt": 0
+  },
+  {
+    "name": "pause",
+    "about": "Two soft falling notes, the second muffled",
+    "seconds": 0.3,
+    "peakDb": -14.3,
+    "rmsDb": -22,
+    "brightnessHz": 510,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "sort",
+    "about": "Five quick keys, each higher and stronger",
+    "seconds": 0.228,
+    "peakDb": -10.6,
+    "rmsDb": -22,
+    "brightnessHz": 600,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "binary_search",
+    "about": "Two tones close in by halves onto one note",
+    "seconds": 0.3,
+    "peakDb": -13.6,
+    "rmsDb": -22,
+    "brightnessHz": 520,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "hash_table",
+    "about": "One instant dry snap with a short body",
+    "seconds": 0.084,
+    "peakDb": -6.2,
+    "rmsDb": -22,
+    "brightnessHz": 298,
+    "offset": -0.0001,
+    "endsAt": 0
+  },
+  {
+    "name": "shortest_path",
+    "about": "Small uneven electric hops, then a clean arrival",
+    "seconds": 0.299,
+    "peakDb": -11,
+    "rmsDb": -22,
+    "brightnessHz": 1028,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "swap",
+    "about": "Soft buzzy low-high answered by high-low",
+    "seconds": 0.146,
+    "peakDb": -18.2,
+    "rmsDb": -28,
+    "brightnessHz": 301,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "jump_mark",
+    "about": "Sharp sour double call, the second one flickering",
+    "seconds": 0.3,
+    "peakDb": -13.7,
+    "rmsDb": -22,
+    "brightnessHz": 947,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "jump",
+    "about": "Gritty landing thump that drops a sour step",
+    "seconds": 0.181,
+    "peakDb": -15.5,
+    "rmsDb": -24,
+    "brightnessHz": 492,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "kill_big",
+    "about": "Heavy crack, then a big body crumbles down",
+    "seconds": 0.418,
+    "peakDb": -8.9,
+    "rmsDb": -18,
+    "brightnessHz": 301,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "boss_input",
+    "about": "Seven drops stack up, each lower and heavier",
+    "seconds": 0.9,
+    "peakDb": -5.1,
+    "rmsDb": -15,
+    "brightnessHz": 523,
+    "offset": 0,
+    "endsAt": 0
+  }
+]

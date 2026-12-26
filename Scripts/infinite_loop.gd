@@ -4,6 +4,8 @@ extends "res://Scripts/enemy.gd"
 # the end of every loop. Partway through, an exit condition lights up and circles it;
 # destroying that breaks the loop, which stuns it and makes the damage so far stick.
 
+signal acted(what: String)  # loop, burst, dash, exit, rewind or broken
+
 const ExitCondition := preload("res://Scenes/exit_condition.tscn")
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 
@@ -58,6 +60,7 @@ func _run_loop(delta: float) -> void:
 		else:
 			_dash_time = DASH_WINDUP + DASH_SECONDS
 			_dash_direction = global_position.direction_to(_player.global_position)
+		acted.emit(STEPS[_steps_done][1])
 		_steps_done += 1
 	if _loop_time >= EXIT_OPENS and _exit == null:
 		_open_exit()
@@ -66,10 +69,12 @@ func _run_loop(delta: float) -> void:
 		_exit.global_position = global_position + Vector2.from_angle(_exit_angle) * EXIT_DISTANCE
 	if _loop_time >= LOOP_SECONDS:
 		current_health = _loop_start_health
+		acted.emit("rewind")
 		_begin_loop()
 
 func _begin_loop() -> void:
 	loops += 1
+	acted.emit("loop")
 	_loop_time = 0.0
 	_steps_done = 0
 	_loop_start_health = current_health
@@ -82,6 +87,7 @@ func _open_exit() -> void:
 	_exit.position = position + Vector2.from_angle(_exit_angle) * EXIT_DISTANCE
 	_exit.died.connect(_break_loop)
 	get_parent().add_child(_exit)
+	acted.emit("exit")
 
 func _close_exit() -> void:
 	if _exit != null:
@@ -93,6 +99,7 @@ func _break_loop() -> void:
 	_exit = null
 	_dash_time = 0.0
 	broken_left = BROKEN_SECONDS
+	acted.emit("broken")
 
 func _burst() -> void:
 	for i in BURST_SHOTS:

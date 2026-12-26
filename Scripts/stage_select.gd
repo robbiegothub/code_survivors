@@ -9,6 +9,7 @@ var content: VBoxContainer
 var cards: Array[Button] = []
 
 func _ready() -> void:
+	Sound.play_music(&"menu")
 	texture_filter = TEXTURE_FILTER_LINEAR
 	var background := ColorRect.new()
 	background.color = Color.BLACK
