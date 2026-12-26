@@ -374,14 +374,16 @@ func _test_threads() -> void:
 	_check("three threads: every branch runs", [_count_shots(), health_after < health_before], [4, true])
 	_check("three threads: reload is as shown", is_equal_approx(weapon._reload, 1.0), true)
 
-	# At 12x speed a frame covers a lot of time, like on a very slow computer.
+	# Five frames a second, like on a very slow computer. The shot is fast, so moving once
+	# per frame would carry it from one side of the enemy to the other.
 	await _fresh_run()
 	player.global_position = Vector2.ZERO
-	_spawn(Vector2(300, 0)).speed = 0.0
-	Engine.time_scale = 12.0
-	weapon.execute()
-	await get_tree().create_timer(1.5).timeout
-	Engine.time_scale = 1.0
+	_spawn(Vector2(320, 0)).speed = 0.0
+	Engine.max_fps = 5
+	await get_tree().process_frame
+	weapon.spawn_shot(Vector2.ZERO, Vector2.RIGHT, 13).speed = 1600.0
+	await get_tree().create_timer(1.0).timeout
+	Engine.max_fps = 0
 	_check("shots don't skip past enemies when frames are slow", _count_hurt(), 1)
 
 	# The fire timer really uses it.
