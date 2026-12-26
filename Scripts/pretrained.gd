@@ -26,8 +26,7 @@ const MODELS := {
 			"hat.next > gradient.exec", "gradient.next > broadcast_2.exec",
 			"near.enemy > recursion.target", "near.enemy > bell.target", "near.enemy > shoot.target", "near.enemy > gradient.target",
 		],
-		"upgrades": { &"upgrade_threads": 2, &"weights": 3, &"sample_size": 2, &"pipeline": 2, &"caching": 3,
-			&"critical_value": 2, &"more_ram": 3, &"data_cleaning": 1, &"regularization": 2, &"bandwidth": 1 },
+		"upgrades": { &"upgrade_threads": 2, &"weights": 1, &"caching": 1, &"critical_value": 1, &"more_ram": 1, &"pipeline": 1 },
 	},
 	&"model_clustering": {
 		"title": "Clustering",
@@ -47,8 +46,7 @@ const MODELS := {
 			"cluster.pos > area.center", "size.value > area.radius",
 			"near.enemy > sleep.target", "near.enemy > list.target", "near.enemy > shoot.target",
 		],
-		"upgrades": { &"upgrade_threads": 2, &"weights": 4, &"caching": 3, &"critical_value": 3,
-			&"more_ram": 3, &"data_cleaning": 1, &"regularization": 2, &"bandwidth": 1 },
+		"upgrades": { &"upgrade_threads": 2, &"weights": 1, &"caching": 1, &"critical_value": 1, &"more_ram": 1 },
 	},
 	&"model_expert": {
 		"title": "Expert System",
@@ -69,8 +67,7 @@ const MODELS := {
 			"hat.next > leak.exec", "leak.next > list.exec", "list.next > shoot.exec",
 			"near.enemy > leak.target", "near.enemy > list.target", "near.enemy > shoot.target",
 		],
-		"upgrades": { &"upgrade_threads": 2, &"weights": 4, &"caching": 3, &"critical_value": 2, &"sample_size": 1,
-			&"more_ram": 2, &"data_cleaning": 1, &"regularization": 1, &"bandwidth": 1 },
+		"upgrades": { &"upgrade_threads": 2, &"weights": 3, &"caching": 1, &"critical_value": 1, &"more_ram": 2, &"regularization": 1 },
 	},
 }
 

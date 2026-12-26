@@ -1211,8 +1211,8 @@ func _test_worst_case() -> void:
 	for i in 40:
 		_spawn(Vector2(400, 0))
 	boss.take_damage(100)
-	_check("Worst Case: a big input blocks 90%", full - boss.current_health, 110)
-	_check("Worst Case: says what n is", boss.status_text().contains("n = 40") and boss.status_text().contains("90%"), true)
+	_check("Worst Case: a big input blocks 80%", full - boss.current_health, 120)
+	_check("Worst Case: says what n is", boss.status_text().contains("n = 40") and boss.status_text().contains("80%"), true)
 	boss._add_input()
 	_check("Worst Case: adds to its input", boss.input_size(), 47)
 	boss._burst()

@@ -8,7 +8,7 @@ const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 
 const SMALL_N := 4               # up to here it blocks nothing
 const FULL_N := 28               # from here it blocks the most it can
-const MAX_BLOCKED := 0.9
+const MAX_BLOCKED := 0.8
 const INPUT_SECONDS := 11.0
 const INPUT_ADDED := 7
 const INPUT_DISTANCE := 150.0

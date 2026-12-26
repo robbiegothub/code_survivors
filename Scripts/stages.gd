@@ -40,7 +40,7 @@ const ALL := [
 		"about": "Sorting, searching and doing less work",
 		"goal": "kills",
 		"amount": 1000,
-		"pacing": { "spawns": [1.8, 4.5], "health": [1.8, 3.2], "speed": [1.15, 1.4] },
+		"pacing": { "spawns": [2.5, 9.0], "health": [2.4, 6.5], "speed": [1.2, 1.7] },
 		"enemies": [
 			{ "name": "Bubble", "scene": "res://Scenes/bubble.tscn", "from": 15, "share": 0.15, "cost": 1,
 				"hint": "Bubble sort: it swaps places until it reaches the front." },
@@ -53,7 +53,7 @@ const ALL := [
 			"name": "Worst Case",
 			"scene": "res://Scenes/worst_case.tscn",
 			"hint": "The bigger its input, the harder it gets. Keep n small!",
-			"health": 1600,
+			"health": 3800,
 			"lesson": "The worst case is the slowest an algorithm can get. It matters most when the input is big.",
 		},
 	},
