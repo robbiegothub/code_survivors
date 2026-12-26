@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://c8nl4fv7qndir" path="res://Scripts/main_menu.gd" id="1_tt5f1"]
 
 [node name="MainMenu" type="Control" unique_id=143866476]
+texture_filter = 2
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
