@@ -1,8 +1,8 @@
 extends Node
 
 # Paths to all our scenes in one place — easy to change later
-const MAIN_MENU := "res://scenes/MainMenu.tscn"
-const GAME := "res://scenes/Main.tscn"
+const MAIN_MENU := "res://Scenes/MainMenu.tscn"
+const GAME := "res://Scenes/Main.tscn"
 
 func go_to_menu() -> void:
 	get_tree().paused = false  # the tree stays paused across scene changes otherwise

@@ -28,3 +28,4 @@ exports/
 # Godot editor backup files
 *.tres~
 *.tscn~
+*.tscn*.tmp

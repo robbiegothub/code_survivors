@@ -114,18 +114,7 @@ func die() -> void:
 	await get_tree().create_timer(1.0).timeout
 	SceneManager.go_to_menu()
 	# We'll handle game over later
-	
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_damage"):
-		take_damage(10)
-	if event.is_action_pressed("debug_xp"):
-		gain_xp(5)
-		
-		
-		
-		
-		
-		
+
 func _process_regen(delta: float) -> void:
 	if current_health >= max_health or current_health <= 0:
 		return  # Don't regen if already full, or dead
