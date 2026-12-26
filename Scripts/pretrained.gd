@@ -34,7 +34,7 @@ const MODELS := {
 		"description": "Pulls enemies into a group, then hits the whole group at once.",
 		"lesson": "Clustering finds groups of similar things in data, without being told what the groups are.",
 		"blocks": {
-			&"near": [&"find_nearest_enemy", 20, 290], &"cluster": [&"cluster_center", 20, 410], &"size": [&"number", 20, 520, 4],
+			&"near": [&"find_nearest_enemy", 20, 170], &"cluster": [&"cluster_center", 20, 290], &"size": [&"number", 20, 410, 4],
 			&"group": [&"group_by", 330, 60], &"area": [&"damage_area", 540, 60], &"train": [&"train", 760, 60],
 			&"sleep": [&"sleep", 330, 230], &"list": [&"linked_list", 540, 230], &"top": [&"top_three", 760, 230],
 			&"filter": [&"filter_nearby", 330, 380], &"monte": [&"monte_carlo", 540, 380], &"shoot": [&"shoot_toward", 760, 380],
