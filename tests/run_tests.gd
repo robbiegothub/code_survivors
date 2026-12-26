@@ -64,6 +64,7 @@ func _run() -> void:
 		_test_linear_enemies,
 		_test_singular_matrix,
 		_test_algorithm_blocks,
+		_test_linear_blocks,
 		_test_pretrained_models,
 		_test_timer,
 		_test_overlays,
@@ -1513,6 +1514,40 @@ func _test_algorithm_blocks() -> void:
 	# Three in a row lead to the far one; the fourth is off to the side.
 	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
 	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
+
+func _test_linear_blocks() -> void:
+	await _action_scene(&"projection", [Vector2(80, 0), Vector2(150, 90), Vector2(-100, -80), Vector2(500, 90)])
+	_check("Projection hurts nearby enemies", _hurt_flags(), [true, true, true, false])
+	await _physics(60)
+	_check("Projection slides them onto the line", enemies.get_children().map(func(e: Node2D) -> bool: return absf(e.position.y) < 15.0), [true, true, true, false])
+
+	await _action_scene(&"transform", [Vector2(0, 300)])
+	var shot := weapon.spawn_shot(Vector2(0, 100), Vector2.RIGHT, 10)
+	weapon.op_transform()
+	_check("Transform turns shots towards the nearest enemy", shot.direction.distance_to(Vector2.DOWN) < 0.01, true)
+	shot._hit[enemies.get_child(0)] = true
+	shot.direction = Vector2.RIGHT
+	weapon.op_transform()
+	_check("but not back to one it already hit", shot.direction, Vector2.RIGHT)
+
+	# Only the shots after it, on the same thread, and only for this event.
+	await _fresh_run()
+	_spawn(Vector2(300, 0))
+	_use_program({&"hat": &"on_fire_tick", &"near": &"find_nearest_enemy", &"one": &"shoot_toward", &"scale": &"scale", &"two": &"shoot_toward", &"other": &"shoot_toward"}, [
+		[&"hat", &"next", &"one", &"exec"], [&"one", &"next", &"scale", &"exec"], [&"scale", &"next", &"two", &"exec"], [&"hat", &"next", &"other", &"exec"],
+		[&"near", &"enemy", &"one", &"target"], [&"near", &"enemy", &"two", &"target"], [&"near", &"enemy", &"other", &"target"],
+	])
+	weapon.execute()
+	var usual: float = weapon.projectile_speed
+	_check("Scale doubles the speed of the shots after it", projectiles.get_children().map(func(p: Node) -> float: return p.speed), [usual, usual * 2.0, usual])
+	_check("and their size", is_equal_approx(projectiles.get_child(1).scale.x, projectiles.get_child(0).scale.x * 2.0), true)
+
+	player.facing = Vector2.UP
+	var ahead := _spawn(Vector2(0, -200))
+	var beside := _spawn(Vector2(200, 0))
+	var behind := _spawn(Vector2(0, 200))
+	_check("Dot Product: ahead, beside, behind", [ahead, beside, behind].map(func(e: Node2D) -> int: return roundi(weapon.op_dot_product(e))), [1, 0, -1])
+	_check("Dot Product: no enemy", weapon.op_dot_product(null), 0.0)
 
 func _test_pretrained_models() -> void:
 	SceneManager.stage_index = 1

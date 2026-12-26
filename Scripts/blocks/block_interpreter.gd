@@ -119,12 +119,12 @@ func _run_statement(node: BlockNode) -> void:
 		&"train":
 			_wc.op_train()
 		# Actions that only need a target.
-		&"linked_list", &"recursion", &"memory_leak", &"sleep", &"bell_curve", &"gradient_shot", &"hash_table":
+		&"linked_list", &"recursion", &"memory_leak", &"sleep", &"bell_curve", &"gradient_shot", &"hash_table", &"projection":
 			var enemy: Variant = _resolve_input(node, &"target")
 			if enemy is Node2D:
 				_wc.call("op_%s" % node.type, enemy)
 		# Actions with no inputs.
-		&"broadcast", &"background_bot", &"breakpoint", &"try_catch", &"overclock", &"filter_nearby", &"group_by", &"top_three", &"monte_carlo", &"prune", &"regression_line", &"sort", &"binary_search", &"shortest_path":
+		&"broadcast", &"background_bot", &"breakpoint", &"try_catch", &"overclock", &"filter_nearby", &"group_by", &"top_three", &"monte_carlo", &"prune", &"regression_line", &"sort", &"binary_search", &"shortest_path", &"transform", &"scale":
 			_wc.call("op_%s" % node.type)
 		&"set_variable":
 			_wc.op_set_variable(_resolve_number(node, &"value"))
@@ -225,6 +225,8 @@ func _eval_data_inner(node: BlockNode, _out_port: StringName) -> Variant:
 			return _wc.op_player_position()
 		&"enemy_position":
 			return _wc.op_enemy_position(_resolve_input(node, &"of") as Node2D)
+		&"dot_product":
+			return _wc.op_dot_product(_resolve_input(node, &"of") as Node2D)
 		&"weakest_enemy":
 			return _wc.op_enemy_by_health(false)
 		&"strongest_enemy":
