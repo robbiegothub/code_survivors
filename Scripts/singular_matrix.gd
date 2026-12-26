@@ -33,9 +33,10 @@ func _physics_process(delta: float) -> void:
 	if _dead or _player == null:
 		return
 	first = global_position.angle_to_point(_player.global_position)
-	if _squash_in > WARN_SECONDS and _squash_in - delta <= WARN_SECONDS:
-		acted.emit("warn")
+	var warned := _squash_in <= WARN_SECONDS
 	_squash_in -= delta
+	if not warned and _squash_in <= WARN_SECONDS:
+		acted.emit("warn")
 	if _squash_in > WARN_SECONDS:
 		# Pointing the opposite way is on the same line too, so take the shorter turn.
 		second += clampf(wrapf(first - second, -PI / 2.0, PI / 2.0), -TURN_SPEED * delta, TURN_SPEED * delta)

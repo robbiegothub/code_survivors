@@ -30,8 +30,8 @@ const ENEMY_SOUNDS := {
 	"warn": &"squash_warn", "squash": &"squash",
 }
 const PUZZLE_SOUNDS := {
-	"open": &"puzzle_open", "a": &"puzzle_a", "b": &"puzzle_b", "edge": &"wire_refused",
-	"solve": &"puzzle_solve", "offer": &"arrow_new", "take": &"arrow_take",
+	"open": &"puzzle_open", "step_a": &"puzzle_a", "step_b": &"puzzle_b", "refuse": &"wire_refused",
+	"solve": &"puzzle_solve", "new_arrow": &"arrow_new", "pick_up": &"arrow_take",
 }
 # Each boss's music, and what brings its layers in: one of the boss's functions, from 0 to 1.
 const BOSS_MUSIC := {
