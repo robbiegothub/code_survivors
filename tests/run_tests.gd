@@ -124,6 +124,10 @@ func _test_death() -> void:
 	await get_tree().create_timer(1.3).timeout
 	_check("death returns to the menu", get_tree().current_scene.name, &"MainMenu")
 	_check("the menu isn't paused", get_tree().paused, false)
+	SceneManager.start_game()
+	for i in 3:
+		await get_tree().process_frame
+	_check("Play starts a new run", get_tree().current_scene.name, &"MainScene")
 
 # === Helpers ===
 
