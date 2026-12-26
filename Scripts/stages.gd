@@ -2,6 +2,7 @@ extends RefCounted
 
 # Every stage, in the order they're played. The boss arrives when the goal is met:
 #   time: seconds survived    kills: enemies defeated    levels: levels gained
+#   puzzle: rounds of the vector puzzle solved; `puzzle` lists them, see vector_puzzle.gd
 # Goals count from the start of the stage, so they work for runs carried into it too.
 #
 # pacing: [start, end] over the first ten minutes, for how many enemies arrive per second
@@ -61,8 +62,44 @@ const ALL := [
 			"broken": "res://Assets/art/worst_case_broken.svg",
 		},
 	},
+	{
+		"title": "Linear Algebra",
+		"about": "Vectors, matrices and transformations",
+		"goal": "puzzle",
+		"amount": 3,
+		# `from` is the earliest second a round opens, so solving fast can't bring the boss
+		# before the player has had time to grow.
+		"puzzle": [
+			{ "from": 15, "a": Vector2i(1, 0), "b": Vector2i(0, 1), "target": Vector2i(3, 2),
+				"title": "Reach the target", "hint": "Follow the marker, then run over the pads to add steps of a and b.",
+				"lesson": "Adding up steps of arrows is called a linear combination." },
+			{ "from": 150, "a": Vector2i(2, 1), "b": Vector2i(-1, 1), "target": Vector2i(3, 3),
+				"title": "A second puzzle", "hint": "The arrows are slanted now. Combine them to reach the target.",
+				"lesson": "Slanted arrows still reach everywhere, as long as they aren't on one line." },
+			{ "from": 285, "a": Vector2i(1, 1), "b": Vector2i(2, 2), "swap": Vector2i(-1, 1), "target": Vector2i(-1, 3),
+				"title": "The last puzzle", "hint": "Look closely at which way a and b point.",
+				"lesson": "Two arrows on one line can't fill a plane. That's what singular means." },
+		],
+		"pacing": { "spawns": [3.5, 10.0], "health": [4.5, 14.0], "speed": [1.35, 1.7] },
+		"enemies": [
+			{ "name": "Scalar", "scene": "res://Scenes/scalar.tscn", "from": 40, "share": 0.05, "cost": 3,
+				"hint": "Multiplies by 2: enemies near it get twice as tough. Stop it first!" },
+			{ "name": "Eigenvector", "scene": "res://Scenes/eigenvector.tscn", "from": 80, "share": 0.08, "cost": 2,
+				"hint": "It never changes direction, it only gets faster. Step aside!" },
+			{ "name": "Rotation Matrix", "scene": "res://Scenes/rotation_matrix.tscn", "from": 165, "share": 0.05, "cost": 5,
+				"hint": "One rotation turns all four corners at once." },
+		],
+		"boss": {
+			"name": "Singular Matrix",
+			"scene": "res://Scenes/singular_matrix.tscn",
+			"hint": "When its two arrows line up, nothing gets through. Keep circling!",
+			"health": 18000,
+			"lesson": "A singular matrix squashes a whole plane onto a line. Its determinant is 0, and it can't be undone.",
+			"picture": "res://Assets/art/singular_matrix.svg",
+			"broken": "res://Assets/art/singular_matrix_broken.svg",
+		},
+	},
 	# Not built yet: shown on the stage selection screen only.
-	{ "title": "Linear Algebra", "about": "Vectors, matrices and transformations" },
 	{ "title": "Calculus", "about": "Rates of change, and adding them up" },
 	{ "title": "Probability & Statistics", "about": "Chance, spread and what data can tell you" },
 	{ "title": "Data Science", "about": "Cleaning, joining and exploring data" },

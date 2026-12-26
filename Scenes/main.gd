@@ -27,10 +27,9 @@ func _ready() -> void:
 
 	# Starting past the first stage: catch up with what a carried run would have by now.
 	if SceneManager.stage_index > 0:
-		player.start_at_level(Pretrained.START_LEVEL)
+		player.start_at_level(Pretrained.start_level(SceneManager.stage_index))
 		stage.begin(SceneManager.stage_index)  # so goals count from this level
-		level_up_screen.show_choices(Pretrained.cards(),
-			"Choose a pretrained model\nIt has already learned, so you don't start from zero")
+		level_up_screen.show_choices(Pretrained.cards(SceneManager.stage_index), Pretrained.heading(SceneManager.stage_index))
 
 	player.leveled_up.connect(_on_player_leveled_up.bind(player))
 	level_up_screen.choice_selected.connect(_on_choice_selected.bind(player))
@@ -39,6 +38,7 @@ func _ready() -> void:
 	stage.cleared.connect(_end_run.bind(true, player))
 	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
 		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
+	$Puzzle.said.connect(hud.show_banner.bind(hud.Look.MINT))  # good news, so not in a threat's red
 	end_screen.continue_pressed.connect(_continue_run.bind(player))
 	stage.boss_warning.connect(func() -> void:
 		hud.show_banner("WARNING: %s" % stage.data["boss"]["name"], stage.data["boss"]["hint"]))
@@ -111,7 +111,7 @@ func _offer_grants() -> void:
 
 func _on_choice_selected(choice_id: StringName, player: Node) -> void:
 	if Pretrained.MODELS.has(choice_id):
-		player.get_node("WeaponController").set_program(Pretrained.load_model(choice_id))
+		player.get_node("WeaponController").set_program(Pretrained.load_model(choice_id, SceneManager.stage_index))
 		block_editor.open()  # a look at how it's built
 		return
 	BlockCatalog.apply_grant(choice_id)

@@ -10,6 +10,7 @@ var points: PackedVector2Array = []
 var color := Color.WHITE
 var width := 2.5
 var traced := true   # bends at 45 degrees like a trace on the board, with an arrow at each point
+var strip := false    # fills its width and nothing more, in its own color: an attack that hits a whole strip
 var _life := LIFETIME
 
 func _process(delta: float) -> void:
@@ -20,6 +21,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var t := maxf(_life, 0.0) / LIFETIME * (0.6 if Settings.reduce_flashing else 1.0)
+	if strip:
+		draw_polyline(points, Color(color, 0.75 * t), width)
+		return
 	if not traced:
 		_draw_glowing(points, t)
 		return

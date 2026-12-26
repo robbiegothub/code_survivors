@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Code Survivors sounds</title>
-<meta name="claude:search" content="A listening page for the Code Survivors game: original sound effects and music to play, compare and choose. It replays two boss fights, a crowded fight and small weapon programs the way the game would sound, and copies the chosen versions as text. Dark circuit board look. A soundboard or audio review page.">
+<meta name="claude:search" content="A listening page for the Code Survivors game: original sound effects and music to play, compare and choose. It replays three boss fights, a crowded fight and small weapon programs the way the game would sound, and copies the chosen versions as text. Dark circuit board look. A soundboard or audio review page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -64,7 +64,22 @@ textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);borde
 </header>
 
 <section>
-  <h2>New for stage 2: Algorithms</h2>
+  <h2>Stage 3: Linear Algebra</h2>
+  <p>The Singular Matrix takes damage only while its two arrows point different ways. Lined up, its music shrinks to a single line. Turn them apart and the harmony opens up.</p>
+  <div class="row">
+    <button id="singular">Play the Singular Matrix</button>
+    <label for="angle">Angle: <b id="degrees">0</b>°</label>
+    <input type="range" id="angle" min="0" max="90" value="0" aria-label="Angle between the boss's arrows">
+    <button id="squash">Hear it squash</button>
+    <label class="change"><input type="checkbox" id="c-singular" data-change="singular">Change it</label>
+  </div>
+  <p>In the puzzle, each step of an arrow has its own note, and solving it plays both together: a linear combination you can hear.</p>
+  <div class="row"><button id="puzzle">Solve a puzzle: 2a + 1b</button></div>
+  <div id="stage3"></div>
+</section>
+
+<section>
+  <h2>Stage 2: Algorithms</h2>
   <p>The Worst Case boss gets harder as the crowd around it, n, gets bigger, and so does its music. Start it, then move the slider as if you were clearing the crowd or letting it grow.</p>
   <div class="row">
     <button id="worst">Play the Worst Case</button>
@@ -135,6 +150,11 @@ const STAGE_2 = {
   "Weapon actions": "sort binary_search hash_table shortest_path",
   "Enemies and boss": "swap jump_mark jump kill_big boss_input",
 };
+const STAGE_3 = {
+  "Weapon actions": "projection transform scale",
+  "Vector puzzle": "puzzle_open puzzle_a puzzle_b puzzle_solve arrow_new arrow_take",
+  "Enemies and boss": "double_up charge squash_warn squash",
+};
 const PROGRAMS = {
   "One shot": [["shoot", 0]],
   "Repeat 4 times: shoot": [0, 1, 2, 3].map(i => ["shoot", i]),
@@ -152,7 +172,7 @@ const PACKS = [
   { name: "51 UI sound effects", by: "Kenney", url: "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks", use: "Buttons and switches for menus.", license: "CC0, no credit needed", size: "1.4 MB zip" },
   { name: "Electricity Sound Effects", by: "BMacZero", url: "https://opengameart.org/content/electricity-sound-effects-0", use: "Real sparks, for chains and the shield.", license: "CC0, no credit needed", size: "2 WAVs, 49 KB" },
 ];
-const IMPORTANT = new Set("hurt shield_up shield_break level_up card_pick new_enemy win lose boss_warning boss_arrive boss_burst boss_dash boss_rewind exit_open loop_broken boss_down boss_input".split(" "));
+const IMPORTANT = new Set("hurt shield_up shield_break level_up card_pick new_enemy win lose boss_warning boss_arrive boss_burst boss_dash boss_rewind exit_open loop_broken boss_down boss_input squash_warn squash puzzle_open puzzle_a puzzle_b puzzle_solve arrow_new arrow_take".split(" "));
 
 let ctx, out, music = [], sounds = [], timers = [], loopStart = 0, running = "", last = {}, busyUntil = 0;
 const buffers = {}, info = {};
@@ -274,25 +294,44 @@ async function fight(crowd) {
   later(11, stop);
 }
 
-// === The Worst Case: how much it blocks sets how loud each layer is, as in the game ===
-const LAYERS = [["worst_case_base", 0], ["worst_case_more", 0.15], ["worst_case_most", 0.5]];
-const volumes = () => {
-  const blocked = Math.min(Math.max((+$("n").value - 4) / 24, 0), 1) * 0.8;
-  return LAYERS.map(([, from], i) => i ? Math.min(Math.max((blocked - from) / 0.03, 0), 1) : 1);
+// === Boss music in layers: a number from the boss sets how loud each layer is, as in the game ===
+const LAYERED = {
+  worst: { from: [0, 0.15, 0.5], files: ["worst_case_base", "worst_case_more", "worst_case_most"], slider: "n", shown: "count",
+    level: n => Math.min(Math.max((n - 4) / 24, 0), 1) * 0.8 },
+  singular: { from: [0, 0.2, 0.6], files: ["singular_line", "singular_plane", "singular_open"], slider: "angle", shown: "degrees",
+    level: angle => Math.sin(angle * Math.PI / 180) },
 };
-function setCrowd() {
-  $("count").textContent = $("n").value;
-  if (running === "worst") volumes().forEach((v, i) => music[i].gain.gain.setTargetAtTime(v, ctx.currentTime, 0.25));
+const volumes = boss => boss.from.map((from, i) => i ? Math.min(Math.max((boss.level(+$(boss.slider).value) - from) / 0.03, 0), 1) : 1);
+function follow(name) {
+  const boss = LAYERED[name];
+  $(boss.shown).textContent = $(boss.slider).value;
+  if (running === name) volumes(boss).forEach((v, i) => music[i].gain.gain.setTargetAtTime(v, ctx.currentTime, 0.25));
 }
-$("n").oninput = setCrowd;
-$("worst").onclick = () => {
+for (const name in LAYERED) {
+  const boss = LAYERED[name];
+  $(boss.slider).oninput = () => follow(name);
+  $(name).onclick = async () => {
+    audio();
+    const again = running === name; stop();
+    if (again) return;
+    $(name).classList.add("on");
+    await track(boss.files, { volumes: volumes(boss) });
+    running = name;
+  };
+}
+$("input").onclick = () => { audio(); effect("boss_input"); $("n").value = Math.min(+$("n").value + 7, 28); follow("worst") };
+$("squash").onclick = async () => {
   audio();
-  const again = running === "worst"; stop();
-  if (again) return;
-  running = "worst"; $("worst").classList.add("on");
-  track(LAYERS.map(l => l[0]), { volumes: volumes() });
+  await Promise.all(["squash_warn", "squash"].map(buffer));
+  effect("squash_warn"); later(1.4, () => effect("squash"));
 };
-$("input").onclick = () => { audio(); effect("boss_input"); $("n").value = Math.min(+$("n").value + 7, 28); setCrowd() };
+$("puzzle").onclick = async () => {
+  audio();
+  await Promise.all(["puzzle_open", "puzzle_a", "puzzle_b", "puzzle_solve"].map(buffer));
+  effect("puzzle_open");
+  ["puzzle_a", "puzzle_a", "puzzle_b"].forEach((step, i) => later(1.2 + i * 0.8, () => effect(step)));
+  later(2.8, () => effect("puzzle_solve"));
+};
 
 // === Lists ===
 const play = (name, aria) => `<button data-play="${name}" aria-label="${aria}">Play</button>`;
@@ -351,10 +390,10 @@ Promise.all(["effects/effects.json", "music/music.json"].map(f => fetch(f).then(
   effects.forEach(s => info[s.name] = s);
   tracks.forEach(s => info[s.name] = { ...s, music: true });
   const groups = all => Object.entries(all).map(([title, names]) => `<h3>${title}</h3><div class="list">${names.split(" ").map(n => row(n, label(n), "", info[n + "_b"])).join("")}</div>`).join("");
-  $("effects").innerHTML = groups(GROUPS); $("stage2").innerHTML = groups(STAGE_2);
-  $("music").innerHTML = tracks.filter(t => !/^(stage|worst_case)_(base|beat|lead|more|most)$/.test(t.name)).map(t => row(t.name, label(t.name).replace(/ alt$/, ", other direction"), "", false)).join("");
-  describe($("effects")); describe($("music")); describe($("stage2"));
-  for (const name of ["stage", "worst_case"]) $("c-" + name).checked = !!picks.change[name];
+  $("effects").innerHTML = groups(GROUPS); $("stage2").innerHTML = groups(STAGE_2); $("stage3").innerHTML = groups(STAGE_3);
+  $("music").innerHTML = tracks.filter(t => !/^(stage|worst_case|singular)_(base|beat|lead|more|most|line|plane|open)$/.test(t.name)).map(t => row(t.name, label(t.name).replace(/ alt$/, ", other direction"), "", false)).join("");
+  describe($("effects")); describe($("music")); describe($("stage2")); describe($("stage3"));
+  for (const name of ["stage", "worst_case", "singular"]) $("c-" + name).checked = !!picks.change[name];
   writePicks();
   say("Ready.");
 }).catch(() => say("The sounds couldn't be loaded. Reload the page to try again."));

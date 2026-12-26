@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/eigenvector.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/eigenvector.svg" id="art"]
+
+[node name="Eigenvector" instance=ExtResource("1")]
+script = ExtResource("2")
+speed = 75.0
+max_health = 40
+contact_damage = 16
+xp_value = 7
+
+[node name="Sprite2D" parent="." index="0"]
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])
+hover = 0.0

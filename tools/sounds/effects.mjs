@@ -11,7 +11,7 @@ const made = [];
 let dice = random(1);
 
 // ---------- Building blocks: numbers that change over time ----------
-// Pitches, levels and filter cutoffs can be a number, or a function of the time in seconds.
+// Pitches, levels and filter settings can be a number, or a function of the time in seconds.
 
 const at = (value, t) => (typeof value === "function" ? value(t) : value);
 
@@ -70,12 +70,13 @@ function filter(samples, type, cutoff, focus = 0.7) {
   let a = 0, b = 0;
   return samples.map((x, i) => {
     const g = Math.tan((Math.PI * Math.min(at(cutoff, i / RATE), RATE * 0.45)) / RATE);
-    const band = (g * (x - b) + a) / (1 + g * (g + 1 / focus));
+    const narrow = at(focus, i / RATE);
+    const band = (g * (x - b) + a) / (1 + g * (g + 1 / narrow));
     const low = b + g * band;
     a = 2 * band - a;
     b = 2 * low - b;
     if (type === "low") return low;
-    return type === "band" ? band / focus : x - band / focus - low;
+    return type === "band" ? band / narrow : x - band / narrow - low;
   });
 }
 
@@ -209,12 +210,12 @@ function crumble(seconds, pieces, from, to) {
 // ---------- Finishing and saving ----------
 
 // Cuts to length, removes anything too low to hear, fades the edges and sets the loudness.
-function finish(samples, seconds, loudness) {
+function finish(samples, seconds, loudness, longestFade) {
   let out = filter(samples, "high", 30).slice(0, Math.round(seconds * RATE));
   const peak = measure(out).peakDb;
   const quiet = 10 ** ((peak - 60) / 20);
   out = out.slice(0, Math.min(out.length, out.findLastIndex((x) => Math.abs(x) > quiet) + RATE / 100));
-  const fade = Math.max(0.012, Math.min(0.25, out.length / RATE / 5)) * RATE;
+  const fade = Math.max(0.012, Math.min(longestFade, out.length / RATE / 5)) * RATE;
   out = out.map((x, i) => {
     const end = Math.min(1, (out.length - 1 - i) / fade);
     return x * Math.min(1, i / 16) * end * end * (3 - 2 * end);
@@ -244,12 +245,14 @@ function problems(samples, seconds, loudness, about) {
 }
 
 // Makes one sound. `seconds` is the most it may last; `loudness` is that of its loudest moment, in dB.
-function sound(name, seconds, loudness, about, make) {
+// A short `longestFade` lets a sound stay strong until its very end.
+function sound(name, seconds, loudness, about, make, longestFade = 0.25) {
   dice = random([...name].reduce((seed, letter) => seed * 31 + letter.charCodeAt(0), 7) | 0);
-  const samples = finish(make(), seconds, loudness);
+  const samples = finish(make(), seconds, loudness, longestFade);
   saveWav(new URL(`${name}.wav`, FOLDER), samples);
   for (const problem of problems(samples, seconds, loudness, about)) console.log(`${name}: ${problem}`);
-  made.push({ name, about, ...(name.endsWith("_b") && { alternative: true }), ...measure(samples) });
+  const alternative = made.some((other) => name === `${other.name}_b`);
+  made.push({ name, about, ...(alternative && { alternative }), ...measure(samples) });
 }
 
 mkdirSync(FOLDER, { recursive: true });
@@ -962,6 +965,174 @@ sound("boss_input", 0.9, -15, "Seven drops stack up, each lower and heavier", ()
       [growl(0.85 - when, note(name), (t) => fall(0.03)(t) + 0.3 * fall(0.16)(t), 2400), 0.9 * heavy, when],
     ];
   })), 0.16, 0.25));
+
+// ---------- Stage 3: Linear Algebra ----------
+
+// Everything lands on one line: noise and tones from all sides are squeezed flat until one pure note is left.
+sound("projection", 0.35, -22, "Scattered hiss and tones flatten into one pure note", () => {
+  const line = note("D5");
+  const sides = [-15, -10, -6, -3, 4, 7, 11, 16];
+  return room(mix(
+    [touch(0.002, 1900), 0.6],
+    [filter(noise(0.1, gate(0.095, 0.002)), "band", line, ramp(0.6, 40, 0.08)), 0.45],
+    ...sides.map((far, i) =>
+      [osc(0.1, (t) => line * 2 ** ((far / 12) * Math.max(0, 1 - t / (0.05 + 0.004 * i))), gate(0.09, 0.002)), 0.17]),
+    [struck([[line / 2, 1, 0.012], [line * 2, 0.3, 0.006]]), 0.4, 0.078],
+    [osc(0.25, line, fall(0.04, 0.003)), 0.8, 0.078],
+  ), 0.12, 0.1);
+});
+
+// A row of small switches turns over together and points the other way.
+sound("transform", 0.35, -22, "Row of tiny switches flips over as one", () =>
+  room(mix(
+    ...[0, 1, 2, 3, 4, 5].map((i) => [key(0.62, 0.003), 0.8 - 0.04 * i, 0.0085 * i]),
+    [filter(noise(0.06, swell(0.055, 1)), "band", ramp(1700, 700, 0.06), 2.5), 0.25],
+    [key(1.25, 0.003), 0.9, 0.06],
+    [bell(note("G4"), 0.03, 0.9, 0.0015), 0.55, 0.062],
+    [bell(note("D4"), 0.034, 0.7, 0.0015), 0.55, 0.062],
+  ), 0.12, 0.1));
+
+// Twice the size is twice the pitch: the same tone answers one octave up, and fuller.
+sound("scale", 0.3, -22, "Small tone answered by itself, an octave higher and bigger", () => {
+  const tone = (pitch, decay) => struck([[pitch, 1, decay], [pitch * 2, 0.45, decay * 0.6], [pitch * 3, 0.2, decay * 0.4]]);
+  return room(mix(
+    [key(0.7, 0.003), 0.5],
+    [tone(note("A3"), 0.02), 0.65],
+    [key(1.4, 0.003), 0.7, 0.062],
+    [tone(note("A4"), 0.036), 0.95, 0.062],
+    [tone(note("A4") * 1.005, 0.036), 0.5, 0.062],
+    [boom(200, note("A2"), 0.02), 0.35, 0.062],
+  ), 0.14, 0.12);
+});
+
+// The two arrows of the vector puzzle: a is a plucked string, b is bowed glass.
+// They are a fifth apart, so they sound good together in any order.
+const ARROW_A = note("A4");
+const ARROW_B = note("E5");
+
+const pluck = (pitch, decay = 0.075) => mix(
+  [touch(0.002, 1800), 0.3],
+  [struck([1, 2, 3, 4, 5].map((k) => [pitch * k, 0.75 ** (k - 1) / k ** 0.5, decay / k])), 1],
+  [struck([[pitch / 2, 1, decay * 0.5]]), 0.3],
+);
+
+function bow(pitch, hold = 0.09) {
+  const level = (t) => gate(hold, 0.022)(t) * 0.5 + 0.5 * fall(hold * 0.8, 0.022)(t);
+  const part = (k) => osc(hold * 4, (t) => at(pitch, t) * k * (1 + 0.003 * Math.sin(2 * Math.PI * 6 * t)), level);
+  return mix(
+    [part(1), 1],
+    [part(1.004), 0.6],
+    [part(2), 0.16],
+    [part(2.76), 0.2],
+    [filter(noise(hold * 2, level), "band", (t) => at(pitch, t) * 2, 12), 0.13],
+    [struck([[at(pitch, 0) * 2, 1, 0.006]]), 0.12],
+  );
+}
+
+sound("puzzle_a", 0.35, -20, "Calm round plucked note", () => room(pluck(ARROW_A), 0.2, 0.2));
+
+sound("puzzle_b", 0.35, -20, "Calm glassy bowed note, a fifth higher", () => room(bow(ARROW_B), 0.2, 0.2));
+
+// The linear combination: a, then b, then a + b, and the target opens.
+sound("puzzle_solve", 1.4, -16, "Both arrow notes, then together, opening into a chord", () =>
+  room(mix(
+    [pluck(ARROW_A), 0.75],
+    [bow(ARROW_B), 0.7, 0.16],
+    [pluck(ARROW_A), 0.75, 0.34],
+    [bow(ARROW_B), 0.7, 0.34],
+    [key(1.3), 0.3, 0.52],
+    ...["C4", "G4", "C5", "G5"].map((name, i) => [pluck(note(name), 0.3), 0.55 - 0.05 * i, 0.52 + 0.012 * i]),
+    [bow(ARROW_B, 0.32), 0.55, 0.53],
+    [bell(note("C6"), 0.18, 0.5), 0.22, 0.6],
+  ), 0.28, 0.7));
+
+// Three rows of three lamps light up, and the two arrow notes stay in the air.
+sound("puzzle_open", 0.9, -18, "Rows of soft lamps light up and keep glowing", () => {
+  const rows = [["A4", "C5", "E5"], ["C5", "E5", "G5"], ["E5", "G5", "A5"]];
+  return room(mix(
+    ...rows.flatMap((row, i) => row.map((name, j) =>
+      [glass(note(name), 0.035), 0.5 + 0.06 * i, 0.12 * i + 0.028 * j])),
+    ...rows.map((_, i) => [key(1.1, 0.005), 0.25, 0.12 * i]),
+    [bell(ARROW_A, 0.13, 0.5), 0.75, 0.36],
+    [bell(ARROW_B, 0.13, 0.5), 0.6, 0.36],
+  ), 0.3, 0.5);
+});
+
+// Arrow b asks to be fetched: the call stops one step before it would feel finished.
+sound("arrow_new", 0.8, -18, "Curious glassy call that ends like a question", () =>
+  room(mix(
+    [touch(0.002, 1800), 0.25],
+    [bow(ARROW_B, 0.07), 0.75],
+    [bow(note("D5"), 0.07), 0.65, 0.13],
+    [bow(note("G5"), 0.15), 0.85, 0.28],
+  ), 0.28, 0.45));
+
+// Picked up: b's note swings like a compass needle and settles.
+sound("arrow_take", 0.5, -19, "Key snap, glassy note swings and settles", () => {
+  const needle = (t) => ARROW_B * (1 - 0.16 * Math.exp(-t / 0.05) * Math.cos(2 * Math.PI * 9 * t));
+  return room(mix(
+    [key(1.1), 0.6],
+    [bow(needle, 0.13), 0.85, 0.01],
+    [pluck(ARROW_A, 0.05), 0.3, 0.15],
+  ), 0.22, 0.25);
+});
+
+// One buzz, then the same buzz twice at once with weight under it. Nothing moves apart, it only gets heavier.
+sound("double_up", 0.3, -25, "One soft buzz comes back doubled and heavier", () => {
+  const hum = (name, hold) => growl(hold * 3, note(name), fall(hold), 1700);
+  return room(mix(
+    [touch(0.003, 900), 0.25],
+    [hum("A3", 0.022), 0.5],
+    [struck([[140, 1, 0.02], [310, 0.9, 0.014], [620, 0.4, 0.008]]), 0.5, 0.09],
+    [hum("A3", 0.055), 0.95, 0.09],
+    [hum("A2", 0.055), 0.7, 0.09],
+  ), 0.1, 0.08);
+});
+
+// It has aimed, and from here it only gets faster: one straight climb with no wobble.
+sound("charge", 0.5, -25, "Low engine rush climbing steadily in one line", () => {
+  const climb = ramp(note("A2"), note("Bb3"), 0.5);
+  let turn = 0;
+  const engine = draw(0.5, (t) => {
+    turn += ramp(16, 52, 0.5)(t) / RATE;
+    return (0.35 + 0.65 * swell(0.42, 1.2)(t)) * (1 - 0.55 * (turn % 1));
+  });
+  return mix(
+    [touch(0.004, 900), 0.3],
+    [growl(0.5, climb, (t) => engine[Math.round(t * RATE)], ramp(500, 1700, 0.5)), 1],
+    [filter(noise(0.5, swell(0.45, 1.5)), "band", ramp(350, 1500, 0.5), 2), 0.3],
+  );
+});
+
+// Everything is about to be flattened: a wide cluster closes in on one pitch, with faster and faster knocks.
+// It lasts exactly as long as the player has to get off the line.
+const FLAT = note("A3");
+
+sound("squash_warn", 1.4, -17, "Wide buzzing cluster squeezed tighter towards one pitch", () => {
+  const squeeze = (far) => (t) => FLAT * 2 ** (far * (1 - t / 1.4));
+  const press = (t) => 0.4 + 0.6 * swell(1.38, 1.6)(t);
+  const cluster = mix(...[-1.9, -1.2, -0.6, 0.45, 0.9, 1.4, 1.9].map((far) => [osc(1.4, squeeze(far), press, drum), 0.5]));
+  const knocks = [0, 0.35, 0.65, 0.9, 1.08, 1.2, 1.28, 1.34];
+  return mix(
+    [filter(crush(warm(cluster, 1), 4, 14), "low", ramp(1300, 2800, 1.4), 1), 0.75],
+    [filter(osc(1.4, FLAT, swell(1.38, 3), buzz), "low", 2400), 0.45],
+    ...knocks.map((when, i) => [struck([[note("Eb3"), 1, 0.02], [410, 0.7, 0.012], [900, 0.3, 0.006]]), 0.55 + 0.05 * i, when]),
+  );
+}, 0.012);
+
+// Flattened: one slab of sound on one pitch, with no fall, no spread and hardly any room.
+sound("squash", 0.9, -14, "Huge dry slam crushed into one flat note", () => {
+  const flat = (k) => osc(0.9, FLAT * k, 1, buzz);
+  const tone = crush(warm(mix([flat(0.5), 1], [flat(0.25), 0.7], [flat(1), 0.7]), 2), 5, 7);
+  const press = (t) => 0.5 * gate(0.32, 0.04)(t) + 0.5 * fall(0.16)(t);
+  const slab = tone.map((x, i) => x * press(i / RATE));
+  return room(mix(
+    [touch(0.007, 1300), 0.7],
+    [boom(130, FLAT / 4, 0.11, 0.01), 0.7],
+    [warm(filter(noise(0.4, fall(0.045, 0.002)), "low", 1500, 1), 2.5), 0.6],
+    [filter(slab, "low", glide(2600, 700, 0.2), 1), 1],
+  ), 0.08, 0.1);
+});
 
 writeFileSync(new URL("effects.json", FOLDER), JSON.stringify(made, null, 2) + "\n");
 console.log(`${made.length} sounds saved`);

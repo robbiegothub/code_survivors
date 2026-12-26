@@ -19,6 +19,8 @@ const BreakpointMine := preload("res://Scripts/breakpoint_mine.gd")
 const ACTION_RANGE := 650.0     # about as far as the player can see
 const AOE_RADIUS_SCALE := 25.0  # a Damage Area's "radius" number is in these pixel units
 
+const PROJECTION_RANGE := 320.0
+
 const ACTION_TIME := 0.2         # seconds each action after the first adds to the reload
 
 var _timer: float = 0.0
@@ -33,6 +35,7 @@ const MAX_EVENTS_PER_TICK := 64  # cap so an on_kill -> AoE -> on_kill cascade c
 # Per-event scratch state, reset at the start of every event run.
 var _shots_at: Dictionary = {}  # target -> shots fired at it this run; drives the spread fan
 var _damage_mult: float = 1.0  # boost_damage stacks into this
+var _shot_scale: float = 1.0   # scale blocks set this: size and speed of later shots
 var _pierce: int = 0           # pierce blocks set this; shots consume it
 
 # These last for the whole run, not just one event.
@@ -107,6 +110,7 @@ func _drain_events() -> void:
 func _run_event(event_type: StringName) -> void:
 	_shots_at.clear()
 	_damage_mult = 1.0
+	_shot_scale = 1.0
 	_pierce = int(BlockCatalog.bonus(&"pipeline"))
 	_interpreter.max_loop_depth = BlockCatalog.max_loop_depth()
 	_interpreter.max_loop_iterations = BlockCatalog.number_cap
@@ -120,11 +124,12 @@ func reload_time(actions: int) -> float:
 
 # The boosts that build up along one thread.
 func get_modifiers() -> Array:
-	return [_damage_mult, _pierce]
+	return [_damage_mult, _pierce, _shot_scale]
 
 func set_modifiers(modifiers: Array) -> void:
 	_damage_mult = modifiers[0]
 	_pierce = modifiers[1]
+	_shot_scale = modifiers[2]
 
 # The starting program, hand-built in code. It reproduces the original behavior:
 #   on_fire_tick -> shoot_toward( find_nearest_enemy )
@@ -163,13 +168,13 @@ func op_shoot_at(target: Node2D) -> void:
 func op_find_nearest_enemy() -> Node2D:
 	return nearest_enemy_to(_player.global_position)
 
-func nearest_enemy_to(point: Vector2) -> Node2D:
+func nearest_enemy_to(point: Vector2, ignore := {}) -> Node2D:
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	var nearest: Node2D = null
 	var nearest_dist := INF
 	for e in enemies:
 		var d: float = point.distance_squared_to(e.global_position)
-		if d < nearest_dist:
+		if d < nearest_dist and not ignore.has(e):
 			nearest_dist = d
 			nearest = e
 	return nearest
@@ -180,7 +185,8 @@ func op_shoot_in_direction(dir: Vector2) -> void:
 func spawn_shot(from: Vector2, dir: Vector2, damage: int) -> Area2D:
 	var p: Area2D = projectile_scene.instantiate()
 	p.position = from
-	p.setup(dir, projectile_speed, damage)
+	p.setup(dir, projectile_speed * _shot_scale, damage)
+	p.scale *= _shot_scale
 	p.pierce = _pierce
 	_projectiles_container.add_child(p)
 	return p
@@ -224,6 +230,12 @@ func op_enemy_position(enemy: Node2D) -> Variant:
 	if enemy == null:
 		return null
 	return enemy.global_position
+
+# How much an enemy lies in the direction the player is moving: 1 ahead, -1 behind.
+func op_dot_product(enemy: Node2D) -> float:
+	if enemy == null:
+		return 0.0
+	return _player.facing.dot(_player.global_position.direction_to(enemy.global_position))
 
 func op_enemy_by_health(most: bool) -> Node2D:
 	var best: Node2D = null
@@ -500,6 +512,27 @@ func op_shortest_path() -> void:
 		step = previous[step]
 	points.append(_player.global_position)
 	_flash_line(points, Color(1.0, 0.6, 0.35))
+
+# Slide enemies straight onto the line through the player and the target.
+func op_projection(target: Node2D) -> void:
+	var from := _player.global_position
+	var along := from.direction_to(target.global_position)
+	for e in enemies_near(from, PROJECTION_RANGE):
+		var offset: Vector2 = e.global_position - from
+		e.push_by((along * offset.dot(along) - offset).limit_length(150.0))
+		e.take_damage(_scaled_damage(0.7))
+	_flash_line([from - along * PROJECTION_RANGE, from + along * PROJECTION_RANGE], Color(0.89, 0.82, 0.63), 2.5, false)
+
+func op_transform() -> void:
+	for shot in _projectiles_container.get_children():
+		if shot is Area2D and not shot.is_queued_for_deletion():
+			var nearest := nearest_enemy_to(shot.global_position, shot._hit)
+			if nearest != null:
+				shot.homing_target = null
+				shot.setup(shot.global_position.direction_to(nearest.global_position), shot.speed, shot.damage)
+
+func op_scale() -> void:
+	_shot_scale = 2.0
 
 func op_monte_carlo() -> void:
 	for i in 6:

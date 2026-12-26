@@ -87,8 +87,10 @@ func show_time(seconds: float) -> void:
 func show_goal(text: String) -> void:
 	goal.text = text
 
-func show_banner(title: String, hint: String) -> void:
+# Red for a threat, unless told otherwise.
+func show_banner(title: String, hint: String, color := Color(1.0, 0.549, 0.604, 1)) -> void:
 	banner.get_node("Title").text = title
+	banner.get_node("Title").add_theme_color_override("font_color", color)
 	banner.get_node("Hint").text = hint
 	banner.visible = true
 	_banner_left = BANNER_SECONDS

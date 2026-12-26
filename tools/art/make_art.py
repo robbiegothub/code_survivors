@@ -257,6 +257,59 @@ def broken_worst_case():
         s += P([(x - 6, 4 - h), (x + 1, 1 - h), (x + 6, 5 - h), (x + 6, 6), (x - 6, 6)], STEEL_D, f'stroke="{KEY}" stroke-width="1.6"')
     return s
 
+# --- stage 3: Linear Algebra ---------------------------------------------------
+def scalar():
+    """Scalar: a small block inside the outline of the same block, twice the size."""
+    s = hover(12, 20) + box(-9.5, -9, 19, 8, 13, 2.8) + slit(-5, 2.8, 10, 2.6)
+    for a in (0, 90, 180, 270):                                              # corners of the bigger one
+        k = [(-18, -7), (-18, -14), (-14, -18), (-7, -18), (-7, -14), (-12.4, -14), (-14, -12.4), (-14, -7)]
+        s += g(outline([k], 1.3) + P(k, RED_L if a in (0, 90) else RED), f"rotate({a})")
+    return s
+
+def eigenvector():
+    """Eigenvector's head, pointing right. The game draws the shaft behind it, longer as it speeds up."""
+    head = [(20, 0), (3, -15), (-6, -15), (-9, -11), (-9, 11), (-6, 15), (3, 15)]
+    s = outline([head]) + P(head, RED) + P([(20, 0), (3, -15), (-6, -15), (-9, -11), (-9, -6), (2, -6), (9, 0)], RED_L)
+    s += P([(20, 0), (9, 0), (2, 6), (-9, 6), (-9, 11), (-6, 15), (3, 15)], RED_D)
+    return s + P(cham(-5.6, -6.6, 5.6, 13.2, 1.4), RED_DD) + P(cham(-4.2, -5, 2.8, 10, .9), HOT)
+
+def rotation_corner():
+    """One of Rotation Matrix's four corners, with its point to the right. Together they frame a square."""
+    arm = [(17, 0), (-2, -19), (-9, -12), (3, 0), (-9, 12), (-2, 19)]
+    s = outline([arm, cham(-12, -8.5, 17, 17, 4)]) + P(cham(-12, -8.5, 17, 17, 4), RED_D)
+    s += P(arm, RED) + P([(17, 0), (-2, -19), (-5.5, -15.5), (10, 0), (-5.5, 15.5), (-2, 19)], RED_L)
+    return s + P(cham(-9.6, -5.4, 5.6, 10.8, 1.4), RED_DD) + P(cham(-8.2, -3.8, 2.8, 7.6, .9), HOT)
+
+def bracket(tones=(RED_L, RED, RED_D)):
+    """The left bracket of a matrix, as a piece of armour."""
+    l, m, d = tones
+    whole = [(-46, -34), (-38, -42), (-16, -42), (-16, -26), (-28, -26), (-28, 28), (-16, 28), (-16, 44), (-38, 44), (-46, 36)]
+    s = outline([whole], 2) + P(whole, m) + P([(-46, -34), (-38, -42), (-16, -42), (-16, -33), (-46, -33)], l)
+    s += P([(-46, 34), (-28, 34), (-28, 35), (-16, 35), (-16, 44), (-38, 44), (-46, 36)], d) + P([(-32, -26), (-28, -26), (-28, 28), (-32, 28)], d)
+    return s + "".join(P(cham(-41.5, y, 5, 5, 1.2), l) for y in (-18, 0, 18))
+
+def matrix_core(broken=False):
+    """What the brackets hold: a slit, and four cells that the game lights while the boss can be hurt."""
+    plate = cham(-25, -32, 50, 66, 6)
+    s = outline([plate], 2) + P(plate, "#5d2a48") + P([(-19, -32), (19, -32), (25, -26), (25, -22), (-25, -22), (-25, -26)], "#7a3a5c")
+    s += P(cham(-19, -17, 38, 11, 3), RED_DD) + P(cham(-15, -13.8, 30, 4.6, 1.5), "#5a3550" if broken else HOT)
+    return s + "".join(P(cham(x, y, 17, 14, 2.6), RED_DD) for x in (-19, 2) for y in (-1, 16))
+
+def singular_matrix():
+    s = P(cham(-49, -30, 98, 82, 9), "#03070a", 'fill-opacity=".45"')
+    return s + matrix_core() + bracket() + g(bracket(), "scale(-1,1)")
+
+def broken_singular_matrix():
+    """Singular Matrix after a win: a bracket has come off, and its arrows lie flat on one line."""
+    def fallen(x0, x1, dashed):
+        k = 1 if x1 > x0 else -1
+        shaft = line([(x0, 74), (x1 - k * 10, 74)], KEY, 9) + line([(x0, 74), (x1 - k * 10, 74)], STEEL, 4.6, 'stroke-dasharray="9 6"' if dashed else "")
+        tip = [(x1, 74), (x1 - k * 13, 66), (x1 - k * 13, 82)]
+        return shaft + outline([tip]) + P(tip, STEEL)
+    s = fallen(-6, -100, False) + fallen(6, 78, True)
+    s += matrix_core(True) + bracket() + g(bracket((STEEL_L, STEEL, STEEL_D)), "translate(24,8) rotate(17) scale(-1,1)")
+    return s + line([(-10, -30), (-3, -18), (-9, -4), (3, 8), (-2, 32)], KEY, 2.4)
+
 # --- the boss -----------------------------------------------------------------
 def boss_head(broken=False):
     """Infinite Loop's machine. The belt that runs round it is made of the plates below."""
@@ -418,6 +471,8 @@ save("bubble", 48, 48, bubble()); save("bubble_holder", 48, 48, bubble_holder())
 for name, state in (("worst_case", "shut"), ("worst_case_open", "open")):
     save(name, 124, 116, worst_case(state))
 save("worst_case_bar", 20, 96, bar()); save("infinite_loop_broken", 220, 220, broken_loop()); save("worst_case_broken", 220, 180, broken_worst_case())
+save("scalar", 48, 48, scalar()); save("eigenvector", 48, 40, eigenvector()); save("rotation_matrix", 48, 48, rotation_corner())
+save("singular_matrix", 112, 116, singular_matrix()); save("singular_matrix_broken", 220, 200, g(broken_singular_matrix(), "translate(2,-12) scale(1.08)"))
 save("belt_plate", 40, 40, belt_plate("#c43e60", None)); save("belt_plate_lit", 40, 40, belt_plate("#f0607a", HOT)); save("belt_plate_broken", 40, 40, belt_plate(STEEL_D, None))
 save("shot", 32, 16, shot()); save("enemy_shot", 24, 24, enemy_shot()); save("helper_bot", 36, 36, helper()); save("breakpoint", 36, 36, mine())
 board(False); board(True)

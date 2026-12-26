@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/scalar.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/scalar.svg" id="art"]
+
+[node name="Scalar" instance=ExtResource("1")]
+script = ExtResource("2")
+speed = 70.0
+max_health = 60
+contact_damage = 8
+xp_value = 10
+
+[node name="Sprite2D" parent="." index="0"]
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])
