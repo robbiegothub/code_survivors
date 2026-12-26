@@ -9,11 +9,6 @@ const MAIN := "res://Scenes/Main.tscn"
 const ENEMY := preload("res://Scenes/enemy.tscn")
 const LETHAL := 9999
 
-class FakeWorstCase extends Node2D:
-	var share := 0.0
-	func blocked() -> float:
-		return share
-
 var main: Node
 var player: Node2D
 var weapon: WeaponController
@@ -1225,9 +1220,14 @@ func _test_stage_select() -> void:
 	_check("choosing a stage starts it", [get_tree().current_scene.name, get_tree().current_scene.stage.data["title"]], [&"MainScene", "Coding"])
 
 func _test_sound_limits() -> void:
+	await _fresh_run()
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
 	_check("every sound has a file", _missing_sound_files(), [])
+	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
+	var bosses: Array = main.stage.Stages.ALL.filter(func(stage: Dictionary) -> bool: return stage.has("boss"))
+	_check("every boss has its music", bosses.all(func(stage: Dictionary) -> bool:
+		return game_sounds.BOSS_MUSIC.has(stage["boss"]["name"])), true)
 
 	_silent_sounds()
 	for i in 100:
@@ -1335,14 +1335,39 @@ func _test_boss_sounds() -> void:
 
 	# The Worst Case's music follows how much damage it blocks.
 	await _fresh_run()
-	var worst_case := FakeWorstCase.new()
-	main.add_child(worst_case)
-	main.get_node("GameSounds")._boss = worst_case
-	Sound.play_music(&"worst_case")
-	for blocked in [0.3, 0.0]:
-		worst_case.share = blocked
-		await get_tree().create_timer(1.2).timeout
-		_check("the music has reached a crowd that blocks %d%%" % (blocked * 100), main.get_node("GameSounds")._crowd, blocked)
+	SceneManager.stage_index = 1
+	main.stage.begin(1)
+	main.stage._send_boss()
+	var worst_case: Node2D = enemies.get_children().back()
+	worst_case.set_physics_process(false)
+	_check("the Worst Case has its own music", Sound.music, &"worst_case")
+	for i in 13:
+		_spawn(Vector2(400, i * 40)).speed = 0.0
+	for crowd in ["a crowd", "no crowd"]:
+		if crowd == "no crowd":
+			for enemy in enemies.get_children():
+				if enemy != worst_case:
+					enemy.free()
+		await get_tree().create_timer(1.3).timeout
+		_check("its music follows " + crowd, main.get_node("GameSounds")._crowd, worst_case.blocked())
+	_check("which blocks nothing", worst_case.blocked(), 0.0)
+	SceneManager.stage_index = 0
+
+	# Enemies that do something special.
+	await _fresh_run()
+	_silent_sounds()
+	_spawn(Vector2(200, 0))
+	var bubble := _add_enemy_scene("res://Scenes/bubble.tscn", player.global_position + Vector2(300, 0))
+	bubble._swap_forward()
+	_check("Bubble's swap is heard", _heard(), ["swap"])
+	_silent_sounds()
+	bubble._swap_forward()
+	_check("but not when it stays put", _heard(), [])
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", player.global_position + Vector2(400, 0))
+	await _physics(75)
+	_check("Binary Searcher warns before it jumps", _heard(), ["jump_mark"])
+	await _physics(30)
+	_check("and is heard landing", [_heard().has("jump"), is_instance_valid(searcher)], [true, true])
 
 func _test_editor_sounds() -> void:
 	await _fresh_run()

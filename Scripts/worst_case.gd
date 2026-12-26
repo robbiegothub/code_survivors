@@ -4,6 +4,8 @@ extends "res://Scripts/enemy.gd"
 # n is, the more damage it blocks and the more it shoots, and it keeps adding to its input.
 # Keeping n small is what makes it beatable.
 
+signal acted(what: String)  # input
+
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 
 const SMALL_N := 4               # up to here it blocks nothing
@@ -46,6 +48,7 @@ func _add_input() -> void:
 	var spawner := _player.get_parent().get_node("Spawner")
 	for i in INPUT_ADDED:
 		spawner.add_enemy(spawner.enemy_scene, global_position + Vector2.from_angle(TAU * i / INPUT_ADDED) * INPUT_DISTANCE)
+	acted.emit("input")
 
 func _burst() -> void:
 	var shots := mini(6 + input_size() / 3, MAX_SHOTS)

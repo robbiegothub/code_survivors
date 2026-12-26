@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # Bubble sort, on legs: every so often it swaps places with an enemy that's nearer the
 # player, until it's at the front.
 
+signal acted(what: String)  # swap
+
 const SWAP_SECONDS := 2.0
 const SWAP_RANGE := 170.0
 const MIN_GAIN := 25.0      # not worth swapping for less
@@ -34,6 +36,7 @@ func _swap_forward() -> void:
 		var place := global_position
 		global_position = best.global_position
 		best.global_position = place
+		acted.emit("swap")
 
 func _draw() -> void:
 	# Swells as the next swap gets close.
