@@ -87,6 +87,20 @@ def pictures(C):
     out["caching"] = panel(-26, -22, 52, 44) + "".join(rect(-16 + (i % 3) * 12, -12 + (i // 3) * 13, 8, 9, C) for i in range(6)) + me(-78, 0, 1.4) + arrow(-56, -8, -30, -8) + arrow(-30, 9, -56, 9) + dash((30, 0), (76, 0)) + panel(78, -16, 26, 32, M)
     out["bandwidth"] = "".join(L((-90, y), (62, y), w=5, c=C if i % 2 == 0 else M) + head(74, y, 0, C if i % 2 == 0 else M, 1.3) for i, y in enumerate((-28, -14, 0, 14, 28)))
     out["more_ram"] = panel(-78, -20, 116, 34) + "".join(rect(-70 + i * 21, -13, 15, 18, C) for i in range(5)) + "".join(rect(-72 + i * 10, 16, 6, 8, "#e0aa66") for i in range(11)) + L((66, -14), (66, 10), w=6) + L((54, -2), (78, -2), w=6)
+    # --- algorithms
+    out["sort"] = "".join(foe(-78 + i * 38, 12 - k * 8, k) for i, k in enumerate((.7, .95, 1.2, 1.5, 1.8))) + arrow(-92, 34, 96, 34)
+    s = ""
+    for r, (lo, hi) in enumerate(((0, 8), (4, 8), (4, 6))):       # each row keeps half of the one above
+        for i in range(8):
+            s += P(cham(-86 + i * 22, -37 + r * 19, 18, 13, 2.4), C if lo <= i < hi else "none", f'stroke="{M}" stroke-width="1.4"')
+    out["binary_search"] = s + P([(26, 21), (18, 33), (34, 33)], HOT) + rect(23.6, 31, 4.8, 8, HOT)
+    s = "".join(P(cham(34, -39 + i * 16, 50, 13, 2.4), "none" if i != 3 else mix(C, ink, .6), f'stroke="{C if i == 3 else M}" stroke-width="{2.4 if i == 3 else 1.4}"') for i in range(5))
+    out["hash_table"] = me(-82, 0, 1.4) + L((-62, 0), (-46, 0)) + panel(-46, -17, 34, 34) + L((-34, -9), (-37, 9), w=2.4) + L((-23, -9), (-26, 9), w=2.4) + L((-40, -3.6), (-18, -3.6), w=2.4) + L((-41, 4), (-19, 4), w=2.4) + L((-12, 0), (4, 0), (19.5, 15.5), (24, 15.5)) + head(29, 15.5, 0) + s + foe(59, 15.5, .56)
+    n = {"a": (-50, -26), "b": (-46, 24), "c": (-8, 2), "d": (4, -32), "e": (30, 28), "f": (44, -14)}
+    at = {"s": (-86, 2), "t": (84, 4), **n}
+    s = "".join(line((at[p], at[q]), M, 1.8) for p, q in ("sa", "ad", "df", "be", "cd", "ac", "et", "ce"))
+    s += line([at[k] for k in "sbcft"], C, 4) + "".join(dot(*at[k], 5.6, C if k in "bcf" else M) for k in n)
+    out["shortest_path"] = s + me(-88, 0, 1.2) + foe(88, 4, 1.3)
     # --- data science
     def grid(x, holes, c): return "".join(rect(x + i % 4 * 15, -28 + i // 4 * 15, 12, 12, "none" if i in holes else c, f'stroke="{M}" stroke-width="1.4"' if i in holes else "") for i in range(16))
     out["data_cleaning"] = grid(-88, (2, 5, 11, 12), M) + arrow(-18, 0, 16, 0) + grid(30, (), C)

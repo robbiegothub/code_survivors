@@ -4,6 +4,9 @@ extends "res://Scripts/enemy.gd"
 # n is, the more damage it blocks and the more it shoots, and it keeps adding to its input.
 # Keeping n small is what makes it beatable.
 
+const SHUT := preload("res://Assets/art/worst_case.svg")
+const OPEN := preload("res://Assets/art/worst_case_open.svg")
+const BAR := preload("res://Assets/art/worst_case_bar.svg")
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 
 const SMALL_N := 4               # up to here it blocks nothing
@@ -15,6 +18,7 @@ const INPUT_DISTANCE := 150.0
 const BURST_SECONDS := 4.0
 const MAX_SHOTS := 18
 
+var _shown := 0.0                # how high the bars are drawn, catching up with blocked()
 var _input_in := 3.0
 var _burst_in := BURST_SECONDS
 
@@ -60,11 +64,15 @@ func status_text() -> String:
 		return "n = %d. The input is small: hit it now!" % input_size()
 	return "n = %d, so it blocks %d%% of damage. Clear the crowd!" % [input_size(), roundi(blocked() * 100.0)]
 
-# Bars that climb with n, like the graph of a slow algorithm.
+# Bars climb out of it as n grows, like the graph of a slow algorithm. With a small input
+# its front opens, and the glowing core shows that it can be hurt. (Drawn at its own scale.)
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 17.0, Color(0.15, 0.04, 0.04))
-	draw_circle(Vector2.ZERO, 15.5, Color(0.35, 0.1, 0.12))
 	var share := blocked() / MAX_BLOCKED
+	_shown = lerpf(_shown, share, 0.08)
+	$Sprite2D.texture = OPEN if share == 0.0 else SHUT
+	var sway: float = $Sprite2D.offset.y * $Sprite2D.scale.y
 	for i in 5:
-		var height := 2.0 + (i + 1) * (i + 1) * 0.7 * (0.25 + 0.75 * share)
-		draw_rect(Rect2(-10.5 + i * 4.3, 9.0 - height, 3.4, height), Color(1.0, 0.8, 0.3).lerp(Color(1.0, 0.25, 0.25), share))
+		var tall := 5.0 + (i + 1) * (i + 1) / 25.0 * (10.0 + 72.0 * _shown)
+		var size := Vector2(16.0, tall + 2.0)
+		var at := Vector2(-42.0 + i * 17.0, -8.0 - size.y) / scale.x + Vector2(0, sway)
+		draw_texture_rect_region(BAR, Rect2(at, size / scale.x), Rect2(Vector2(8, 8), size * 4.0), Color.WHITE.lerp(Color(1.25, 1.1, 1.0), _shown))

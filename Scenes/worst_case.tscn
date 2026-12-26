@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
 [ext_resource type="Script" path="res://Scripts/worst_case.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/worst_case.svg" id="art"]
 
 [node name="WorstCase" instance=ExtResource("1")]
 script = ExtResource("2")
@@ -11,4 +12,7 @@ contact_damage = 18
 xp_value = 60
 
 [node name="Sprite2D" parent="." index="0"]
-visible = false
+show_behind_parent = true
+scale = Vector2(0.083, 0.083)
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])

@@ -6,7 +6,7 @@ It's made for people who have never written code. The blocks and upgrades you co
 
 ![The player surrounded by enemies while the weapon fires](docs/screenshots/battle.png)
 
-The game is in development. Two stages are playable. The enemies and boss of the second one still have placeholder art.
+The game is in development. Two stages are playable.
 
 ## How to play
 
@@ -79,7 +79,6 @@ Every block and upgrade comes with one plain sentence about the real idea. You s
 **Planned, not playable yet**
 
 - Six more stages: Linear Algebra, Calculus, Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
-- Art for the second stage's enemies and boss
 
 ## Run it from source
 

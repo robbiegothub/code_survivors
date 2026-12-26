@@ -44,7 +44,7 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 	content.add_child(top)
 	var scene := EndScene.new()
 	scene.won = won
-	scene.boss_art = stage["boss"].has("picture")
+	scene.boss = load(stage["boss"]["broken"])
 	top.add_child(scene)
 	var result := VBoxContainer.new()
 	result.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -74,7 +74,7 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 		ideas.add_theme_constant_override("v_separation", 14)
 		content.add_child(ideas)
 		if won:
-			ideas.add_child(_idea(stage["boss"]["name"], stage["boss"]["lesson"], stage["boss"].get("picture", "res://Assets/art/stages/%d.svg" % next), Look.HOT))
+			ideas.add_child(_idea(stage["boss"]["name"], stage["boss"]["lesson"], stage["boss"]["picture"], Look.HOT))
 		for lesson in lessons:
 			ideas.add_child(_idea(lesson["title"], lesson["lesson"], lesson["picture"], BlockLessons.TOPICS[lesson["topic"]]["color"]))
 
