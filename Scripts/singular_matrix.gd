@@ -8,6 +8,8 @@ extends "res://Scripts/enemy.gd"
 # Every so often it squashes the enemies around it onto the line of its second arrow, and
 # hits whatever is on that line.
 
+signal acted(what: String)  # warn or squash
+
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 const LineFlash := preload("res://Scripts/line_flash.gd")
 
@@ -31,6 +33,8 @@ func _physics_process(delta: float) -> void:
 	if _dead or _player == null:
 		return
 	first = global_position.angle_to_point(_player.global_position)
+	if _squash_in > WARN_SECONDS and _squash_in - delta <= WARN_SECONDS:
+		acted.emit("warn")
 	_squash_in -= delta
 	if _squash_in > WARN_SECONDS:
 		# Pointing the opposite way is on the same line too, so take the shorter turn.
@@ -54,6 +58,7 @@ func take_damage(amount: int) -> void:
 		super(through)
 
 func _squash() -> void:
+	acted.emit("squash")
 	var along := Vector2.from_angle(second)
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var offset: Vector2 = enemy.global_position - global_position

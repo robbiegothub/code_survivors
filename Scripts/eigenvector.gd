@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # Never turns: it aims once, then only gets faster along that line. A transformation can
 # stretch an eigenvector, but can't change the line it's on.
 
+signal acted(what: String)  # charge
+
 const STRETCH_PER_SECOND := 0.7
 const MAX_STRETCH := 4.0
 const MAX_SPEED := 420.0
@@ -16,6 +18,7 @@ func _physics_process(delta: float) -> void:
 	if _player != null and (heading == Vector2.ZERO or global_position.distance_to(_last_position) > JUMP):
 		heading = global_position.direction_to(_player.global_position)
 		stretch = 1.0
+		acted.emit("charge")
 	super(delta)
 	_last_position = global_position
 	if _sleep_time <= 0.0:

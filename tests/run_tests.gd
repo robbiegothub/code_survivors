@@ -75,6 +75,7 @@ func _run() -> void:
 		_test_sound_limits,
 		_test_run_sounds,
 		_test_boss_sounds,
+		_test_linear_sounds,
 		_test_editor_sounds,
 	]
 	var part := _part_to_run()
@@ -1227,7 +1228,10 @@ func _test_sound_limits() -> void:
 	await _fresh_run()
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
-	_check("every sound has a file", _missing_sound_files(), [])
+	# These wait for the user's approval.
+	var waiting := [&"projection", &"transform", &"scale", &"double_up", &"charge", &"squash_warn", &"squash", &"puzzle_open",
+		&"puzzle_a", &"puzzle_b", &"puzzle_solve", &"arrow_new", &"arrow_take", "singular_line", "singular_plane", "singular_open"]
+	_check("every other sound has a file", _missing_sound_files(), waiting)
 	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
 	var bosses: Array = main.stage.Stages.ALL.filter(func(stage: Dictionary) -> bool: return stage.has("boss"))
 	_check("every boss has its music", bosses.all(func(stage: Dictionary) -> bool:
@@ -1353,7 +1357,7 @@ func _test_boss_sounds() -> void:
 				if enemy != worst_case:
 					enemy.free()
 		await get_tree().create_timer(1.3).timeout
-		_check("its music follows " + crowd, main.get_node("GameSounds")._crowd, worst_case.blocked())
+		_check("its music follows " + crowd, main.get_node("GameSounds")._boss_level, worst_case.blocked())
 	_check("which blocks nothing", worst_case.blocked(), 0.0)
 	SceneManager.stage_index = 0
 
@@ -1372,6 +1376,57 @@ func _test_boss_sounds() -> void:
 	_check("Binary Searcher warns before it jumps", _heard(), ["jump_mark"])
 	await _physics(30)
 	_check("and is heard landing", [_heard().has("jump"), is_instance_valid(searcher)], [true, true])
+
+func _test_linear_sounds() -> void:
+	await _start_stage(2)
+	var puzzle: Node2D = main.get_node("Puzzle")
+	_silent_sounds()
+	puzzle._open(player.global_position + Vector2(300, 0))
+	_check("the puzzle opening", _heard(), ["puzzle_open"])
+	for pad in [1, 3]:
+		puzzle.press(pad)
+	_check("each arrow has its own sound", _heard(), ["puzzle_open", "puzzle_a", "puzzle_b"])
+	for pad in [1, 1]:
+		puzzle.press(pad)
+	_silent_sounds()
+	puzzle.press(3)
+	_check("the last step leads into solving it", _heard(), ["puzzle_b", "puzzle_solve"])
+
+	var scalar := _add_enemy_scene("res://Scenes/scalar.tscn", player.global_position + Vector2(300, 0))
+	_silent_sounds()
+	scalar._scale_others()
+	_check("a Scalar with nothing to double is quiet", _heard(), [])
+	_spawn(Vector2(350, 0))
+	scalar._scale_others()
+	_check("doubling is heard", _heard(), ["double_up"])
+	_silent_sounds()
+	_add_enemy_scene("res://Scenes/eigenvector.tscn", player.global_position + Vector2(500, 0))
+	await _physics(2)
+	_check("so is an Eigenvector taking aim", _heard(), ["charge"])
+
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.global_position = player.global_position + Vector2(400, 0)
+	_check("the Singular Matrix has its own music", Sound.music, &"singular")
+	_silent_sounds()
+	boss._squash_in = boss.WARN_SECONDS + 0.02
+	await _physics(4)
+	_check("it warns once before it squashes", _heard(), ["squash_warn"])
+	boss._squash_in = 0.01
+	await _physics(2)
+	_check("and then squashes", _heard().has("squash"), true)
+	boss.set_physics_process(false)
+	for across in [0.0, PI / 2.0]:
+		boss.second = boss.first + across
+		_silent_sounds()
+		var shot := weapon.spawn_shot(boss.global_position, Vector2.RIGHT, 1)
+		main.get_node("GameSounds")._on_shot_hit(boss, shot)
+		shot.free()
+		_check("shots at determinant %d" % boss.determinant(), _heard(), ["hit" if across > 0.0 else "blocked"])
+	main.get_node("GameSounds")._boss_level = 0.9
+	await get_tree().create_timer(0.6).timeout
+	_check("its music follows the determinant", main.get_node("GameSounds")._boss_level, 1.0)
+	SceneManager.stage_index = 0
 
 func _test_editor_sounds() -> void:
 	await _fresh_run()

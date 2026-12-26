@@ -14,8 +14,9 @@ const ACTIONS := {
 	&"heal_self": &"heal", &"overclock": &"speed_up",
 	&"boost_damage": &"power_up", &"pierce": &"power_up", &"train": &"power_up",
 	&"sort": &"sort", &"binary_search": &"binary_search", &"hash_table": &"hash_table", &"shortest_path": &"shortest_path",
+	&"projection": &"projection", &"transform": &"transform", &"scale": &"scale",
 }
-const HELPS_PLAYER := [&"heal_self", &"overclock", &"boost_damage", &"pierce", &"train"]  # no enemy needed
+const HELPS_PLAYER := [&"heal_self", &"overclock", &"boost_damage", &"pierce", &"train", &"scale"]  # no enemy needed
 # A program's actions are heard one after another, so a loop sounds like a loop and
 # threads sound together.
 const STEP_SECONDS := 0.07
@@ -25,10 +26,22 @@ const MAX_STEPS := 8
 const ENEMY_SOUNDS := {
 	"swap": &"swap", "mark": &"jump_mark", "jump": &"jump",
 	"dash": &"boss_dash", "rewind": &"boss_rewind", "exit": &"exit_open", "broken": &"loop_broken",
-	"input": &"boss_input",
+	"input": &"boss_input", "double": &"double_up", "charge": &"charge",
+	"warn": &"squash_warn", "squash": &"squash",
 }
-const BOSS_MUSIC := { "Infinite Loop": &"boss", "Worst Case": &"worst_case" }
-const CROWD_FADE := 0.3  # how fast the Worst Case's music can follow the crowd, per second
+const PUZZLE_SOUNDS := {
+	"open": &"puzzle_open", "a": &"puzzle_a", "b": &"puzzle_b", "edge": &"wire_refused",
+	"solve": &"puzzle_solve", "offer": &"arrow_new", "take": &"arrow_take",
+}
+# Each boss's music, and what brings its layers in: one of the boss's functions, from 0 to 1.
+const BOSS_MUSIC := {
+	"Infinite Loop": [&"boss", &""],
+	"Worst Case": [&"worst_case", &"blocked"],
+	"Singular Matrix": [&"singular", &"determinant"],
+}
+const FOLLOW_SPEED := 0.3     # how fast the music can follow the boss, per second
+const NO_DAMAGE_BELOW := 0.2  # hits on the Singular Matrix bounce off under this determinant
+const BIG := 10.0             # an enemy with this much extra reach falls more heavily
 const WIN_WAIT := 1.0  # after the boss goes down
 
 const BreakpointMine := preload("res://Scripts/breakpoint_mine.gd")
@@ -37,7 +50,7 @@ const HelperBot := preload("res://Scripts/helper_bot.gd")
 
 var _ended := false
 var _boss: Node2D
-var _crowd := 0.0
+var _boss_level := 0.0  # where the boss's music has got to
 
 @onready var _main := get_parent()
 @onready var _spawner: Node = _main.get_node("Spawner")
@@ -59,6 +72,7 @@ func _ready() -> void:
 	_stage.boss_arrived.connect(_on_boss_arrived)
 	_stage.cleared.connect(_on_run_ended.bind(true))
 
+	_main.get_node("Puzzle").acted.connect(func(what: String) -> void: Sound.play(PUZZLE_SOUNDS[what]))
 	_main.get_node("LevelUpScreen").choice_selected.connect(func(_id: StringName) -> void: Sound.play(&"card_pick"))
 	_connect_editor()
 	var pause_menu: CanvasLayer = _main.get_node("PauseMenu")
@@ -74,9 +88,9 @@ func _process(delta: float) -> void:
 		Sound.play_music(&"stage")
 	if Sound.music == &"stage":
 		Sound.set_music_progress(_spawner.progress())
-	elif Sound.music == &"worst_case":
-		_crowd = move_toward(_crowd, _boss.blocked(), CROWD_FADE * delta)
-		Sound.set_music_progress(_crowd)
+	elif is_instance_valid(_boss) and _boss_music()[1] != &"":
+		_boss_level = move_toward(_boss_level, _boss.call(_boss_music()[1]), FOLLOW_SPEED * delta)
+		Sound.set_music_progress(_boss_level)
 
 # === Fighting ===
 
@@ -101,8 +115,10 @@ func _on_projectile_added(node: Node) -> void:
 				Sound.play(&"blast"))
 
 func _on_shot_hit(body: Node, shot: Area2D) -> void:
-	if body.is_in_group("enemies"):
-		Sound.play(&"blocked" if body.blocks_shot(shot.direction) else &"hit")
+	if not body.is_in_group("enemies"):
+		return
+	var bounces: bool = body.blocks_shot(shot.direction) or (body.has_method("determinant") and body.determinant() < NO_DAMAGE_BELOW)
+	Sound.play(&"blocked" if bounces else &"hit")
 
 func _on_enemy_added(enemy: Node) -> void:
 	enemy.died.connect(_on_enemy_died.bind(enemy))
@@ -115,7 +131,7 @@ func _on_enemy_died(enemy: Node) -> void:
 	if enemy.get("copies_left"):
 		Sound.play(&"split")
 	else:
-		Sound.play(&"kill_big" if enemy.extra_reach > 0.0 else &"kill")
+		Sound.play(&"kill_big" if enemy.extra_reach >= BIG else &"kill")
 
 # === The stage and its boss ===
 
@@ -126,8 +142,11 @@ func _on_boss_warning() -> void:
 func _on_boss_arrived(boss: Node2D) -> void:
 	Sound.play(&"boss_arrive")
 	_boss = boss
-	_crowd = 0.0
-	Sound.play_music(BOSS_MUSIC[_stage.data["boss"]["name"]], 0.5)
+	_boss_level = 0.0
+	Sound.play_music(_boss_music()[0], 0.5)
+
+func _boss_music() -> Array:
+	return BOSS_MUSIC[_stage.data["boss"]["name"]]
 
 # The Infinite Loop's music is exactly as long as its loop, and starts over with it.
 func _on_enemy_acted(what: String) -> void:
