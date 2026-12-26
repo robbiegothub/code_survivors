@@ -3,6 +3,8 @@ extends "res://Scripts/enemy.gd"
 # Makes the enemies around it twice as tough, the way multiplying by 2 scales a vector.
 # Worth taking out first.
 
+signal acted(what: String)  # double
+
 const SCALE_SECONDS := 3.0
 const SCALE_RANGE := 170.0
 const TARGETS := 2
@@ -23,9 +25,11 @@ func _scale_others() -> void:
 	var left := TARGETS
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if left == 0:
-			return
+			break
 		if other != self and other.global_position.distance_to(global_position) <= SCALE_RANGE and other.double_up():
 			left -= 1
+	if left < TARGETS:
+		acted.emit("double")
 
 func _draw() -> void:
 	# The ring reaches out as the next scaling gets close.

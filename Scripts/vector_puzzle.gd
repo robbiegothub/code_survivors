@@ -8,6 +8,7 @@ extends Node2D
 # few tries a new b appears nearby to fetch. The rounds themselves are in stages.gd.
 
 signal said(title: String, hint: String)
+signal acted(what: String)  # open, step, refuse, solve, new_arrow or pick_up
 
 const AoeFlash := preload("res://Scripts/aoe_flash.gd")
 
@@ -91,6 +92,9 @@ func press(pad: int) -> void:
 	_tries += 1
 	if absi(to.x) <= GRID.x and absi(to.y) <= GRID.y:
 		counts[arrow] += PADS[pad]["step"]
+		acted.emit("step")
+	else:
+		acted.emit("refuse")
 	if tip() == rounds[solved]["target"]:
 		_solve()
 	elif rounds[solved].has("swap") and arrows[1] != rounds[solved]["swap"] and new_arrow_at == null and _tries >= TRIES_BEFORE_SWAP:
@@ -106,6 +110,7 @@ func _open(at: Vector2) -> void:
 	_tries = 0
 	_on_pad = _pad_under_player()
 	said.emit(rounds[solved]["title"], rounds[solved]["hint"])
+	acted.emit("open")
 	queue_redraw()
 
 func _close() -> void:
@@ -115,6 +120,7 @@ func _close() -> void:
 
 func _solve() -> void:
 	said.emit("Solved: %s" % _sum_text(), rounds[solved]["lesson"])
+	acted.emit("solve")
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		var offset: Vector2 = enemy.global_position - _player.global_position
 		if offset.length() <= PUSH_RANGE:
@@ -132,12 +138,14 @@ func _offer_new_arrow() -> void:
 	var away := (global_position - _player.global_position).normalized()
 	new_arrow_at = global_position + (away if away != Vector2.ZERO else Vector2.UP) * 380.0
 	said.emit("a and b lie on one line", "They can never reach the target. Fetch a new b!")
+	acted.emit("new_arrow")
 
 func _take_new_arrow() -> void:
 	arrows[1] = rounds[solved]["swap"]
 	counts = [0, 0]
 	new_arrow_at = null
 	said.emit("b points another way now", "Together, a and b can reach every point again.")
+	acted.emit("pick_up")
 	queue_redraw()
 
 func _pad_under_player() -> int:

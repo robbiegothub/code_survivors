@@ -1340,6 +1340,8 @@ func _test_vector_puzzle() -> void:
 	await _start_stage(2)
 	var puzzle: Node2D = main.get_node("Puzzle")
 	var spawner := main.get_node("Spawner")
+	var heard: Array = []
+	puzzle.acted.connect(func(what: String) -> void: heard.append(what))
 	await _physics(3)
 	_check("the puzzle waits for its time", [puzzle.is_open, puzzle.visible, main.stage.goal_text()], [false, false, "Puzzle 1 of 3 opens in 00:15"])
 	spawner.stage_time = puzzle.rounds[0]["from"]
@@ -1392,6 +1394,7 @@ func _test_vector_puzzle() -> void:
 		await _use_pad(puzzle, pad)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_check("each thing that happens in the puzzle is announced", ["open", "step", "refuse", "solve", "new_arrow", "pick_up"].map(heard.count), [3, 18, 1, 3, 1, 1])
 	_check("solving all three brings the boss", [puzzle.solved, main.stage.state], [3, main.stage.State.WARNING])
 
 	# Rounds marked as impossible really are, and the others aren't.
@@ -1417,8 +1420,11 @@ func _test_linear_enemies() -> void:
 	var boss := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(300, -100))
 	boss.is_boss = true
 	var full: int = close.current_health
+	var doubled: Array = []
+	scalar.acted.connect(func(what: String) -> void: doubled.append(what))
 	scalar._scale_others()
 	scalar._scale_others()
+	_check("Scalar is only announced when it doubles something", doubled, ["double"])
 	_check("Scalar doubles enemies near it once, but not bosses", [close, far, boss].map(func(e: Node2D) -> int: return e.current_health), [full * 2, full, full])
 
 	_clear_enemies()
@@ -1472,6 +1478,12 @@ func _test_singular_matrix() -> void:
 	boss.second = boss.first + PI / 6.0
 	boss.take_damage(100)
 	_check("Singular Matrix: in between, the determinant decides", full - boss.current_health, 150)
+
+	var acts: Array = []
+	boss.acted.connect(func(what: String) -> void: acts.append(what))
+	boss._squash_in = boss.WARN_SECONDS + 0.05
+	await _physics(100)
+	_check("Singular Matrix: warns once, then squashes", acts, ["warn", "squash"])
 
 	boss.second = boss.first + 0.5
 	boss._squash_in = 9.0
