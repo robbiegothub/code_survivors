@@ -2181,6 +2181,9 @@ func _test_algorithm_blocks() -> void:
 	enemies.get_child(1).is_boss = true
 	enemies.get_child(1).current_health = 1000
 	weapon.op_binary_search()
+	var flash: Node2D = projectiles.get_children().back()
+	_check("Singular Matrix: the flash is exactly where it hits", [flash.strip, flash.width, flash.points[0].distance_to(flash.points[1])],
+		[true, boss.LINE_HALF_WIDTH * 2.0, boss.LINE_LENGTH * 2.0])
 	_check("Binary Search doesn't halve a boss", enemies.get_child(1).current_health, 1000 - 19)
 
 	await _action_scene(&"hash_table", [Vector2(400, 0)])
@@ -2212,6 +2215,7 @@ func _test_linear_blocks() -> void:
 		[&"hat", &"next", &"one", &"exec"], [&"one", &"next", &"scale", &"exec"], [&"scale", &"next", &"two", &"exec"], [&"hat", &"next", &"other", &"exec"],
 		[&"near", &"enemy", &"one", &"target"], [&"near", &"enemy", &"two", &"target"], [&"near", &"enemy", &"other", &"target"],
 	])
+	_check("Projection draws a straight line", projectiles.get_children().back().traced, false)
 	weapon.execute()
 	var usual: float = weapon.projectile_speed
 	_check("Scale doubles the speed of the shots after it", projectiles.get_children().map(func(p: Node) -> float: return p.speed), [usual, usual * 2.0, usual])

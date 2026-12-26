@@ -81,6 +81,7 @@ func _squash() -> void:
 	flash.points = [global_position - along * LINE_LENGTH, global_position + along * LINE_LENGTH]
 	flash.color = Color(1.0, 0.35, 0.35)
 	flash.width = LINE_HALF_WIDTH * 2.0
+	flash.strip = true
 	_player.get_parent().get_node("Projectiles").add_child(flash)
 
 func is_on_line(point: Vector2) -> bool:

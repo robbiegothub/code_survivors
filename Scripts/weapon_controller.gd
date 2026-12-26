@@ -521,7 +521,7 @@ func op_projection(target: Node2D) -> void:
 		var offset: Vector2 = e.global_position - from
 		e.push_by((along * offset.dot(along) - offset).limit_length(150.0))
 		e.take_damage(_scaled_damage(0.7))
-	_flash_line([from - along * PROJECTION_RANGE, from + along * PROJECTION_RANGE], Color(0.89, 0.82, 0.63))
+	_flash_line([from - along * PROJECTION_RANGE, from + along * PROJECTION_RANGE], Color(0.89, 0.82, 0.63), 2.5, false)
 
 func op_transform() -> void:
 	for shot in _projectiles_container.get_children():
