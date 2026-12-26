@@ -128,6 +128,13 @@ func _test_offers_are_usable() -> void:
 		BlockCatalog.reset()
 		var last_ids: Array = []
 		for level in 20:
+			# Everything that could be offered now, so nothing depends on a rare card turning up.
+			for grant in BlockCatalog._usable_grants():
+				for type in grant:
+					seen[type] = true
+					var why := _why_unusable(type, PackedStringArray(grant))
+					if why != "":
+						problems["%s: %s" % ["+".join(grant), why]] = true
 			var cards := BlockCatalog.get_random_grants(3)
 			var ids := cards.map(func(c: Dictionary) -> StringName: return c["id"])
 			if cards.size() != 3:
@@ -139,12 +146,6 @@ func _test_offers_are_usable() -> void:
 			var topics := {}
 			for card in cards:
 				topics[card["topic"]] = true
-				var added := String(card["id"]).split("+")
-				for type in added:
-					seen[StringName(type)] = true
-					var why := _why_unusable(StringName(type), added)
-					if why != "":
-						problems["%s: %s" % [card["id"], why]] = true
 			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.is_action(String(id).split("+")[0])):
 				problems["no action in an offer"] = true
 			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.Upgrades.ALL.has(id)):
@@ -174,13 +175,9 @@ func _test_offers_are_usable() -> void:
 	_check("upgrades are offered once they help", _offered_upgrades(), [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS])
 	BlockCatalog.reset()
 
-# Which upgrades turn up over many offers, without picking any.
 func _offered_upgrades() -> Array:
-	var ids := {}
-	for i in 300:
-		for card in BlockCatalog.get_random_grants(3):
-			ids[card["id"]] = true
-	return [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS].filter(func(id: StringName) -> bool: return ids.has(id))
+	var grants := BlockCatalog._usable_grants()
+	return [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS].filter(func(id: StringName) -> bool: return grants.has([id]))
 
 # Judged from the ports alone, separately from the rules the catalog uses.
 func _why_unusable(type: StringName, added: PackedStringArray) -> String:
