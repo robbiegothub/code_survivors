@@ -119,12 +119,12 @@ func _run_statement(node: BlockNode) -> void:
 		&"train":
 			_wc.op_train()
 		# Actions that only need a target.
-		&"linked_list", &"recursion", &"memory_leak", &"sleep", &"bell_curve", &"gradient_shot":
+		&"linked_list", &"recursion", &"memory_leak", &"sleep", &"bell_curve", &"gradient_shot", &"hash_table":
 			var enemy: Variant = _resolve_input(node, &"target")
 			if enemy is Node2D:
 				_wc.call("op_%s" % node.type, enemy)
 		# Actions with no inputs.
-		&"broadcast", &"background_bot", &"breakpoint", &"try_catch", &"overclock", &"filter_nearby", &"group_by", &"top_three", &"monte_carlo", &"prune", &"regression_line":
+		&"broadcast", &"background_bot", &"breakpoint", &"try_catch", &"overclock", &"filter_nearby", &"group_by", &"top_three", &"monte_carlo", &"prune", &"regression_line", &"sort", &"binary_search", &"shortest_path":
 			_wc.call("op_%s" % node.type)
 		&"set_variable":
 			_wc.op_set_variable(_resolve_number(node, &"value"))

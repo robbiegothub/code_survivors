@@ -57,6 +57,11 @@ func _run() -> void:
 		_test_new_enemies,
 		_test_infinite_loop,
 		_test_stage_select,
+		_test_continuing,
+		_test_algorithm_enemies,
+		_test_worst_case,
+		_test_algorithm_blocks,
+		_test_pretrained_models,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -135,6 +140,10 @@ func _test_level_up_picks() -> void:
 func _test_offers_are_usable() -> void:
 	var problems := {}
 	var seen := {}
+	BlockCatalog.reset()
+	BlockCatalog.stage = 0
+	_check("later stages' blocks aren't offered in the first", BlockCatalog._usable_grants().any(func(g: Array) -> bool: return g.has(&"sort")), false)
+	BlockCatalog.stage = 99  # everything
 	for run in 60:
 		BlockCatalog.reset()
 		var last_ids: Array = []
@@ -1172,6 +1181,7 @@ func _test_stage_select() -> void:
 	await _open_stages()
 	var select := get_tree().current_scene
 	_check("only the first stage can be played", select.cards.map(func(c: Button) -> bool: return not c.disabled), [true, false, false, false, false, false, false, false])
+	SceneManager.stage_index = 0
 	for size in WINDOW_SIZES:
 		await _resize(size)
 		_check("%s: every stage is on screen" % size, _on_screen(select.content), true)
@@ -1186,7 +1196,10 @@ func _test_stage_select() -> void:
 	Progress.use_file(other)
 	_check("unlocks are kept between sessions", Progress.unlocked, 2)
 	await _open_stages()
-	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[1].disabled, true)
+	_check("an unlocked stage can be started", get_tree().current_scene.cards[1].disabled, false)
+	Progress.unlocked = 3
+	await _open_stages()
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[2].disabled, true)
 	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
 		var file := FileAccess.open(other, FileAccess.WRITE)
 		file.store_string(broken)
@@ -1209,6 +1222,148 @@ func _open_stages() -> void:
 	get_tree().current_scene.play_button.pressed.emit()
 	for i in 3:
 		await get_tree().process_frame
+
+# Beat stage 1 and carry on: everything the run has earned must come along.
+func _test_continuing() -> void:
+	await _fresh_run()
+	BlockCatalog.apply_grant(&"train")
+	BlockCatalog.apply_grant(&"weights")
+	player.current_health = 40
+	main.run_time = 700.0
+	var spawner := main.get_node("Spawner")
+	spawner.stage_time = 700.0
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss._break_loop()
+	weapon.op_breakpoint()
+	player.current_xp = player.xp_needed - 1  # the kill also earns a level
+	boss.take_damage(LETHAL)
+	await get_tree().create_timer(1.8).timeout
+	_check("winning offers to continue", _end_text().contains("Continue to Algorithms"), true)
+	_end_button("Continue to Algorithms").pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("continuing starts the next stage from the beginning", [main.stage.data["title"], main.stage.state, spawner.stage_time < 1.0, main.stage.goal_value()],
+		["Algorithms", main.stage.State.GOAL, true, 0.0])
+	_check("continuing keeps the run", [BlockCatalog.get_owned(&"train"), BlockCatalog.bonus(&"weights"), player.current_level, main.run_time >= 700.0], [1, 0.2, 3, true])
+	_check("continuing heals and clears the field", [player.current_health, projectiles.get_child_count(), main.hud.boss_bar.visible], [player.max_health, 0, false])
+	var picks := 0
+	while level_up.visible and picks < 5:
+		level_up._on_choice_pressed(&"weights")
+		picks += 1
+	_check("both levels earned from the boss still get their cards", picks, 2)
+	_check("the game goes on", [get_tree().paused, main.end_screen.visible], [false, false])
+	player.level_up()
+	_check("later level-ups work too", level_up.visible, true)
+	level_up._on_choice_pressed(&"weights")
+
+	player.take_damage(LETHAL)
+	await get_tree().create_timer(1.3).timeout
+	_check("dying later names the stage it happened in", _end_text().contains("Stage: Algorithms") and not _end_text().contains("Stage complete!"), true)
+	SceneManager.stage_index = 0
+
+func _test_algorithm_enemies() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	var bubble := _add_enemy_scene("res://Scenes/bubble.tscn", Vector2(300, 0))
+	var ahead := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(200, 0))
+	var boss := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(150, 0))
+	boss.is_boss = true
+	bubble._swap_forward()
+	_check("Bubble swaps with the enemy ahead, but never a boss", [bubble.position, ahead.position, boss.position], [Vector2(200, 0), Vector2(300, 0), Vector2(150, 0)])
+	bubble._swap_forward()
+	_check("Bubble stays put at the front", bubble.position, Vector2(200, 0))
+
+	_clear_enemies()
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", Vector2(400, 0))
+	searcher.speed = 0.0
+	var distances: Array = []
+	for i in 4:
+		searcher._jump_in = 0.4
+		await _physics(2)
+		_check("Binary Searcher shows where it will land (%d)" % i, searcher._landing != null, i < 3)
+		searcher._jump_in = 0.0
+		await _physics(2)
+		distances.append(roundi(searcher.position.length()))
+	_check("Binary Searcher halves the distance until it's close", distances, [200, 100, 50, 50])
+
+func _test_worst_case() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	SceneManager.stage_index = 1
+	main.stage.begin(1)
+	main.get_node("Spawner").set_process(false)
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.set_physics_process(false)
+	var full: int = boss.current_health
+	boss.take_damage(100)
+	_check("Worst Case: a small input blocks nothing", full - boss.current_health, 100)
+	for i in 40:
+		_spawn(Vector2(400, 0))
+	boss.take_damage(100)
+	_check("Worst Case: a big input blocks 80%", full - boss.current_health, 120)
+	_check("Worst Case: says what n is", boss.status_text().contains("n = 40") and boss.status_text().contains("80%"), true)
+	boss._add_input()
+	_check("Worst Case: adds to its input", boss.input_size(), 47)
+	boss._burst()
+	_check("Worst Case: shots are capped", get_tree().get_nodes_in_group("enemy_shots").size(), 18)
+	player.max_health = 9999
+	player.current_health = 9999
+	boss.set_physics_process(true)
+	await _physics(5)
+	boss.take_damage(LETHAL * 10)
+	_check("Worst Case: beating it clears the stage", main.stage.state, main.stage.State.CLEARED)
+	await get_tree().create_timer(1.8).timeout
+	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
+	SceneManager.stage_index = 0
+
+func _test_algorithm_blocks() -> void:
+	# The strongest is hit hardest, so check the order through the damage.
+	await _action_scene(&"sort", [Vector2(100, 0), Vector2(200, 0), Vector2(300, 0)], [300, 100, 200])
+	_check("Sort hits harder up the order", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [300 - 15, 100 - 7, 200 - 11])
+
+	await _action_scene(&"binary_search", [Vector2(100, 0), Vector2(200, 0)], [100, 201])
+	_check("Binary Search halves the healthiest", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [100, 100])
+	enemies.get_child(1).is_boss = true
+	enemies.get_child(1).current_health = 1000
+	weapon.op_binary_search()
+	_check("Binary Search doesn't halve a boss", enemies.get_child(1).current_health, 1000 - 19)
+
+	await _action_scene(&"hash_table", [Vector2(400, 0)])
+	_check("Hash Table hits at once", _count_hurt(), 1)
+
+	# Three in a row lead to the far one; the fourth is off to the side.
+	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
+	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
+
+func _test_pretrained_models() -> void:
+	SceneManager.stage_index = 1
+	var models: Dictionary = main.Pretrained.MODELS
+	for id in models:
+		await _fresh_run()
+		var title: String = models[id]["title"]
+		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
+		for btn in level_up.choices_container.get_children():
+			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(1).text],
+				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
+		level_up._on_choice_pressed(id)
+		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
+		var placed := {}
+		for node in weapon.get_program().nodes:
+			placed[node.type] = placed.get(node.type, 0) + 1
+		var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
+		_check("%s: every block is owned and used" % title, spare, [])
+		_check("%s: starts at level 30" % title, [player.current_level, player.xp_needed, main.stage.goal_value()], [30, 300, 0.0])
+		editor._on_apply()
+		for i in 3:
+			_spawn(Vector2(150 + i * 60, 0)).current_health = 500
+		weapon.execute()
+		await _physics(40)
+		_check("%s: does damage" % title, enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
+	SceneManager.stage_index = 0
+	await _fresh_run()
+	_check("the first stage starts with nothing", [level_up.visible, player.current_level], [false, 1])
 
 func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	var enemy: Node2D = load(path).instantiate()
