@@ -52,7 +52,7 @@ const WRITES_VARIABLE := [&"set_variable", &"change_variable"]
 # These only matter once there are two actions to choose between or split up.
 const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_self", &"if": &"shoot_toward" }
 
-const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune"]  # running these twice changes nothing
+const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune", &"transform"]  # running these twice changes nothing
 
 const _STARTING_BLOCKS := { &"find_nearest_enemy": 1, &"shoot_toward": 1 }
 
@@ -878,6 +878,41 @@ func _build_specs() -> Dictionary:
 			"category": &"verb", "starter": false, "deletable": true, "stage": 1,
 			"rows": [
 				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+
+		# --- Linear algebra: offered from the third stage on ---
+		&"projection": {
+			"display_name": "Projection",
+			"description": "Squashes nearby enemies onto the line from you to the target, and hurts them. Bosses don't move.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 2,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"transform": {
+			"display_name": "Transform",
+			"description": "Turns all your shots in the air towards the enemies closest to them.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 2,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"scale": {
+			"display_name": "Scale",
+			"description": "Makes the shots after it twice as big and twice as fast.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 2,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"dot_product": {
+			"display_name": "Dot Product",
+			"description": "1 if an enemy is straight ahead of where you're moving, 0 if it's beside you, -1 if it's behind.",
+			"category": &"sensor", "starter": false, "deletable": true, "stage": 2,
+			"rows": [
+				{ "label": "enemy          value", "left": { "name": &"of", "kind": KIND_ENEMY }, "right": { "name": &"value", "kind": KIND_NUMBER } },
 			],
 		},
 

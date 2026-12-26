@@ -6,7 +6,9 @@ extends RefCounted
 # blocks: id -> [type, x, y] or [type, x, y, number]. wires: "from.port > to.port".
 # Everything in the program is granted, along with the upgrades listed (id -> ranks).
 
-const START_LEVEL := 30
+# By stage index. From the third stage on, models come fine-tuned: the same programs, with
+# the blocks and upgrades under "tuned" added.
+const START_LEVELS := [1, 30, 46]
 
 const MODELS := {
 	&"model_ensemble": {
@@ -27,6 +29,11 @@ const MODELS := {
 			"near.enemy > recursion.target", "near.enemy > bell.target", "near.enemy > shoot.target", "near.enemy > gradient.target",
 		],
 		"upgrades": { &"upgrade_threads": 2, &"weights": 1, &"caching": 1, &"critical_value": 1, &"more_ram": 1, &"pipeline": 1 },
+		"tuned": {
+			"blocks": { &"scale": [&"scale", 330, 510], &"k": [&"number", 20, 480, 5], &"many": [&"shoot_k_nearest", 540, 510], &"hash": [&"hash_table", 760, 510] },
+			"wires": ["hat.next > scale.exec", "scale.next > many.exec", "k.value > many.k", "many.next > hash.exec", "near.enemy > hash.target"],
+			"upgrades": { &"upgrade_threads": 1, &"weights": 2, &"caching": 1, &"more_ram": 1, &"sample_size": 1, &"regularization": 1, &"data_cleaning": 1 },
+		},
 	},
 	&"model_clustering": {
 		"title": "Clustering",
@@ -47,6 +54,11 @@ const MODELS := {
 			"near.enemy > sleep.target", "near.enemy > list.target", "near.enemy > shoot.target",
 		],
 		"upgrades": { &"upgrade_threads": 2, &"weights": 1, &"caching": 1, &"critical_value": 1, &"more_ram": 1 },
+		"tuned": {
+			"blocks": { &"project": [&"projection", 330, 530], &"line": [&"regression_line", 540, 530], &"search": [&"binary_search", 760, 530] },
+			"wires": ["hat.next > project.exec", "near.enemy > project.target", "project.next > line.exec", "line.next > search.exec"],
+			"upgrades": { &"upgrade_threads": 1, &"weights": 3, &"caching": 2, &"more_ram": 2, &"critical_value": 1, &"regularization": 1, &"data_cleaning": 1 },
+		},
 	},
 	&"model_expert": {
 		"title": "Expert System",
@@ -68,22 +80,47 @@ const MODELS := {
 			"near.enemy > leak.target", "near.enemy > list.target", "near.enemy > shoot.target",
 		],
 		"upgrades": { &"upgrade_threads": 2, &"weights": 3, &"caching": 1, &"critical_value": 1, &"more_ram": 2, &"regularization": 1 },
+		"tuned": {
+			"blocks": { &"path": [&"shortest_path", 380, 530], &"sorted": [&"sort", 600, 530], &"hash": [&"hash_table", 800, 530] },
+			"wires": ["hat.next > path.exec", "path.next > sorted.exec", "sorted.next > hash.exec", "near.enemy > hash.target"],
+			"upgrades": { &"upgrade_threads": 1, &"weights": 2, &"caching": 3, &"more_ram": 2, &"critical_value": 2, &"regularization": 2, &"data_cleaning": 1, &"sample_size": 1 },
+		},
 	},
 }
 
-static func cards() -> Array:
+static func start_level(stage: int) -> int:
+	return START_LEVELS[mini(stage, START_LEVELS.size() - 1)]
+
+# A model as it's offered at this stage.
+static func model_for(id: StringName, stage: int) -> Dictionary:
+	var model: Dictionary = MODELS[id].duplicate(true)
+	if stage >= 2:
+		model["blocks"].merge(model["tuned"]["blocks"])
+		model["wires"].append_array(model["tuned"]["wires"])
+		for row in model["blocks"].values():  # closer together, so four threads fit on screen
+			row[2] = 60 + roundi((row[2] - 60) * 0.8)
+		for upgrade in model["tuned"]["upgrades"]:
+			model["upgrades"][upgrade] = model["upgrades"].get(upgrade, 0) + model["tuned"]["upgrades"][upgrade]
+	return model
+
+static func heading(stage: int) -> String:
+	if stage >= 2:
+		return "Choose a fine-tuned model\nTrained on the earlier stages, then adjusted for this one"
+	return "Choose a pretrained model\nIt has already learned, so you don't start from zero"
+
+static func cards(stage: int) -> Array:
 	return MODELS.keys().map(func(id: StringName) -> Dictionary:
-		var model: Dictionary = MODELS[id]
+		var model := model_for(id, stage)
 		return {
 			"id": id, "title": model["title"], "topic": model["topic"],
 			"description": model["description"], "lesson": model["lesson"],
-			"note": "Level %d, with %d blocks and %d upgrades" % [START_LEVEL, model["blocks"].size(),
+			"note": "Level %d, with %d blocks and %d upgrades" % [start_level(stage), model["blocks"].size(),
 				model["upgrades"].values().reduce(func(sum: int, ranks: int) -> int: return sum + ranks, 0)],
 		})
 
 # Give the player everything in a model, and return its program.
-static func load_model(id: StringName) -> WeaponProgram:
-	var model: Dictionary = MODELS[id]
+static func load_model(id: StringName, stage: int) -> WeaponProgram:
+	var model := model_for(id, stage)
 	for upgrade in model["upgrades"]:
 		for i in model["upgrades"][upgrade]:
 			BlockCatalog.apply_grant(upgrade)

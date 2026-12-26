@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://Scripts/stage.gd" id="10_stage"]
 [ext_resource type="Script" path="res://Scripts/end_screen.gd" id="11_end"]
 [ext_resource type="Script" path="res://Scripts/game_sounds.gd" id="12_sounds"]
+[ext_resource type="Script" path="res://Scripts/vector_puzzle.gd" id="12_puzzle"]
 [ext_resource type="PackedScene" uid="uid://cblkedt7x2yqn" path="res://Scenes/BlockEditor.tscn" id="9_blked"]
 
 [node name="MainScene" type="Node2D" unique_id=1957162124]
@@ -22,6 +23,9 @@ scale = Vector2(3, 3)
 texture = ExtResource("1_idj7w")
 region_enabled = true
 region_rect = Rect2(-2000, -2000, 4000, 4000)
+
+[node name="Puzzle" type="Node2D" parent="."]
+script = ExtResource("12_puzzle")
 
 [node name="Player" parent="." unique_id=1791252745 instance=ExtResource("2_kln2b")]
 

@@ -34,6 +34,7 @@ var _overheal_accumulator: float = 0.0
 const SHIELD_RECHARGE := 5.0
 var has_shield := false          # blocks the next hit
 var _shield_wait := 0.0          # seconds until another shield can be raised
+var facing := Vector2.RIGHT      # the direction last moved in
 var _speed_multiplier := 1.0
 var _speed_time := 0.0
 
@@ -71,6 +72,8 @@ func _physics_process(delta: float) -> void:
 	
 	_speed_time = maxf(_speed_time - delta, 0.0)
 	_shield_wait = maxf(_shield_wait - delta, 0.0)
+	if input_vector != Vector2.ZERO:
+		facing = input_vector
 	velocity = input_vector * current_speed()
 	move_and_slide()
 

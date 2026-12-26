@@ -23,6 +23,7 @@ var _level_at_start := 1
 @onready var _player: Node2D = get_tree().get_first_node_in_group("player")
 @onready var _spawner: Node = get_parent().get_node("Spawner")
 @onready var _enemies: Node2D = get_parent().get_node("Enemies")
+@onready var _puzzle: Node2D = get_parent().get_node("Puzzle")
 
 func _ready() -> void:
 	begin(SceneManager.stage_index)
@@ -35,6 +36,7 @@ func begin(index: int) -> void:
 	_kills_at_start = _player.kill_count
 	_level_at_start = _player.current_level
 	_spawner.begin(data)
+	_puzzle.begin(data.get("puzzle", []))
 
 func _process(delta: float) -> void:
 	match state:
@@ -52,9 +54,12 @@ func goal_value() -> float:
 	match data["goal"]:
 		"kills": return _player.kill_count - _kills_at_start
 		"levels": return _player.current_level - _level_at_start
+		"puzzle": return _puzzle.solved
 		_: return _spawner.stage_time
 
 func goal_text() -> String:
+	if data["goal"] == "puzzle":
+		return _puzzle.goal_text()
 	var boss: String = data["boss"]["name"]
 	if data["goal"] == "time":
 		var left := maxi(ceili(data["amount"] - goal_value()), 0)

@@ -6,6 +6,7 @@ extends RefCounted
 const TOPICS := {
 	&"coding": { "label": "Coding", "color": Color(0.45, 0.75, 1.0) },
 	&"algorithms": { "label": "Algorithms", "color": Color(1.0, 0.6, 0.35) },
+	&"linear_algebra": { "label": "Linear Algebra", "color": Color(0.89, 0.82, 0.63) },
 	&"data": { "label": "Data Science", "color": Color(0.45, 0.9, 0.6) },
 	&"statistics": { "label": "Statistics", "color": Color(1.0, 0.8, 0.35) },
 	&"ml": { "label": "Machine Learning", "color": Color(0.85, 0.6, 1.0) },
@@ -56,6 +57,11 @@ const LESSONS := {
 	&"binary_search": [&"algorithms", "Binary search halves what's left to check at every step, so even huge lists are quick."],
 	&"hash_table": [&"algorithms", "A hash table finds things straight away, without looking through the rest."],
 	&"shortest_path": [&"algorithms", "Map apps use shortest-path algorithms to find the quickest route."],
+	# Linear algebra
+	&"projection": [&"linear_algebra", "A projection is a vector's shadow on a line."],
+	&"transform": [&"linear_algebra", "One matrix can move every point at once. That's how games turn 3D worlds."],
+	&"scale": [&"linear_algebra", "Doubling a vector makes it twice as long. It still points the same way."],
+	&"dot_product": [&"linear_algebra", "The dot product measures how much two vectors point the same way."],
 	# Data science
 	&"data_cleaning": [&"data", "Fixing gaps and mistakes in data is often the biggest part of the job."],
 	&"pipeline": [&"data", "A pipeline passes data from one step straight to the next."],

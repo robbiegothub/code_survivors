@@ -60,7 +60,11 @@ func _run() -> void:
 		_test_continuing,
 		_test_algorithm_enemies,
 		_test_worst_case,
+		_test_vector_puzzle,
+		_test_linear_enemies,
+		_test_singular_matrix,
 		_test_algorithm_blocks,
+		_test_linear_blocks,
 		_test_pretrained_models,
 		_test_timer,
 		_test_overlays,
@@ -988,7 +992,7 @@ func _test_stage() -> void:
 	var stage := main.get_node("Stage")
 	var spawner := main.get_node("Spawner")
 	for goal in stage.Stages.ALL.filter(func(s: Dictionary) -> bool: return s.has("goal")):
-		_check("%s: a known goal, and a lesson" % goal["title"], [goal["goal"] in ["time", "kills", "levels"], goal["boss"]["lesson"] != ""], [true, true])
+		_check("%s: a known goal, and a lesson" % goal["title"], [goal["goal"] in ["time", "kills", "levels", "puzzle"], goal["boss"]["lesson"] != ""], [true, true])
 
 	stage.data = stage.data.duplicate()
 	for goal in [["kills", 5], ["levels", 2], ["time", 90]]:
@@ -1201,9 +1205,9 @@ func _test_stage_select() -> void:
 	_check("unlocks are kept between sessions", Progress.unlocked, 2)
 	await _open_stages()
 	_check("an unlocked stage can be started", get_tree().current_scene.cards[1].disabled, false)
-	Progress.unlocked = 3
+	Progress.unlocked = 4
 	await _open_stages()
-	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[2].disabled, true)
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[3].disabled, true)
 	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
 		var file := FileAccess.open(other, FileAccess.WRITE)
 		file.store_string(broken)
@@ -1531,6 +1535,180 @@ func _test_worst_case() -> void:
 	boss.take_damage(LETHAL * 10)
 	_check("Worst Case: beating it clears the stage", main.stage.state, main.stage.State.CLEARED)
 	await get_tree().create_timer(1.8).timeout
+	_check("beating stage 2 offers stage 3", _end_text().contains("Continue to Linear Algebra"), true)
+	SceneManager.stage_index = 0
+
+func _start_stage(index: int) -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	SceneManager.stage_index = index
+	main.stage.begin(index)
+	main.get_node("Spawner").set_process(false)
+
+# Run onto a pad and off again.
+func _use_pad(puzzle: Node2D, pad: int) -> void:
+	player.global_position = puzzle.global_position + puzzle.PADS[pad]["at"]
+	await _physics(3)
+	player.global_position = puzzle.global_position + Vector2(0, 200)
+	await _physics(3)
+
+func _test_vector_puzzle() -> void:
+	await _start_stage(2)
+	var puzzle: Node2D = main.get_node("Puzzle")
+	var spawner := main.get_node("Spawner")
+	await _physics(3)
+	_check("the puzzle waits for its time", [puzzle.is_open, puzzle.visible, main.stage.goal_text()], [false, false, "Puzzle 1 of 3 opens in 00:15"])
+	spawner.stage_time = puzzle.rounds[0]["from"]
+	await _physics(3)
+	_check("the first round opens near the player", [puzzle.is_open, roundi(puzzle.global_position.length())], [true, 420])
+	_check("the goal says what to do", main.stage.goal_text(), "Puzzle 1 of 3: reach the target")
+	_check("a banner explains it", main.hud.banner.get_node("Title").text, "Reach the target")
+
+	# Every round has to be solvable, with every step on the grid.
+	for pad in [1, 1, 1]:
+		await _use_pad(puzzle, pad)
+	_check("standing on a pad once adds one step", puzzle.counts, [3, 0])
+	await _use_pad(puzzle, 0)
+	_check("the minus pad takes a step back", puzzle.tip(), Vector2i(2, 0))
+	for pad in [1, 1, 1]:
+		await _use_pad(puzzle, pad)
+	_check("steps can't leave the grid", puzzle.tip(), Vector2i(4, 0))
+	await _use_pad(puzzle, 0)
+	await _use_pad(puzzle, 3)
+	var near := _add_enemy_scene("res://Scenes/enemy.tscn", puzzle.PADS[3]["at"] + puzzle.global_position + Vector2(90, 0))
+	near.speed = 0.0
+	var before := near.global_position
+	await _use_pad(puzzle, 3)
+	_check("reaching the target solves the round", [puzzle.solved, puzzle.is_open, main.stage.goal_value()], [1, false, 1.0])
+	await _physics(20)
+	_check("solving pushes enemies away", near.global_position.distance_to(before) > 60.0, true)
+	near.free()
+
+	player.global_position = Vector2.ZERO
+	spawner.stage_time = puzzle.rounds[1]["from"]
+	await _physics(3)
+	for pad in [1, 1, 3]:
+		await _use_pad(puzzle, pad)
+	_check("the slanted round is solved by 2a + 1b", puzzle.solved, 2)
+
+	player.global_position = Vector2.ZERO
+	spawner.stage_time = puzzle.rounds[2]["from"]
+	await _physics(3)
+	for pad in [1, 0]:
+		await _use_pad(puzzle, pad)
+	_check("no new arrow at first", puzzle.new_arrow_at, null)
+	await _use_pad(puzzle, 3)
+	_check("after three tries a new b appears", [puzzle.new_arrow_at != null, main.stage.goal_text()], [true, "Puzzle 3 of 3: fetch the new b"])
+	_check("away from the pads", puzzle.PADS.all(func(pad: Dictionary) -> bool:
+		return puzzle.new_arrow_at.distance_to(puzzle.global_position + pad["at"]) > 100.0), true)
+	player.global_position = puzzle.new_arrow_at
+	await _physics(3)
+	_check("fetching it swaps b and starts the sum again", [puzzle.arrows, puzzle.counts, puzzle.new_arrow_at], [[Vector2i(1, 1), Vector2i(-1, 1)], [0, 0], null])
+	for pad in [1, 3, 3]:
+		await _use_pad(puzzle, pad)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("solving all three brings the boss", [puzzle.solved, main.stage.state], [3, main.stage.State.WARNING])
+
+	# Rounds marked as impossible really are, and the others aren't.
+	for i in main.stage.data["puzzle"].size():
+		var row: Dictionary = main.stage.data["puzzle"][i]
+		var det: int = row["a"].x * row["b"].y - row["a"].y * row["b"].x
+		_check("round %d: a and b are on one line only if b gets swapped" % (i + 1), det == 0, row.has("swap"))
+
+	await _start_stage(0)
+	await _physics(3)
+	_check("other stages have no puzzle", [puzzle_is_idle(), main.stage.goal_text().contains("Infinite Loop")], [true, true])
+	SceneManager.stage_index = 0
+
+func puzzle_is_idle() -> bool:
+	return not main.get_node("Puzzle").is_open and not main.get_node("Puzzle").visible
+
+func _test_linear_enemies() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	var scalar := _add_enemy_scene("res://Scenes/scalar.tscn", Vector2(300, 0))
+	var close := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(300, 100))
+	var far := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(300, 400))
+	var boss := _add_enemy_scene("res://Scenes/enemy.tscn", Vector2(300, -100))
+	boss.is_boss = true
+	var full: int = close.current_health
+	scalar._scale_others()
+	scalar._scale_others()
+	_check("Scalar doubles enemies near it once, but not bosses", [close, far, boss].map(func(e: Node2D) -> int: return e.current_health), [full * 2, full, full])
+
+	_clear_enemies()
+	var arrow := _add_enemy_scene("res://Scenes/eigenvector.tscn", Vector2(400, 0))
+	await _physics(5)
+	player.global_position = Vector2(0, 300)
+	var slow: float = arrow.velocity.length()
+	await _physics(40)
+	_check("Eigenvector keeps its direction", absf(arrow.position.y) < 1.0 and arrow.position.x < 400.0, true)
+	_check("Eigenvector gets faster", arrow.velocity.length() > slow * 1.2, true)
+	arrow.push_by(Vector2(0, 100))
+	_check("Eigenvector can't be pushed off its line", arrow._push, Vector2.ZERO)
+	arrow.global_position = Vector2(-500, 300)
+	await _physics(2)
+	_check("Eigenvector aims again when brought back", arrow.heading.distance_to(Vector2.RIGHT) < 0.01, true)
+
+	_clear_enemies()
+	player.global_position = Vector2.ZERO
+	_add_enemy_scene("res://Scenes/rotation_matrix.tscn", Vector2(500, 0))
+	await _physics(100)
+	var square: Object = enemies.get_child(0).square
+	_check("Rotation Matrix is four enemies", enemies.get_child_count(), 4)
+	_check("they form a square", enemies.get_children().all(func(e: Node2D) -> bool: return e.global_position.distance_to(e.corner_position()) < 30.0), true)
+	_check("which comes closer", square.center.x < 480.0, true)
+	enemies.get_child(0).free()
+	var angle: float = square.angle
+	await _physics(5)
+	_check("the rest keep turning without the first", square.angle > angle, true)
+	enemies.get_child(0).global_position = Vector2(-700, 0)
+	await _physics(3)
+	_check("brought back together", enemies.get_children().all(func(e: Node2D) -> bool: return e.global_position.x < -500.0), true)
+
+func _test_singular_matrix() -> void:
+	await _start_stage(2)
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.global_position = Vector2(300, 0)
+	player.max_health = 9999
+	player.current_health = 9999
+	await _physics(2)
+	var full: int = boss.current_health
+	boss.second = boss.first
+	boss.take_damage(100)
+	_check("Singular Matrix: nothing gets through when its arrows line up", full - boss.current_health, 0)
+	boss.second = boss.first + PI
+	boss.take_damage(100)
+	_check("Singular Matrix: opposite arrows are on one line too", full - boss.current_health, 0)
+	boss.second = boss.first + PI / 2.0
+	boss.take_damage(100)
+	_check("Singular Matrix: a right angle lets everything through", full - boss.current_health, 100)
+	boss.second = boss.first + PI / 6.0
+	boss.take_damage(100)
+	_check("Singular Matrix: in between, the determinant decides", full - boss.current_health, 150)
+
+	boss.second = boss.first + 0.5
+	boss._squash_in = 9.0
+	await _physics(80)
+	_check("Singular Matrix: the arrows line up again if you stand still", boss.determinant() < 0.05, true)
+
+	boss.set_physics_process(false)
+	boss.global_position = Vector2(300, 0)
+	boss.second = PI / 2.0
+	var beside := _spawn(Vector2(450, 100))
+	var health: int = player.current_health
+	boss._squash()
+	_check("Singular Matrix: squashes enemies onto its line", beside.global_position.distance_to(Vector2(300, 100)) < 1.0, true)
+	_check("Singular Matrix: off the line is safe", player.current_health, health)
+	boss.second = PI
+	boss._squash()
+	_check("Singular Matrix: on the line hurts", player.current_health < health, true)
+	boss.second = PI / 2.0
+	boss.take_damage(LETHAL * 10)
+	_check("Singular Matrix: beating it clears the stage", main.stage.state, main.stage.State.CLEARED)
+	await get_tree().create_timer(1.8).timeout
 	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
 	SceneManager.stage_index = 0
 
@@ -1553,30 +1731,67 @@ func _test_algorithm_blocks() -> void:
 	await _action_scene(&"shortest_path", [Vector2(150, 20), Vector2(300, -20), Vector2(0, 280), Vector2(450, 0)])
 	_check("Shortest Path goes through the crowd, not across it", _hurt_flags(), [true, true, false, true])
 
+func _test_linear_blocks() -> void:
+	await _action_scene(&"projection", [Vector2(80, 0), Vector2(150, 90), Vector2(-100, -80), Vector2(500, 90)])
+	_check("Projection hurts nearby enemies", _hurt_flags(), [true, true, true, false])
+	await _physics(60)
+	_check("Projection slides them onto the line", enemies.get_children().map(func(e: Node2D) -> bool: return absf(e.position.y) < 15.0), [true, true, true, false])
+
+	await _action_scene(&"transform", [Vector2(0, 300)])
+	var shot := weapon.spawn_shot(Vector2(0, 100), Vector2.RIGHT, 10)
+	weapon.op_transform()
+	_check("Transform turns shots towards the nearest enemy", shot.direction.distance_to(Vector2.DOWN) < 0.01, true)
+	shot._hit[enemies.get_child(0)] = true
+	shot.direction = Vector2.RIGHT
+	weapon.op_transform()
+	_check("but not back to one it already hit", shot.direction, Vector2.RIGHT)
+
+	# Only the shots after it, on the same thread, and only for this event.
+	await _fresh_run()
+	_spawn(Vector2(300, 0))
+	_use_program({&"hat": &"on_fire_tick", &"near": &"find_nearest_enemy", &"one": &"shoot_toward", &"scale": &"scale", &"two": &"shoot_toward", &"other": &"shoot_toward"}, [
+		[&"hat", &"next", &"one", &"exec"], [&"one", &"next", &"scale", &"exec"], [&"scale", &"next", &"two", &"exec"], [&"hat", &"next", &"other", &"exec"],
+		[&"near", &"enemy", &"one", &"target"], [&"near", &"enemy", &"two", &"target"], [&"near", &"enemy", &"other", &"target"],
+	])
+	weapon.execute()
+	var usual: float = weapon.projectile_speed
+	_check("Scale doubles the speed of the shots after it", projectiles.get_children().map(func(p: Node) -> float: return p.speed), [usual, usual * 2.0, usual])
+	_check("and their size", is_equal_approx(projectiles.get_child(1).scale.x, projectiles.get_child(0).scale.x * 2.0), true)
+
+	player.facing = Vector2.UP
+	var ahead := _spawn(Vector2(0, -200))
+	var beside := _spawn(Vector2(200, 0))
+	var behind := _spawn(Vector2(0, 200))
+	_check("Dot Product: ahead, beside, behind", [ahead, beside, behind].map(func(e: Node2D) -> int: return roundi(weapon.op_dot_product(e))), [1, 0, -1])
+	_check("Dot Product: no enemy", weapon.op_dot_product(null), 0.0)
+
 func _test_pretrained_models() -> void:
-	SceneManager.stage_index = 1
 	var models: Dictionary = main.Pretrained.MODELS
-	for id in models:
-		await _fresh_run()
-		var title: String = models[id]["title"]
-		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
-		for btn in level_up.choices_container.get_children():
-			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(1).text],
-				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
-		level_up._on_choice_pressed(id)
-		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
-		var placed := {}
-		for node in weapon.get_program().nodes:
-			placed[node.type] = placed.get(node.type, 0) + 1
-		var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
-		_check("%s: every block is owned and used" % title, spare, [])
-		_check("%s: starts at level 30" % title, [player.current_level, player.xp_needed, main.stage.goal_value()], [30, 300, 0.0])
-		editor._on_apply()
-		for i in 3:
-			_spawn(Vector2(150 + i * 60, 0)).current_health = 500
-		weapon.execute()
-		await _physics(40)
-		_check("%s: does damage" % title, enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
+	for start in [[1, 30], [2, 46]]:
+		var stage: int = start[0]
+		var level: int = start[1]
+		SceneManager.stage_index = stage
+		for id in models:
+			await _fresh_run()
+			var title: String = models[id]["title"]
+			_check("stage %d, %s: offered before a fresh start" % [stage + 1, title], [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
+			for btn in level_up.choices_container.get_children():
+				_check("stage %d, %s: the card's text fits (%s)" % [stage + 1, title, btn.get_child(0).get_child(0).get_child(1).text],
+					btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
+			level_up._on_choice_pressed(id)
+			_check("stage %d, %s: opens in the editor with no problems" % [stage + 1, title], [editor.visible, editor._validate()], [true, []])
+			var placed := {}
+			for node in weapon.get_program().nodes:
+				placed[node.type] = placed.get(node.type, 0) + 1
+			var spare := BlockCatalog.get_owned_types().filter(func(t: StringName) -> bool: return placed.get(t, 0) != BlockCatalog.get_owned(t))
+			_check("stage %d, %s: every block is owned and used" % [stage + 1, title], spare, [])
+			_check("stage %d, %s: starts at the right level" % [stage + 1, title], [player.current_level, player.xp_needed, main.stage.goal_value()], [level, level * 10, 0.0])
+			editor._on_apply()
+			for i in 3:
+				_spawn(Vector2(150 + i * 60, 0)).current_health = 500
+			weapon.execute()
+			await _physics(40)
+			_check("stage %d, %s: does damage" % [stage + 1, title], enemies.get_children().any(func(e: Node) -> bool: return e.current_health < 500), true)
 	SceneManager.stage_index = 0
 	await _fresh_run()
 	_check("the first stage starts with nothing", [level_up.visible, player.current_level], [false, 1])

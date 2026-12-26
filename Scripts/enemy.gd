@@ -13,6 +13,7 @@ var _player: Node2D
 var _damage_timer: float = 0.0
 var _dead: bool = false
 var is_boss := false           # can't be frozen, pushed around or pruned
+var _doubled := false
 var extra_reach := 0.0         # how much further its edge is from its centre than usual
 
 # Effects from the player's actions.
@@ -80,6 +81,18 @@ func make_boss(health: int, size: float) -> void:
 	max_health = health
 	extra_reach = 15.0 * (size - 1.0)
 	scale *= size
+
+# Twice as tough, bigger, and worth twice as much. Works once; returns whether it did.
+func double_up() -> bool:
+	if is_boss or _doubled or _dead:
+		return false
+	_doubled = true
+	max_health *= 2
+	current_health *= 2
+	xp_value *= 2
+	scale *= 1.35
+	extra_reach += 5.0
+	return true
 
 func die() -> void:
 	# queue_free only takes effect at the end of the frame. Until then, make sure this
