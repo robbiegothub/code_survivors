@@ -33,6 +33,7 @@ const ALL := [
 			"hint": "It never stops by itself. Look for the exit.",
 			"health": 1000,
 			"lesson": "Every loop needs a way to stop. Without one, it runs forever.",
+			"picture": "res://Assets/art/boss_head.svg",
 		},
 	},
 	{

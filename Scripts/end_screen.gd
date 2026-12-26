@@ -6,7 +6,10 @@ signal continue_pressed
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const Stages := preload("res://Scripts/stages.gd")
-const TEXT_WIDTH := 640.0
+const Look := preload("res://Scripts/look.gd")
+const Backdrop := preload("res://Scripts/backdrop.gd")
+const EndScene := preload("res://Scripts/end_scene.gd")
+const IDEA_SIZE := Vector2(452, 92)
 
 var content: VBoxContainer
 
@@ -22,61 +25,119 @@ func show_result(won: bool, stage: Dictionary, seconds: float, kills: int, level
 	get_tree().paused = true
 	visible = true
 
-	var background := ColorRect.new()
-	background.color = Color.BLACK
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	var backdrop := Backdrop.new()
+	backdrop.threats = not won
+	backdrop.light_radius = 1.0  # keeps the board quiet behind the words
+	backdrop.modulate = Color(0.8, 0.8, 0.8)
+	add_child(backdrop)
 	var center := CenterContainer.new()
-	center.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	content = VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 18)
 	center.add_child(content)
 
-	_add_text("Stage complete!" if won else "Program stopped", 36, Color(0.45, 0.9, 0.6) if won else Color(0.95, 0.45, 0.45))
-	_add_text("You beat %s" % stage["boss"]["name"] if won else "Stage: %s" % stage["title"], 20, Color.WHITE)
-	_add_text("Time %02d:%02d      Kills %d      Level %d" % [int(seconds) / 60, int(seconds) % 60, kills, level], 18, Color(0.85, 0.85, 0.85))
-
+	# What happened: a picture, the result and the numbers.
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 34)
+	content.add_child(top)
+	var scene := EndScene.new()
+	scene.won = won
+	scene.boss_art = stage["boss"].has("picture")
+	top.add_child(scene)
+	var result := VBoxContainer.new()
+	result.alignment = BoxContainer.ALIGNMENT_CENTER
+	result.add_theme_constant_override("separation", 6)
+	top.add_child(result)
+	var title := Look.label("Stage complete!" if won else "Program stopped", 40, Look.MINT if won else Color("ff8c9a"))
+	title.add_theme_font_override("font", Look.bold())
+	result.add_child(title)
+	result.add_child(Look.label("You beat %s" % stage["boss"]["name"] if won else "Stage: %s" % stage["title"], 20))
 	if unlocked:
-		_add_text("New stage unlocked: %s%s" % [Stages.ALL[next]["title"], "" if Stages.is_built(next) else " (coming soon)"], 20, Color(1.0, 0.85, 0.5))
+		result.add_child(Look.label("New stage unlocked: %s%s" % [Stages.ALL[next]["title"], "" if Stages.is_built(next) else " (coming soon)"], 18, Look.HOT))
+	var numbers := HBoxContainer.new()
+	numbers.add_theme_constant_override("separation", 10)
+	result.add_child(numbers)
+	for number: Array in [["Time", "%02d:%02d" % [int(seconds) / 60, int(seconds) % 60]], ["Kills", str(kills)], ["Level", str(level)]]:
+		numbers.add_child(_number(number[0], number[1]))
+
 	var lessons := BlockCatalog.get_run_lessons(3)
 	if won or not lessons.is_empty():
-		_add_text("Ideas from this run", 20, Color.WHITE)
-	if won:
-		_add_text("%s: %s" % [stage["boss"]["name"], stage["boss"]["lesson"]], 16, Color(1.0, 0.85, 0.5))
-	for lesson in lessons:
-		_add_text("%s: %s" % [lesson["title"], lesson["lesson"]], 16, BlockLessons.TOPICS[lesson["topic"]]["color"])
+		var heading := Look.label("Ideas from this run", 20)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(heading)
+		var ideas := HFlowContainer.new()
+		ideas.alignment = FlowContainer.ALIGNMENT_CENTER
+		ideas.custom_minimum_size.x = IDEA_SIZE.x * 2.0 + 14.0
+		ideas.add_theme_constant_override("h_separation", 14)
+		ideas.add_theme_constant_override("v_separation", 14)
+		content.add_child(ideas)
+		if won:
+			ideas.add_child(_idea(stage["boss"]["name"], stage["boss"]["lesson"], stage["boss"].get("picture", "res://Assets/art/stages/%d.svg" % next), Look.HOT))
+		for lesson in lessons:
+			ideas.add_child(_idea(lesson["title"], lesson["lesson"], lesson["picture"], BlockLessons.TOPICS[lesson["topic"]]["color"]))
 
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 14)
+	content.add_child(buttons)
 	var first: Button
 	if won and Stages.is_built(next):
-		first = _add_button("Continue to %s" % Stages.ALL[next]["title"], _on_continue)
-		_add_button("Play Again", SceneManager.start_game)
+		first = _add_button(buttons, "Continue to %s" % Stages.ALL[next]["title"], _on_continue)
+		_add_button(buttons, "Play Again", SceneManager.start_game)
 	else:
-		first = _add_button("Play Again" if won else "Try Again", SceneManager.start_game)
+		first = _add_button(buttons, "Play Again" if won else "Try Again", SceneManager.start_game)
+	first.theme_type_variation = "MainKey"
+	first.custom_minimum_size.x = 260.0
 	first.grab_focus.call_deferred()
-	_add_button("Choose Stage", SceneManager.go_to_stages)
-	_add_button("Main Menu", SceneManager.go_to_menu)
+	_add_button(buttons, "Choose Stage", SceneManager.go_to_stages)
+	_add_button(buttons, "Main Menu", SceneManager.go_to_menu)
 
 func _on_continue() -> void:
 	visible = false
 	continue_pressed.emit()
 
-func _add_text(text: String, font_size: int, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.custom_minimum_size.x = TEXT_WIDTH
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	content.add_child(label)
+func _number(what: String, value: String) -> PanelContainer:
+	var box := PanelContainer.new()
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 86.0
+	column.add_theme_constant_override("separation", -2)
+	box.add_child(column)
+	for label: Label in [Look.label(value, 24), Look.label(what, 14, Look.DIM)]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+	return box
 
-func _add_button(text: String, action: Callable) -> Button:
+# The same picture as on its level-up card, so the idea is easy to place.
+func _idea(title: String, lesson: String, picture: String, accent: Color) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = IDEA_SIZE
+	var style := Look.panel(Look.PANEL, Color(accent, 0.55), 2, 12)
+	style.set_content_margin_all(10)
+	card.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	var art := Look.picture(picture, 130)
+	art.custom_minimum_size.y = 60.0
+	row.add_child(art)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(Look.label(title, 17, accent))
+	var text := Look.label(lesson, 14)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(text)
+	return card
+
+func _add_button(to: Node, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size.x = 200.0
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.custom_minimum_size.x = 190.0
+	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(action)
-	content.add_child(button)
+	to.add_child(button)
 	return button

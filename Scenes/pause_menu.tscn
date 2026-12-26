@@ -11,38 +11,41 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 1)
+color = Color(0.024, 0.043, 0.055, 0.78)
 
 [node name="Buttons" type="VBoxContainer" parent="." unique_id=1792551799]
-texture_filter = 2
-custom_minimum_size = Vector2(200, 0)
+custom_minimum_size = Vector2(280, 0)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -100.0
+offset_left = -140.0
 offset_top = -20.0
-offset_right = 100.0
+offset_right = 140.0
 offset_bottom = 20.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="Buttons" unique_id=395754111]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 34
 text = "Paused!"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="Buttons" unique_id=1428976035]
 layout_mode = 2
-text = "Resume Game :)"
+theme_type_variation = &"MainKey"
+theme_override_font_sizes/font_size = 20
+text = "Resume Game"
 
 [node name="MenuButton" type="Button" parent="Buttons" unique_id=1370820580]
 layout_mode = 2
-text = "Main Menu :l"
+theme_override_font_sizes/font_size = 18
+text = "Main Menu"
 
 [node name="QuitButton" type="Button" parent="Buttons" unique_id=469620608]
 layout_mode = 2
-text = "Quit Game :("
+theme_override_font_sizes/font_size = 18
+text = "Quit Game"

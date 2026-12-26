@@ -12,7 +12,7 @@ Units are game pixels around (0, 0); pictures are saved four times larger.
 import math, random, re
 from pathlib import Path
 from shapes import *
-import cards
+import cards, ui
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "Assets" / "art"
@@ -337,7 +337,19 @@ lessons = (OUT.parent.parent / "Scripts" / "block_lessons.gd").read_text(encodin
 drawn = {topic: cards.pictures(color) for topic, color in cards.TOPIC.items()}
 special = {"linked_list": card_linked(), "monte_carlo": card_monte(), "weights": card_weights()}
 for name, topic in re.findall(r'&"(\w+)": \[&"(\w+)"', lessons):
+    if name not in special and name not in drawn[topic]:
+        print("no card picture yet:", name)  # the game shows its stage's picture instead
+        continue
     save(f"cards/{name}", cards.W, cards.H, special.get(name) or drawn[topic][name])
+# Menus and the block editor.
+(OUT / "stages").mkdir(exist_ok=True); (OUT / "ui").mkdir(exist_ok=True)
+for i, (_, body) in enumerate(ui.stages(cards.TOPIC)):
+    save(f"stages/{i + 1}", cards.W, cards.H, body)
+for name, body in ui.icons().items():
+    save(f"ui/{name}", 20, 20, body)
+for name, body in ui.ports().items():
+    save(f"ui/{name}", 18, 18, body, scale=1)
+save("ui/socket", 64, 64, ui.socket())
 # Other characters, saved for later.
 save("led", 72, 72, led(), folder=HERE / "skins"); save("capacitor", 72, 72, cap(), folder=HERE / "skins"); save("robot", 72, 72, bot(), folder=HERE / "skins")
 print("drawn")

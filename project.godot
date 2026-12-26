@@ -31,6 +31,10 @@ window/stretch/aspect="expand"
 player=""
 enemies="enemy mobs"
 
+[gui]
+
+theme/custom="res://Assets/art/theme.tres"
+
 [input]
 
 move_left={

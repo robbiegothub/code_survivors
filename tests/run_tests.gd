@@ -1034,7 +1034,7 @@ func _test_stage() -> void:
 	await get_tree().create_timer(1.8).timeout
 	_check("beating the boss wins the run", _end_text().contains("Stage complete!") and _end_text().contains("You beat Infinite Loop"), true)
 	_check("the win screen teaches the boss's idea", _end_text().contains(stage.data["boss"]["lesson"]), true)
-	_check("the win screen explains blocks from the run", _end_text().contains("Train: "), true)
+	_check("the win screen explains blocks from the run", _end_text().contains(BlockCatalog.BlockLessons.lesson_of(&"train")), true)
 	_check("winning unlocks the next stage", [_end_text().contains("New stage unlocked: Algorithms"), Progress.unlocked], [true, 2])
 	for size in WINDOW_SIZES:
 		await _resize(size)
@@ -1346,7 +1346,7 @@ func _test_pretrained_models() -> void:
 		var title: String = models[id]["title"]
 		_check("%s: offered before a fresh start at stage 2" % title, [level_up.visible, level_up.choices_container.get_child_count()], [true, 3])
 		for btn in level_up.choices_container.get_children():
-			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(1).text],
+			_check("%s: the card's text fits (%s)" % [title, btn.get_child(0).get_child(0).get_child(2).text],
 				btn.get_child(0).get_combined_minimum_size().y <= btn.custom_minimum_size.y, true)
 		level_up._on_choice_pressed(id)
 		_check("%s: opens in the editor with no problems" % title, [editor.visible, editor._validate()], [true, []])
@@ -1373,10 +1373,12 @@ func _add_enemy_scene(path: String, at: Vector2) -> Node2D:
 	return enemy
 
 func _end_text() -> String:
-	return "\n".join(main.end_screen.content.get_children().map(func(c: Control) -> String: return c.text))
+	var content: Control = main.end_screen.content
+	var parts := content.find_children("*", "Label", true, false) + content.find_children("*", "Button", true, false)
+	return "\n".join(parts.map(func(c: Control) -> String: return c.text))
 
 func _end_button(text: String) -> Button:
-	return main.end_screen.content.get_children().filter(func(c: Control) -> bool: return c is Button and c.text == text)[0]
+	return main.end_screen.content.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == text)[0]
 
 # === Helpers ===
 

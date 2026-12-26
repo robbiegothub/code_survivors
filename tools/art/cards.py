@@ -2,7 +2,7 @@
 import math, random
 from shapes import *
 
-TOPIC = {"coding": "#73bfff", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
+TOPIC = {"coding": "#73bfff", "algorithms": "#ff9959", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
 W, H = 236, 84
 
 def pictures(C):
