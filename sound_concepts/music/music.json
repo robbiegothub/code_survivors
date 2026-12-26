@@ -1,0 +1,52 @@
+[
+  {
+    "name": "menu",
+    "about": "Calm and curious. Glass bells play the hero's five-note motif over slow pads. Listen for the odd key press, as if someone is typing nearby.",
+    "seconds": 32,
+    "rmsDb": -22
+  },
+  {
+    "name": "stage_base",
+    "about": "The first layer of the stage: warm bass, soft pads and sparse plucks. It has four parts, with a brighter middle and a bass line that steps down at the end.",
+    "seconds": 64,
+    "rmsDb": -23.7
+  },
+  {
+    "name": "stage_beat",
+    "about": "The second layer, added as the stage heats up: a soft kick, space bar thumps, key switches, relays and a low pulse.",
+    "seconds": 32,
+    "rmsDb": -24.5
+  },
+  {
+    "name": "stage_lead",
+    "about": "The third layer: quick glassy arpeggios and a melody that answers the plucks of the first layer. It rests often, to leave room for thinking.",
+    "seconds": 64,
+    "rmsDb": -26.6
+  },
+  {
+    "name": "boss",
+    "about": "Obsessive and climbing. The hero's motif is stuck on its first four notes and pushed higher at every attack. Warm bells enter when the exit opens, and just before the end it's wound back to the start.",
+    "seconds": 12,
+    "rmsDb": -18
+  },
+  {
+    "name": "boss_broken",
+    "about": "Release. The motif finally reaches its fifth note, then climbs through new chords for the 8 seconds that the boss is stunned.",
+    "seconds": 8,
+    "rmsDb": -18
+  },
+  {
+    "name": "stage_alt",
+    "about": "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
+    "seconds": 32,
+    "rmsDb": -20,
+    "alternative": true
+  },
+  {
+    "name": "menu_alt",
+    "about": "A quieter menu: a soft piano in a large, empty room, playing the same motif slowly with no beat at all.",
+    "seconds": 32,
+    "rmsDb": -22,
+    "alternative": true
+  }
+]
