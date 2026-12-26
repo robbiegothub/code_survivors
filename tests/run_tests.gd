@@ -1228,10 +1228,7 @@ func _test_sound_limits() -> void:
 	await _fresh_run()
 	_check("the options menu can find the volume buses", [&"Master", &"Music", &"SFX"].map(AudioServer.get_bus_index), [0, 1, 2])
 	_check("every action makes a sound", _actions_without_sound(), [])
-	# These wait for the user's approval.
-	var waiting := [&"projection", &"transform", &"scale", &"double_up", &"charge", &"squash_warn", &"squash", &"puzzle_open",
-		&"puzzle_a", &"puzzle_b", &"puzzle_solve", &"arrow_new", &"arrow_take", "singular_line", "singular_plane", "singular_open"]
-	_check("every other sound has a file", _missing_sound_files(), waiting)
+	_check("every sound has a file", _missing_sound_files(), [])
 	var game_sounds: Script = load("res://Scripts/game_sounds.gd")
 	var bosses: Array = main.stage.Stages.ALL.filter(func(stage: Dictionary) -> bool: return stage.has("boss"))
 	_check("every boss has its music", bosses.all(func(stage: Dictionary) -> bool:
