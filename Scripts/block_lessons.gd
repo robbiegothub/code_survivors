@@ -5,6 +5,7 @@ extends RefCounted
 
 const TOPICS := {
 	&"coding": { "label": "Coding", "color": Color(0.45, 0.75, 1.0) },
+	&"algorithms": { "label": "Algorithms", "color": Color(1.0, 0.6, 0.35) },
 	&"data": { "label": "Data Science", "color": Color(0.45, 0.9, 0.6) },
 	&"statistics": { "label": "Statistics", "color": Color(1.0, 0.8, 0.35) },
 	&"ml": { "label": "Machine Learning", "color": Color(0.85, 0.6, 1.0) },
@@ -50,6 +51,11 @@ const LESSONS := {
 	&"caching": [&"coding", "A cache keeps recent results close by, so you don't have to work them out again."],
 	&"bandwidth": [&"coding", "Bandwidth is how much data can move in a second."],
 	&"more_ram": [&"coding", "RAM is a computer's short-term memory. More of it lets you do more at once."],
+	# Algorithms
+	&"sort": [&"algorithms", "Sorting puts things in order, which makes many other jobs faster."],
+	&"binary_search": [&"algorithms", "Binary search halves what's left to check at every step, so even huge lists are quick."],
+	&"hash_table": [&"algorithms", "A hash table finds things straight away, without looking through the rest."],
+	&"shortest_path": [&"algorithms", "Map apps use shortest-path algorithms to find the quickest route."],
 	# Data science
 	&"data_cleaning": [&"data", "Fixing gaps and mistakes in data is often the biggest part of the job."],
 	&"pipeline": [&"data", "A pipeline passes data from one step straight to the next."],

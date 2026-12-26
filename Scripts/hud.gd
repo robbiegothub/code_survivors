@@ -77,6 +77,10 @@ func show_banner(title: String, hint: String) -> void:
 	banner.visible = true
 	_banner_left = BANNER_SECONDS
 
+func hide_boss() -> void:
+	_boss = null
+	boss_bar.visible = false
+
 func show_boss(boss: Node2D, boss_name: String) -> void:
 	_boss = boss
 	boss_bar.get_node("Name").text = boss_name

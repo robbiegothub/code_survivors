@@ -14,7 +14,7 @@ const BOSS_SCALE := 3.0
 
 enum State { GOAL, WARNING, BOSS, CLEARED }
 
-var data: Dictionary = Stages.ALL[SceneManager.stage_index]
+var data: Dictionary
 var state := State.GOAL
 var _warning_left := 0.0
 var _kills_at_start := 0
@@ -25,9 +25,16 @@ var _level_at_start := 1
 @onready var _enemies: Node2D = get_parent().get_node("Enemies")
 
 func _ready() -> void:
+	begin(SceneManager.stage_index)
+
+# Start a stage, whether the run is new or carried on from the last one.
+func begin(index: int) -> void:
+	data = Stages.ALL[index]
+	state = State.GOAL
+	BlockCatalog.stage = index
 	_kills_at_start = _player.kill_count
 	_level_at_start = _player.current_level
-	_spawner.kinds = data["enemies"]
+	_spawner.begin(data)
 
 func _process(delta: float) -> void:
 	match state:

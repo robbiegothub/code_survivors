@@ -14,7 +14,8 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("pausing_overlay")
 
-func show_choices(choices: Array) -> void:
+func show_choices(choices: Array, title := "Level Up!") -> void:
+	$Panel/Content/Title.text = title
 	# Clear any leftover buttons from a previous level up
 	for child in choices_container.get_children():
 		child.queue_free()
