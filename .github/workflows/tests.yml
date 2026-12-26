@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: Godot_v4.6.3-stable_linux.x86_64
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.6.3-stable
+  GODOT_SHA256: d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Godot
+        run: |
+          curl -fsSL --retry 3 -o godot.zip "$GODOT_URL/$GODOT.zip"
+          echo "$GODOT_SHA256  godot.zip" | sha256sum --check
+          unzip -q godot.zip -d "$RUNNER_TEMP"
+          rm godot.zip
+
+      - name: Import the project
+        run: timeout 180 "$RUNNER_TEMP/$GODOT" --headless --path . --import
+
+      - name: Run the tests
+        run: timeout 180 "$RUNNER_TEMP/$GODOT" --headless --path . res://tests/run_tests.tscn

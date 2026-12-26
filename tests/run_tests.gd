@@ -35,7 +35,14 @@ func _run() -> void:
 	get_tree().current_scene = null
 	await _test_kills()
 	await _test_level_up_picks()
-	await _test_while_cap()
+	_test_offers_are_usable()
+	await _test_cards_fit()
+	await _test_loop_caps()
+	await _test_logic_and_maths_blocks()
+	await _test_enemy_data_blocks()
+	await _test_action_blocks()
+	await _test_threads()
+	await _test_timer()
 	await _test_overlays()
 	await _test_duplicate_event_warning()
 	await _test_unapplied_changes()
@@ -84,7 +91,282 @@ func _test_level_up_picks() -> void:
 	_check("each pick is granted", BlockCatalog.get_owned(&"repeat"), 2)
 	_check("the editor opens after the last pick", editor.visible and get_tree().paused, true)
 
-func _test_while_cap() -> void:
+# Play many random runs and check that every card offered can be used straight away.
+func _test_offers_are_usable() -> void:
+	var problems := {}
+	var seen := {}
+	for run in 60:
+		BlockCatalog.reset()
+		var last_ids: Array = []
+		for level in 20:
+			var cards := BlockCatalog.get_random_grants(3)
+			var ids := cards.map(func(c: Dictionary) -> StringName: return c["id"])
+			if cards.size() != 3:
+				problems["only %d cards offered" % cards.size()] = true
+			if ids.size() == 3 and (ids[0] == ids[1] or ids[1] == ids[2] or ids[0] == ids[2]):
+				problems["duplicate card"] = true
+			if ids.any(func(id: StringName) -> bool: return last_ids.has(id)) and level < 5:
+				problems["card repeated from the last offer"] = true
+			var topics := {}
+			for card in cards:
+				topics[card["topic"]] = true
+				var added := String(card["id"]).split("+")
+				for type in added:
+					seen[StringName(type)] = true
+					var why := _why_unusable(StringName(type), added)
+					if why != "":
+						problems["%s: %s" % [card["id"], why]] = true
+			if topics.size() < 3:
+				problems["fewer than 3 topics in an offer"] = true
+			last_ids = ids
+			BlockCatalog.apply_grant(ids.pick_random())
+	_check("every offered card is usable, distinct and varied", problems.keys(), [])
+	var never := BlockCatalog._specs.keys().filter(
+		func(t: StringName) -> bool: return not seen.has(t))
+	# These two are owned from the start, and a second copy of either would do nothing.
+	_check("every other block can be offered", never, [&"on_fire_tick", &"find_nearest_enemy"])
+	_check("both upgrades can be offered", seen.has(BlockCatalog.GRANT_COMPLEXITY) and seen.has(BlockCatalog.GRANT_THREADS), true)
+	BlockCatalog.reset()
+
+# Judged from the ports alone, separately from the rules the catalog uses.
+func _why_unusable(type: StringName, added: PackedStringArray) -> String:
+	if type == BlockCatalog.GRANT_COMPLEXITY:
+		return ""
+	if type == BlockCatalog.GRANT_THREADS:
+		var actions := 0
+		for t in BlockCatalog.get_owned_types():
+			if BlockCatalog.is_action(t):
+				actions += BlockCatalog.get_owned(t)
+		return "" if actions >= BlockCatalog.threads + 1 else "no action for the new thread"
+	var others := BlockCatalog.get_owned_types()
+	for t in added:
+		others.append(StringName(t))
+	others = others.filter(func(t: StringName) -> bool: return t != type and t != BlockCatalog.GRANT_COMPLEXITY)
+	if type == &"change_variable" and not others.any(func(t: StringName) -> bool:
+			return t != &"variable" and BlockCatalog.get_spec(t)["rows"].any(func(row: Dictionary) -> bool:
+				return row["right"].get("kind", -1) == BlockCatalog.KIND_NUMBER)):
+		return "x could only be added to itself"
+	var makes := {}
+	var takes := {}
+	for t in others:
+		for row in BlockCatalog.get_spec(t)["rows"]:
+			if not row["right"].is_empty():
+				makes[row["right"]["kind"]] = true
+			if not row["left"].is_empty():
+				takes[row["left"]["kind"]] = true
+	for row in BlockCatalog.get_spec(type)["rows"]:
+		if not row["left"].is_empty() and row["left"]["kind"] != BlockCatalog.KIND_EXEC and not makes.has(row["left"]["kind"]):
+			return "nothing can feed '%s'" % row["left"]["name"]
+		if not row["right"].is_empty() and row["right"]["kind"] != BlockCatalog.KIND_EXEC and not takes.has(row["right"]["kind"]):
+			return "nothing can use its output"
+	return ""
+
+func _test_cards_fit() -> void:
+	await _fresh_run()
+	var cards: Array = []
+	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS]
+	for type in BlockCatalog._specs.keys() + upgrades:
+		var grant: Array = [type]
+		if not upgrades.has(type) and type != &"on_fire_tick":
+			var bundle: Array = BlockCatalog._bundle_for(type)
+			grant = bundle if not bundle.is_empty() else grant
+		cards.append(BlockCatalog._grant_card(grant))
+	level_up.show_choices(cards)
+	for i in 3:
+		await get_tree().process_frame
+	var too_tall: Array = []
+	for btn in level_up.choices_container.get_children():
+		if btn.get_child(0).get_combined_minimum_size().y > btn.custom_minimum_size.y:
+			too_tall.append(btn.get_child(0).get_child(0).get_child(1).text)
+	_check("the text fits on all %d cards" % cards.size(), too_tall, [])
+	level_up.visible = false
+	get_tree().paused = false
+
+func _test_logic_and_maths_blocks() -> void:
+	await _fresh_run()
+	for row in [
+		[&"add", 2, 3, 5.0], [&"add", 80, 70, 100.0], [&"multiply", 4, 5, 20.0], [&"multiply", 50, 50, 100.0],
+	]:
+		_check("%s(%d, %d)" % [row[0], row[1], row[2]], _evaluate(row[0], {&"a": row[1], &"b": row[2]}), row[3])
+	_check("perceptron fires above its threshold", _evaluate(&"perceptron", {&"a": 3, &"b": 3, &"threshold": 5}), true)
+	_check("perceptron stays quiet at its threshold", _evaluate(&"perceptron", {&"a": 2, &"b": 3, &"threshold": 5}), false)
+
+	# Truth tables, with 2 > 1 as true and 2 < 1 as false.
+	for a in [true, false]:
+		for b in [true, false]:
+			_check("%s and %s" % [a, b], _evaluate_logic(&"and", a, b), a and b)
+			_check("%s or %s" % [a, b], _evaluate_logic(&"or", a, b), a or b)
+		_check("not %s" % a, _evaluate_logic(&"not", a, a), not a)
+
+	var heads := 0
+	var hits := 0
+	for i in 4000:
+		heads += int(_evaluate(&"coin_flip", {}))
+		hits += int(_evaluate(&"one_in_n", {&"n": 5}))
+	_check("coin flip is about 50%", absf(heads / 4000.0 - 0.5) < 0.05, true)
+	_check("1 in 5 is about 20%", absf(hits / 4000.0 - 0.2) < 0.04, true)
+
+	weapon.variable = 0.0
+	_use_program({&"hat": &"on_fire_tick", &"inc": &"change_variable", &"one": &"number"},
+		[[&"hat", &"next", &"inc", &"exec"], [&"one", &"value", &"inc", &"amount"]])
+	for i in 3:
+		weapon.execute()
+	_check("x remembers its value between events", weapon.variable, 3.0)
+	_check("Variable reads x", _evaluate(&"variable", {}), 3.0)
+	weapon.variable = 99.5
+	weapon.execute()
+	_check("x stops at 100", weapon.variable, 100.0)
+
+func _test_enemy_data_blocks() -> void:
+	await _fresh_run()
+	_check("no enemies: Damage Area has no centre", [_evaluate(&"average_position", {}), _evaluate(&"cluster_center", {})], [null, null])
+	_check("no enemies: no target", [_evaluate(&"weakest_enemy", {}), _evaluate(&"outlier_enemy", {})], [null, null])
+	player.global_position = Vector2.ZERO
+	player.take_damage(50)
+	_use_program({&"hat": &"on_fire_tick", &"heal": &"heal_self", &"far": &"closest_enemy_distance"},
+		[[&"hat", &"next", &"heal", &"exec"], [&"far", &"distance", &"heal", &"amount"]])
+	weapon.execute()
+	_check("healing by an infinite distance can't hurt", player.current_health >= 50, true)
+
+	# A tight group of three near (300, 0) and one far away at (-600, 0).
+	var a := _spawn(Vector2(290, 0))
+	var b := _spawn(Vector2(300, 0))
+	var c := _spawn(Vector2(310, 0))
+	var loner := _spawn(Vector2(-600, 0))
+	a.current_health = 5
+	c.current_health = 90
+	_check("Weakest Enemy", _evaluate(&"weakest_enemy", {}), a)
+	_check("Strongest Enemy", _evaluate(&"strongest_enemy", {}), c)
+	_check("Outlier Enemy", _evaluate(&"outlier_enemy", {}), loner)
+	_check("Average Distance", _evaluate(&"average_distance", {}), 375.0)
+	_check("Average Position", _evaluate(&"average_position", {}), Vector2(75, 0))
+	_check("Cluster Center ignores the loner", _evaluate(&"cluster_center", {}), b.global_position)
+
+func _test_action_blocks() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for offset in [Vector2(100, 0), Vector2(0, 200), Vector2(-300, 0), Vector2(0, -400)]:
+		_spawn(offset)
+	_use_program({&"hat": &"on_fire_tick", &"knn": &"shoot_k_nearest", &"k": &"number"},
+		[[&"hat", &"next", &"knn", &"exec"], [&"k", &"value", &"knn", &"k"]], 3)
+	weapon.execute()
+	var aims := projectiles.get_children().map(func(p: Node) -> Vector2: return p.direction.round())
+	_check("Shoot K Nearest aims straight at the 3 closest", aims, [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)])
+
+	_use_program({&"hat": &"on_fire_tick", &"train": &"train"}, [[&"hat", &"next", &"train", &"exec"]])
+	var untrained: int = weapon._current_damage()
+	for i in 50:
+		weapon.execute()
+	var halfway: int = weapon._current_damage()
+	for i in 2000:
+		weapon.execute()
+	_check("Train raises damage", halfway > untrained, true)
+	_check("the first 50 Trains help more than the rest", halfway - untrained > untrained * 2 - halfway, true)
+	_check("Train never passes double damage", weapon._current_damage() <= untrained * 2, true)
+
+# Splitting one output into several branches needs a thread for each.
+func _test_threads() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for offset in [Vector2(100, 0), Vector2(0, 200), Vector2(-300, 0)]:
+		_spawn(offset)
+	for type in [&"damage_area", &"cluster_center", &"enemy_count", &"shoot_k_nearest"]:
+		BlockCatalog.apply_grant(type)
+	editor.open()
+	var area := _place(&"damage_area", Vector2(500, 300))
+	var cluster := _place(&"cluster_center", Vector2(150, 400))
+	var count := _place(&"enemy_count", Vector2(200, 550))
+	var knn := _place(&"shoot_k_nearest", Vector2(520, 500))
+	editor._on_connection_request(cluster, 0, area, 1)
+	editor._on_connection_request(count, 0, area, 2)
+	editor._on_connection_request(count, 0, knn, 1)
+	_check("one value can feed several blocks", editor._error_panel.visible, false)
+
+	editor._on_connection_request(&"hat", 0, area, 0)
+	_check("one thread: a second branch is refused", _branches_from_hat(), 1)
+	_check("one thread: the editor says why", "One thread" in editor._error_label.text, true)
+	editor._on_connection_request(&"shoot", 0, area, 0)
+	editor._on_connection_request(area, 0, knn, 0)
+	_check("the message clears after the next edit", editor._error_panel.visible, false)
+	_check("a chain of 3 shows its reload time", "Reload: 1.4s " in editor._status.text, true)
+	editor._on_apply()
+	weapon.execute()
+	_check("chained: all three actions run", [_count_shots(), _count_hurt() > 0], [4, true])
+	_check("chained: reload is as shown", is_equal_approx(weapon._reload, 1.4), true)
+
+	# The same program split three ways: same work, done sooner.
+	BlockCatalog.apply_grant(BlockCatalog.GRANT_THREADS)
+	BlockCatalog.apply_grant(BlockCatalog.GRANT_THREADS)
+	_check("each Multithreading adds a thread", BlockCatalog.threads, 3)
+	for p in projectiles.get_children():
+		p.free()
+	editor.open()
+	editor._on_connection_request(&"hat", 0, area, 0)
+	editor._on_connection_request(&"hat", 0, knn, 0)
+	_check("three threads: three branches are allowed", _branches_from_hat(), 3)
+	_check("three threads: the shown reload is shorter", "Reload: 1.0s " in editor._status.text, true)
+	editor._on_apply()
+	var health_before: int = enemies.get_children().map(func(e: Node) -> int: return e.current_health).reduce(func(x: int, y: int) -> int: return x + y)
+	weapon.execute()
+	var health_after: int = enemies.get_children().map(func(e: Node) -> int: return e.current_health).reduce(func(x: int, y: int) -> int: return x + y)
+	_check("three threads: every branch runs", [_count_shots(), health_after < health_before], [4, true])
+	_check("three threads: reload is as shown", is_equal_approx(weapon._reload, 1.0), true)
+
+	# The fire timer really uses it.
+	weapon._timer = 0.0
+	weapon._process(0.01)
+	_check("the next shot waits for the reload", is_equal_approx(weapon._timer, 1.0), true)
+
+	await _fresh_run()
+	_spawn(Vector2(200, 0))
+	_use_program(_BOOST_BLOCKS, _BOOST_WIRES + [
+		[&"hat", &"next", &"boost", &"exec"], [&"hat", &"next", &"shoot", &"exec"]])
+	weapon.execute()
+	_check("a boost doesn't reach other branches", projectiles.get_child(-1).damage, 13)
+	_use_program(_BOOST_BLOCKS, _BOOST_WIRES + [
+		[&"hat", &"next", &"boost", &"exec"], [&"boost", &"next", &"shoot", &"exec"]])
+	weapon.execute()
+	_check("a boost reaches later blocks on its branch", projectiles.get_child(-1).damage, 26)
+
+	_use_program({&"hat": &"on_fire_tick", &"stop": &"return", &"train": &"train"},
+		[[&"hat", &"next", &"stop", &"exec"], [&"hat", &"next", &"train", &"exec"]])
+	weapon.execute()
+	_check("Return leaves other branches running", weapon._training > 0.0, true)
+
+	_use_program({&"hat": &"on_fire_tick", &"loop": &"repeat", &"five": &"number", &"train": &"train"},
+		[[&"hat", &"next", &"loop", &"exec"], [&"five", &"value", &"loop", &"times"], [&"loop", &"body", &"train", &"exec"]], 5)
+	weapon.execute()
+	_check("each action in a loop takes time", is_equal_approx(weapon._reload, 1.8), true)
+
+const _BOOST_BLOCKS := {
+	&"hat": &"on_fire_tick", &"boost": &"boost_damage", &"hp": &"player_health_percent",
+	&"shoot": &"shoot_toward", &"near": &"find_nearest_enemy",
+}
+const _BOOST_WIRES := [[&"hp", &"percent", &"boost", &"percent"], [&"near", &"enemy", &"shoot", &"target"]]
+
+func _branches_from_hat() -> int:
+	return editor.graph.get_connection_list().filter(func(c: Dictionary) -> bool: return c["from_node"] == &"hat").size()
+
+# Damage Area's flash shares the container, so count only the shots.
+func _count_shots() -> int:
+	return projectiles.get_children().filter(func(p: Node) -> bool: return p is Area2D).size()
+
+func _count_hurt() -> int:
+	return enemies.get_children().filter(func(e: Node) -> bool: return e.current_health < e.max_health).size()
+
+func _test_timer() -> void:
+	await _fresh_run()
+	main.run_time = 75.0
+	await get_tree().process_frame
+	_check("the timer shows minutes and seconds", main.hud.timer.text, "01:15")
+	get_tree().paused = true
+	var frozen: float = main.run_time
+	for i in 5:
+		await get_tree().process_frame
+	_check("the timer stops while paused", main.run_time, frozen)
+	get_tree().paused = false
+
+func _test_loop_caps() -> void:
 	await _fresh_run()
 	_spawn(Vector2(200, 0))
 	_spawn(Vector2(-200, 0))
@@ -98,6 +380,18 @@ func _test_while_cap() -> void:
 	])
 	weapon.execute()
 	_check("While stops at the Number cap", projectiles.get_child_count(), BlockCatalog.number_cap)
+
+	await _fresh_run()
+	_spawn(Vector2(200, 0))
+	_use_program({
+		&"hat": &"on_fire_tick", &"loop": &"repeat", &"hp": &"player_health_percent",
+		&"shoot": &"shoot_toward", &"near": &"find_nearest_enemy",
+	}, [
+		[&"hat", &"next", &"loop", &"exec"], [&"hp", &"percent", &"loop", &"times"],
+		[&"loop", &"body", &"shoot", &"exec"], [&"near", &"enemy", &"shoot", &"target"],
+	])
+	weapon.execute()
+	_check("Repeat stops at the Number cap", projectiles.get_child_count(), BlockCatalog.number_cap)
 
 func _test_overlays() -> void:
 	await _fresh_run()
@@ -197,6 +491,8 @@ func _test_layouts() -> void:
 		_check("%s: health bar is centred on the player" % size, absf(health.get_center().x - player_pos.x) <= 1.0, true)
 		_check("%s: health bar is just below the player" % size, health.position.y > player_pos.y + 32 and health.end.y < player_pos.y + 120, true)
 		_check("%s: kill counter is on screen" % size, _on_screen(main.find_child("KillCounter", true, false)), true)
+		var timer := (main.hud.timer as Control).get_global_rect()
+		_check("%s: timer is top centre" % size, absf(timer.get_center().x - get_viewport().get_visible_rect().get_center().x) <= 1.0 and timer.position.y < 20, true)
 
 	pause_menu.toggle()
 	for size in WINDOW_SIZES:
@@ -287,14 +583,43 @@ func _spawn(offset: Vector2) -> Node2D:
 	enemies.add_child(enemy)
 	return enemy
 
-# blocks: id -> type. wires: [from_node, from_port, to_node, to_port]. Numbers are 1.
-func _use_program(blocks: Dictionary, wires: Array) -> void:
+# Add a block in the open editor at a position, returning its id.
+func _place(type: StringName, at: Vector2) -> StringName:
+	editor._add_block(type)
+	var block: GraphNode = editor.graph.get_children().filter(func(c: Node) -> bool: return c is GraphNode).back()
+	block.position_offset = at
+	return block.name
+
+# blocks: id -> type. wires: [from_node, from_port, to_node, to_port].
+func _use_program(blocks: Dictionary, wires: Array, number := 1) -> void:
 	var program := WeaponProgram.new()
 	for id in blocks:
-		program.add_node(BlockNode.new(id, blocks[id], {"value": 1} if blocks[id] == &"number" else {}))
+		program.add_node(BlockNode.new(id, blocks[id], {"value": number} if blocks[id] == &"number" else {}))
 	for w in wires:
 		program.connect_ports(w[0], w[1], w[2], w[3])
 	weapon.set_program(program)
+
+# What a data block returns when its inputs are these numbers.
+func _evaluate(type: StringName, inputs: Dictionary) -> Variant:
+	var program := WeaponProgram.new()
+	var block := program.add_node(BlockNode.new(&"block", type))
+	for port in inputs:
+		program.add_node(BlockNode.new(port, &"number", {"value": inputs[port]}))
+		program.connect_ports(port, &"value", &"block", port)
+	return BlockInterpreter.new(program, weapon)._eval_data(block, &"")
+
+func _evaluate_logic(type: StringName, a: bool, b: bool) -> bool:
+	var program := WeaponProgram.new()
+	var block := program.add_node(BlockNode.new(&"block", type))
+	program.add_node(BlockNode.new(&"one", &"number", {"value": 1}))
+	program.add_node(BlockNode.new(&"two", &"number", {"value": 2}))
+	for side in [[&"a", a], [&"b", b]]:
+		var id := StringName("test_%s" % side[0])
+		program.add_node(BlockNode.new(id, &"greater_than" if side[1] else &"less_than"))
+		program.connect_ports(&"two", &"value", id, &"a")
+		program.connect_ports(&"one", &"value", id, &"b")
+		program.connect_ports(id, &"result", &"block", side[0])
+	return BlockInterpreter.new(program, weapon)._eval_data(block, &"")
 
 # On Kill -> Damage Area around the nearest enemy.
 func _use_kill_blast_program() -> void:

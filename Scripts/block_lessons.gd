@@ -1,0 +1,68 @@
+extends RefCounted
+
+# What each block teaches: its topic, and one plain sentence linking it to the real idea.
+# Shown on level-up cards and as a tooltip in the block editor. Keep these short and true.
+
+const TOPICS := {
+	&"coding": { "label": "Coding", "color": Color(0.45, 0.75, 1.0) },
+	&"data": { "label": "Data Science", "color": Color(0.45, 0.9, 0.6) },
+	&"statistics": { "label": "Statistics", "color": Color(1.0, 0.8, 0.35) },
+	&"ml": { "label": "Machine Learning", "color": Color(0.85, 0.6, 1.0) },
+}
+
+const LESSONS := {
+	# Coding
+	&"on_fire_tick": [&"coding", "Programs often wait for an event, then run. This event is a timer."],
+	&"on_kill": [&"coding", "An event handler: code that waits for something to happen."],
+	&"on_take_damage": [&"coding", "Apps react to events too: a tap, a message, a lost connection."],
+	&"shoot_toward": [&"coding", "A function call: pass in a target and it does a job."],
+	&"heal_self": [&"coding", "The number you pass in is a parameter. It changes what the function does."],
+	&"boost_damage": [&"coding", "Order matters: a boost only affects code that runs after it."],
+	&"pierce": [&"coding", "Order matters: this changes the shots that come after it."],
+	&"damage_area": [&"coding", "A function can take several inputs. This one needs a place and a size."],
+	&"number": [&"coding", "A constant: a value that doesn't change while the program runs."],
+	&"variable": [&"coding", "A variable remembers a value so you can use it later."],
+	&"set_variable": [&"coding", "Assignment: x = 5 replaces whatever was in x."],
+	&"change_variable": [&"coding", "x = x + 1 is how programs count things."],
+	&"add": [&"coding", "An operator takes inputs and gives back one result."],
+	&"multiply": [&"coding", "Multiplying grows fast. That's why loops inside loops get slow."],
+	&"greater_than": [&"coding", "Comparisons turn numbers into true or false, so code can decide."],
+	&"less_than": [&"coding", "Comparisons turn numbers into true or false, so code can decide."],
+	&"and": [&"coding", "Boolean logic: AND makes a search filter stricter."],
+	&"or": [&"coding", "Boolean logic: OR makes a search filter looser."],
+	&"not": [&"coding", "Boolean logic: NOT flips true and false."],
+	&"repeat": [&"coding", "A for-loop: say how many times, and the computer does the repeating."],
+	&"while": [&"coding", "If a while-loop's condition never turns false, it's an infinite loop."],
+	&"if": [&"coding", "Branching: code picks a path based on a condition."],
+	&"break": [&"coding", "Leave a loop early, like stopping a search once you find the answer."],
+	&"return": [&"coding", "Leave a function early and skip the rest of it."],
+	&"upgrade_complexity": [&"coding", "Big-O describes how work grows with data. A loop inside a loop is O(n²)."],
+	&"upgrade_threads": [&"coding", "Multithreading: split up work so the parts run at the same time."],
+	# Data science
+	&"find_nearest_enemy": [&"data", "A linear search: check every item and keep the closest."],
+	&"weakest_enemy": [&"data", "Finding the minimum: the smallest value in your data."],
+	&"strongest_enemy": [&"data", "Finding the maximum: the largest value in your data."],
+	&"enemy_count": [&"data", "Counting is often the first thing to do with new data."],
+	&"player_health_percent": [&"data", "Percentages put different-sized things on the same scale."],
+	&"closest_enemy_distance": [&"data", "A feature: one useful number measured from a messy world."],
+	&"player_position": [&"data", "Two numbers, x and y, are enough to mark a point on a map."],
+	&"enemy_position": [&"data", "Reading one field of a record, like one column in a table."],
+	# Statistics
+	&"random_enemy": [&"statistics", "Random sampling: every item has the same chance of being picked."],
+	&"coin_flip": [&"statistics", "A 50% chance. The coin doesn't remember earlier flips."],
+	&"one_in_n": [&"statistics", "1 in 5 means about 20% over many tries, not every fifth try."],
+	&"average_distance": [&"statistics", "The mean: add everything up, then divide by how many there are."],
+	&"average_position": [&"statistics", "The mean works on places too: it's the middle of the crowd."],
+	&"outlier_enemy": [&"statistics", "An outlier sits far from the rest of the data."],
+	# Machine learning
+	&"cluster_center": [&"ml", "Clustering finds groups in data without being told what they are."],
+	&"shoot_k_nearest": [&"ml", "k-nearest neighbours makes predictions from the k most similar examples."],
+	&"train": [&"ml", "A learning curve: big gains at first, then smaller and smaller ones."],
+	&"perceptron": [&"ml", "A simple artificial neuron. Neural networks connect many of them."],
+}
+
+static func topic_of(type: StringName) -> StringName:
+	return LESSONS[type][0]
+
+static func lesson_of(type: StringName) -> String:
+	return LESSONS[type][1]

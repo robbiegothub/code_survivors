@@ -37,12 +37,19 @@ func find_hat(event_type: StringName) -> BlockNode:
 			return n
 	return null
 
-# Follow an execution wire leaving `from_port` and return the node it leads to.
-func get_exec_target(from_node: StringName, from_port: StringName) -> BlockNode:
+# Every node an execution port leads to. Several means the program splits into threads.
+# Threads are independent except for the variable x, so keep their order predictable:
+# top to bottom as laid out in the editor, then left to right.
+func get_exec_targets(from_node: StringName, from_port: StringName) -> Array[BlockNode]:
+	var targets: Array[BlockNode] = []
 	for c in connections:
 		if c["from_node"] == from_node and c["from_port"] == from_port:
-			return get_node_by_id(c["to_node"])
-	return null
+			targets.append(get_node_by_id(c["to_node"]))
+	targets.sort_custom(func(a: BlockNode, b: BlockNode) -> bool:
+		if a.position.y != b.position.y:
+			return a.position.y < b.position.y
+		return a.position.x < b.position.x)
+	return targets
 
 # Find what feeds a node's data input. Returns { node, port } or {} if nothing is wired.
 func get_data_source(to_node: StringName, to_port: StringName) -> Dictionary:

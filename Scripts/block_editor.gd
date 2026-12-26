@@ -7,6 +7,8 @@ extends CanvasLayer
 # Block definitions (ports, colors, which are unlocked) come from the BlockCatalog
 # autoload. Toggle with the "toggle_block_editor" input action.
 
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
+
 signal program_applied(program: WeaponProgram)
 
 # Palette is grouped into one dropdown per category so the toolbar stays compact no
@@ -21,6 +23,7 @@ const CATEGORY_ORDER := [
 ]
 
 # Blocks that start a program. Only the first of each type runs (WeaponProgram.find_hat).
+const LOOP_TYPES := [&"repeat", &"while"]
 const HAT_TYPES := [&"on_fire_tick", &"on_kill", &"on_take_damage"]
 
 var graph: GraphEdit
@@ -90,13 +93,10 @@ func _build_ui() -> void:
 		mb.get_popup().id_pressed.connect(_on_palette_selected.bind(cat["id"]))
 		_category_menus[cat["id"]] = mb
 
-	# Spacer pushes status + Apply to the right edge so they're always visible.
+	# Spacer pushes Apply to the right edge.
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toolbar.add_child(spacer)
-
-	_status = Label.new()
-	toolbar.add_child(_status)
 
 	var apply_btn := Button.new()
 	apply_btn.text = "Apply & Close"
@@ -110,6 +110,13 @@ func _build_ui() -> void:
 	graph.connection_request.connect(_on_connection_request)
 	graph.disconnection_request.connect(_on_disconnection_request)
 	graph.delete_nodes_request.connect(_on_delete_nodes_request)
+
+	# Its own strip, so the text can grow without pushing the toolbar off screen.
+	var status_bar := PanelContainer.new()
+	vbox.add_child(status_bar)
+	_status = Label.new()
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_bar.add_child(_status)
 
 	# Red feedback box pinned to the bottom; hidden when the program has no issues.
 	_error_panel = PanelContainer.new()
@@ -167,8 +174,11 @@ func _rebuild_palette() -> void:
 			var available := _available(type)
 			popup.add_item("%s  (%d)" % [spec["display_name"], available], i)
 			popup.set_item_disabled(i, available <= 0)
+			popup.set_item_tooltip(i, _block_help(type))
 		mb.disabled = types.is_empty()
-	_update_status()
+
+func _block_help(type: StringName) -> String:
+	return "%s\n\n%s" % [BlockCatalog.get_spec(type)["description"], BlockLessons.lesson_of(type)]
 
 func _owned_types_in_category(category: StringName) -> Array:
 	var out: Array = []
@@ -186,10 +196,28 @@ func _on_palette_selected(item_id: int, category: StringName) -> void:
 		_add_block(type)
 
 func _update_status() -> void:
-	_status.text = "   Compute: %s    Number cap: %d   " % [
+	var program := _build_program_from_graph()
+	var hat := program.find_hat(&"on_fire_tick")
+	var actions := _slowest_path(program, program.get_exec_targets(hat.id, &"next")) if hat != null else 0
+	var has_loop := program.nodes.any(func(n: BlockNode) -> bool: return n.type in LOOP_TYPES)
+	_status.text = "Reload: %.1fs%s      Threads: %d      Compute: %s      Number cap: %d" % [
+		_wc.reload_time(actions), "+" if has_loop else "",  # loops add time we can't know yet
+		BlockCatalog.threads,
 		BlockCatalog.big_o_label(BlockCatalog.complexity_tier),
 		BlockCatalog.number_cap,
 	]
+
+# Actions along the slowest route through the program, counting each loop body once.
+func _slowest_path(program: WeaponProgram, nodes: Array[BlockNode]) -> int:
+	var slowest := 0
+	for node in nodes:
+		var actions := 1 if BlockCatalog.is_action(node.type) else 0
+		actions += maxi(
+			_slowest_path(program, program.get_exec_targets(node.id, &"body")),
+			_slowest_path(program, program.get_exec_targets(node.id, &"else")))
+		actions += _slowest_path(program, program.get_exec_targets(node.id, &"next"))
+		slowest = maxi(slowest, actions)
+	return slowest
 
 # === Open / close ===
 
@@ -221,14 +249,19 @@ func _on_unapplied_dialog_action(action: StringName) -> void:
 		_unapplied_dialog.hide()
 		_close()
 
-# What the program does, as comparable data. Ignores block positions and the order of
-# blocks and wires, so only changes that affect the weapon count as unapplied.
+# What the program does, as comparable data. Ignores the order of blocks and wires, and
+# where blocks sit, so only changes that affect the weapon count as unapplied. Position
+# does matter once threads share x, because it decides which one goes first.
 func _signature(program: WeaponProgram) -> Array:
 	var parts: Array = []
+	var shares_x := program.nodes.any(func(n: BlockNode) -> bool: return n.type in BlockCatalog.WRITES_VARIABLE)
 	for node in program.nodes:
 		parts.append("%s %s %s" % [node.id, node.type, node.params])
 	for c in program.connections:
 		parts.append(str(c))
+		var branches := program.get_exec_targets(c["from_node"], c["from_port"])
+		if shares_x and c["to_port"] == &"exec" and branches.size() > 1:
+			parts.append("%s %s runs %s" % [c["from_node"], c["from_port"], branches.map(func(n: BlockNode) -> StringName: return n.id)])
 	parts.sort()
 	return parts
 
@@ -244,11 +277,15 @@ func _on_apply() -> void:
 
 # === Feedback box ===
 
-# Re-run validation and show/hide the red box. Called on every edit.
-func _refresh_errors() -> void:
+# Re-run validation and show/hide the red box. Called on every edit. `notice` is a
+# one-off message about the edit itself, shown until the next one.
+func _refresh_errors(notice := "") -> void:
 	if _error_panel == null:
 		return
+	_update_status()
 	var msgs := _validate()
+	if notice != "":
+		msgs.push_front(notice)
 	if msgs.is_empty():
 		_error_panel.visible = false
 		_error_label.text = ""
@@ -297,21 +334,23 @@ func _overbudget_loops(program: WeaponProgram, budget: int) -> Array:
 	for hat_type in HAT_TYPES:
 		var hat := program.find_hat(hat_type)
 		if hat != null:
-			_walk_exec(program, program.get_exec_target(hat.id, &"next"), 0, budget, visited, over)
+			_walk_exec(program, program.get_exec_targets(hat.id, &"next"), 0, budget, visited, over)
 	return over
 
-func _walk_exec(program: WeaponProgram, node: BlockNode, depth: int, budget: int, visited: Dictionary, over: Array) -> void:
-	while node != null and not visited.has(node.id):
+func _walk_exec(program: WeaponProgram, nodes: Array[BlockNode], depth: int, budget: int, visited: Dictionary, over: Array) -> void:
+	for node in nodes:
+		if visited.has(node.id):
+			continue
 		visited[node.id] = true
 		var t: StringName = node.type
 		if t == &"repeat" or t == &"while":
 			if depth >= budget:
 				over.append(node)
-			_walk_exec(program, program.get_exec_target(node.id, &"body"), depth + 1, budget, visited, over)
+			_walk_exec(program, program.get_exec_targets(node.id, &"body"), depth + 1, budget, visited, over)
 		elif t == &"if":
-			_walk_exec(program, program.get_exec_target(node.id, &"body"), depth, budget, visited, over)
-			_walk_exec(program, program.get_exec_target(node.id, &"else"), depth, budget, visited, over)
-		node = program.get_exec_target(node.id, &"next")
+			_walk_exec(program, program.get_exec_targets(node.id, &"body"), depth, budget, visited, over)
+			_walk_exec(program, program.get_exec_targets(node.id, &"else"), depth, budget, visited, over)
+		_walk_exec(program, program.get_exec_targets(node.id, &"next"), depth, budget, visited, over)
 
 # === Graph <-> WeaponProgram ===
 
@@ -362,6 +401,7 @@ func _make_graph_node(block: BlockNode) -> GraphNode:
 	gn.name = String(block.id)
 	gn.title = spec["display_name"]
 	gn.position_offset = block.position
+	gn.tooltip_text = _block_help(block.type)
 	gn.set_meta("block_type", block.type)
 	_place_counter += 1
 	gn.set_meta("place_order", _place_counter)
@@ -453,12 +493,30 @@ func _add_block(type: StringName) -> void:
 	_refresh_errors()
 
 func _on_connection_request(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
+	if not _has_free_thread(from_node, from_port, to_node):
+		_refresh_errors(_thread_limit_message())
+		return
 	# Each input accepts a single source: drop any existing wire into this port first.
 	for c in graph.get_connection_list():
 		if c["to_node"] == to_node and c["to_port"] == to_port:
 			graph.disconnect_node(c["from_node"], c["from_port"], c["to_node"], c["to_port"])
 	graph.connect_node(from_node, from_port, to_node, to_port)
 	_refresh_errors()
+
+# Splitting an exec output into several branches takes a thread for each one. Value
+# outputs can feed any number of blocks.
+func _has_free_thread(from_node: StringName, from_port: int, to_node: StringName) -> bool:
+	var type: StringName = graph.get_node(NodePath(from_node)).get_meta("block_type")
+	if _ports_on_side(type, "right")[from_port]["kind"] != BlockCatalog.KIND_EXEC:
+		return true
+	var branches := graph.get_connection_list().filter(func(c: Dictionary) -> bool:
+		return c["from_node"] == from_node and c["from_port"] == from_port and c["to_node"] != to_node)
+	return branches.size() < BlockCatalog.threads
+
+func _thread_limit_message() -> String:
+	if BlockCatalog.threads == 1:
+		return "One thread does one thing at a time. Chain blocks using 'next', or find a Multithreading upgrade"
+	return "You have %d threads, so one output can split into %d branches at most" % [BlockCatalog.threads, BlockCatalog.threads]
 
 func _on_disconnection_request(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
 	graph.disconnect_node(from_node, from_port, to_node, to_port)
