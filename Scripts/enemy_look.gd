@@ -19,7 +19,7 @@ func _process(delta: float) -> void:
 	var asleep: bool = _enemy.is_asleep()
 	if not asleep:
 		_time += delta
-		offset.y = sin(_time * 3.0) * hover / Look.ART_SCALE
+		offset.y = 0.0 if Settings.reduce_motion else sin(_time * 3.0) * hover / Look.ART_SCALE
 		if not glitches.is_empty():
 			_glitch(delta)
 	var has_status: bool = asleep or _enemy.is_leaking()

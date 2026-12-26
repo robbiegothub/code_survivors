@@ -79,6 +79,7 @@ func _run() -> void:
 		_test_shown_keys,
 		_test_larger_text,
 		_test_reduced_flashing,
+		_test_reduced_motion,
 		_test_death,
 	]
 	var part := _part_to_run()
@@ -991,7 +992,7 @@ func _test_saved_options() -> void:
 		"fullscreen": true, "vsync": false, "max_fps": 144,
 		"color_filter": "tritanopia", "color_filter_strength": 60,
 		"text_size": 115,
-		"reduce_flashing": true,
+		"reduce_flashing": true, "reduce_motion": true,
 		"pause_in_background": true,
 	}
 	_check("every option is tested here", different.keys().all(func(o: String) -> bool: return o in defaults) and different.size() == defaults.size(), true)
@@ -1315,6 +1316,30 @@ func _test_reduced_flashing() -> void:
 		wall._flash = 0.1
 		await _physics(3)
 		_check("effects show with reduced flashing %s" % reduced, projectiles.get_child_count(), 2)
+	Settings.reset()
+
+func _test_reduced_motion() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var enemy := _spawn(Vector2(300, 0))
+		var from := enemy.global_position.x
+		var enemy_look: Sprite2D = enemy.find_children("*", "Sprite2D", true, false)[0]
+		var hero: Node2D = player.get_children().filter(func(c: Node) -> bool: return c.get_script() == pause_menu.HeroLook)[0]
+		var shot: Node2D = load("res://Scripts/enemy_shot.gd").new()
+		shot.position = player.global_position + Vector2(500, 0)
+		projectiles.add_child(shot)
+		var moved := { "enemy": false, "hero": false, "shot": false }
+		Input.action_press("move_left")
+		for i in 40:
+			await get_tree().process_frame
+			await get_tree().physics_frame
+			moved["enemy"] = moved["enemy"] or enemy_look.offset.y != 0.0
+			moved["hero"] = moved["hero"] or hero._top.rotation != 0.0
+			moved["shot"] = moved["shot"] or shot.rotation != 0.0
+		Input.action_release("move_left")
+		_check("with reduced motion %s, things move for show: %s" % [reduced, not reduced], moved.values(), [not reduced, not reduced, not reduced])
+		_check("and the enemy still walks", enemy.global_position.x < from, true)
 	Settings.reset()
 
 func _test_death() -> void:

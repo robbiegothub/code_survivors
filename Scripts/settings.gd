@@ -14,6 +14,7 @@ const CHOICES := {
 	"color_filter": ["off", "protanopia", "deuteranopia", "tritanopia"],
 	"text_size": [100, 115, 130],  # percent
 	"reduce_flashing": [false, true],
+	"reduce_motion": [false, true],
 }
 # Options that are a whole percentage, with the lowest one allowed.
 const PERCENTAGES := { "master_volume": 0, "music_volume": 0, "effects_volume": 0, "color_filter_strength": 50 }
@@ -34,6 +35,7 @@ var color_filter := "off"
 var color_filter_strength := 100
 var text_size := 100
 var reduce_flashing := false
+var reduce_motion := false  # only what moves for show, never what the player has to react to
 var keys := {}  # action -> [main, second] physical keys
 
 var _path := "user://settings.cfg"

@@ -19,6 +19,6 @@ func die() -> void:
 	died.emit()
 
 func _draw() -> void:
-	var pulse := 0.5 if Settings.reduce_flashing else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+	var pulse := 0.5 if Settings.reduce_flashing or Settings.reduce_motion else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
 	draw_circle(Vector2.ZERO, 30.0 + 5.0 * pulse, Color(Look.MINT, 0.25))
 	draw_arc(Vector2.ZERO, 30.0 + 5.0 * pulse, 0.0, TAU, 40, Look.MINT, 2.5, true)

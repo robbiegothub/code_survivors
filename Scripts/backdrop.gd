@@ -39,6 +39,8 @@ func _process(delta: float) -> void:
 	material.set_shader_parameter("radius", light_radius)
 	for i in get_child_count():
 		var glitch: Sprite2D = get_child(i)
-		glitch.position = size / 2.0 + size / 2.0 * LURKING[i] + Vector2(sin(_time * 0.7 + i * 2.0) * 8.0, sin(_time * 2.0 + i) * 3.0)
+		glitch.position = size / 2.0 + size / 2.0 * LURKING[i]
+		if not Settings.reduce_motion:
+			glitch.position += Vector2(sin(_time * 0.7 + i * 2.0) * 8.0, sin(_time * 2.0 + i) * 3.0)
 		var beat := fposmod(_time * 0.6 + i * 0.37, 1.0)
 		glitch.texture = GLITCHES[1 + i % 2] if beat < 0.06 and not Settings.reduce_flashing else GLITCHES[0]

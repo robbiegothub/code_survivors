@@ -41,5 +41,7 @@ func _draw() -> void:
 	draw_circle(Vector2(150, 118), 74.0, Color(Look.MINT, 0.05))
 	for i in 6:
 		var angle := TAU * i / 6.0 + 0.3
-		var at := Vector2(150, 104) + Vector2(cos(angle) * 122.0, sin(angle) * 74.0) + Vector2(sin(time + i * 2.0) * 3.0, sin(time * 2.4 + i) * 2.0)
+		var at := Vector2(150, 104) + Vector2(cos(angle) * 122.0, sin(angle) * 74.0)
+		if not Settings.reduce_motion:
+			at += Vector2(sin(time + i * 2.0) * 3.0, sin(time * 2.4 + i) * 2.0)
 		Look.draw_art(self, GLITCHES[1 + i % 2] if fposmod(time * 0.7 + i * 0.29, 1.0) < 0.07 and not Settings.reduce_flashing else GLITCHES[0], at)
