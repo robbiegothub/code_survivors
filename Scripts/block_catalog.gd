@@ -1,5 +1,7 @@
 extends Node
 
+signal upgraded(id: StringName)  # a character upgrade gained a rank
+
 # Autoload. The single source of truth for every block (its editor layout/ports and
 # level-up card text) AND the run's progression economy: how many of each block the
 # player owns, the Number value cap, and the Big-O compute budget (loop-nest depth).
@@ -26,11 +28,17 @@ const GRANT_COMPLEXITY := &"upgrade_complexity"
 const GRANT_THREADS := &"upgrade_threads"
 
 const BlockLessons := preload("res://Scripts/block_lessons.gd")
+const Upgrades := preload("res://Scripts/upgrades.gd")
 
 # Level-up bundles: which block to add when one can't work alone yet.
-const MAX_BUNDLE := 3               # most blocks on one card
+const MAX_BUNDLE := 4               # most blocks on one card
 const NO_PARTNER := &""             # nothing simple would help; don't offer the block yet
-const DEFAULT_SOURCE := { KIND_NUMBER: &"number", KIND_BOOL: &"coin_flip", KIND_POSITION: &"player_position" }
+# In order: a block with two inputs gets the first two, e.g. "Enemy Count > Number".
+const DEFAULT_SOURCES := {
+	KIND_NUMBER: [&"number", &"enemy_count", &"player_health_percent"],
+	KIND_BOOL: [&"coin_flip", &"greater_than"],
+	KIND_POSITION: [&"player_position"],
+}
 const DEFAULT_USER := { KIND_NUMBER: &"repeat", KIND_BOOL: &"if", KIND_POSITION: &"damage_area" }
 # Needs beyond wiring: at least one block from each list.
 const PARTNERS := {
@@ -44,8 +52,12 @@ const WRITES_VARIABLE := [&"set_variable", &"change_variable"]
 # These only matter once there are two actions to choose between or split up.
 const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_self", &"if": &"shoot_toward" }
 
+const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune"]  # running these twice changes nothing
+
 var _specs: Dictionary = {}      # StringName type -> spec Dictionary
 var _owned: Dictionary = {}      # StringName type -> count the player has earned
+
+var _ranks: Dictionary = {}      # character upgrade id -> rank
 
 var number_cap: int = NUMBER_CAP_START
 var complexity_tier: int = COMPLEXITY_TIER_START
@@ -59,6 +71,7 @@ func _ready() -> void:
 # Reset the economy for a fresh run: start with the default program's blocks only.
 func reset() -> void:
 	_owned.clear()
+	_ranks.clear()
 	_last_offer.clear()
 	_owned[&"find_nearest_enemy"] = 1
 	_owned[&"shoot_toward"] = 1
@@ -72,6 +85,10 @@ func get_spec(type: StringName) -> Dictionary:
 # Actions are the blocks that take time to run.
 func is_action(type: StringName) -> bool:
 	return get_spec(type).get("category", &"") == &"verb"
+
+# What the ranks of a character upgrade add up to.
+func bonus(id: StringName) -> float:
+	return _ranks.get(id, 0) * Upgrades.ALL[id]["step"]
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -113,6 +130,10 @@ func apply_grant(id: StringName) -> void:
 	if id == GRANT_THREADS:
 		threads += 1
 		return
+	if Upgrades.ALL.has(id):
+		_ranks[id] = _ranks.get(id, 0) + 1
+		upgraded.emit(id)
+		return
 	for part in String(id).split("+"):
 		var type := StringName(part)
 		if not _specs.has(type):
@@ -121,33 +142,45 @@ func apply_grant(id: StringName) -> void:
 		if type == &"number":
 			number_cap += NUMBER_CAP_STEP
 
-# Up to `count` random cards, each from a different topic where possible. Every card is
-# usable as soon as it's picked: blocks that need a partner come bundled with it.
+# Up to `count` random cards. The first two slots go to things that change how you play
+# straight away: an action and a character upgrade. Cards come from different topics where
+# possible, and every one is usable as soon as it's picked: blocks that need a partner
+# come bundled with it.
 func get_random_grants(count: int) -> Array:
-	var by_topic := _usable_grants_by_topic()
-	var topics := by_topic.keys()
-	topics.shuffle()
+	var pool := _usable_grants()
+	pool.shuffle()
+	var picked: Array = []
+	var topics := {}
+	while picked.size() < count and not pool.is_empty():
+		# A new topic matters most, then not repeating the last offer, then the kind.
+		var best: Array = []
+		var best_cost := INF
+		for grant in pool:
+			var cost := 0
+			if topics.has(BlockLessons.topic_of(grant[0])):
+				cost += 4
+			if _last_offer.has(_grant_id(grant)):
+				cost += 2
+			if picked.size() == 0 and not is_action(grant[0]):
+				cost += 1
+			if picked.size() == 1 and not Upgrades.ALL.has(grant[0]):
+				cost += 1
+			if cost < best_cost:
+				best = grant
+				best_cost = cost
+		picked.append(best)
+		topics[BlockLessons.topic_of(best[0])] = true
+		# Drop it, along with the same blocks in another order (A+B and B+A).
+		pool = pool.filter(func(g: Array) -> bool: return not _same_blocks(g, best))
+	picked.shuffle()
+	_last_offer = picked.map(_grant_id)
+	return picked.map(_grant_card)
 
-	var cards: Array = []
-	var picked: Array = []   # sorted block lists, so A+B and B+A don't both show up
-	while cards.size() < count and not topics.is_empty():
-		var topic: StringName = topics.pop_front()
-		var grants: Array = by_topic[topic]
-		while not grants.is_empty():
-			var grant: Array = grants.pop_front()
-			var key := grant.duplicate()
-			key.sort()
-			if not picked.has(key):
-				picked.append(key)
-				cards.append(_grant_card(grant))
-				topics.append(topic)  # may be used again once the other topics have had a turn
-				break
-	_last_offer = cards.map(func(card: Dictionary) -> StringName: return card["id"])
-	return cards
+func _same_blocks(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and a.all(func(type: StringName) -> bool: return b.has(type))
 
-# topic -> shuffled list of grants (each a list of block types), with anything from the
-# last offer moved to the back.
-func _usable_grants_by_topic() -> Dictionary:
+# Everything worth offering now, each a list of block types or a single upgrade.
+func _usable_grants() -> Array:
 	var grants: Array = []
 	for type in _specs:
 		if type != &"on_fire_tick" and not _is_redundant(type):  # that hat is always present
@@ -158,24 +191,17 @@ func _usable_grants_by_topic() -> Dictionary:
 		grants.append([GRANT_COMPLEXITY])  # only useful with more loops than can be nested
 	if _count_actions([]) > threads:
 		grants.append([GRANT_THREADS])     # only useful with an action for the new thread
-	grants.shuffle()
+	for id in Upgrades.ALL:
+		if _ranks.get(id, 0) < Upgrades.ALL[id]["max"]:
+			grants.append([id])
+	return grants
 
-	var fresh := grants.filter(func(g: Array) -> bool: return not _last_offer.has(_grant_id(g)))
-	var repeats := grants.filter(func(g: Array) -> bool: return _last_offer.has(_grant_id(g)))
-	var by_topic := {}
-	for grant in fresh + repeats:
-		var topic := BlockLessons.topic_of(grant[0])
-		if not by_topic.has(topic):
-			by_topic[topic] = []
-		by_topic[topic].append(grant)
-	return by_topic
-
-# A second copy that could never do anything: only the first event block of a type runs,
-# and a sensor with no inputs can already feed any number of blocks.
+# A second copy that would do nothing: only the first event block of a type runs, a sensor
+# with no inputs can already feed any number of blocks, and some actions don't add up.
 func _is_redundant(type: StringName) -> bool:
 	if get_owned(type) == 0 or type == &"number":
 		return false
-	if _specs[type]["category"] == &"event":
+	if _specs[type]["category"] == &"event" or type in ONE_IS_ENOUGH:
 		return true
 	return _input_kinds(type).is_empty() and _output_kind(type) != KIND_EXEC
 
@@ -213,10 +239,12 @@ func _missing_partners(type: StringName, bundle: Array) -> Array:
 	for kind in [KIND_ENEMY, KIND_NUMBER, KIND_BOOL, KIND_POSITION]:
 		var needed := inputs.count(kind)
 		var sources := feeders.filter(func(t: StringName) -> bool: return _output_kind(t) == kind).size()
-		if needed > 1 and sources < needed:
+		for source in DEFAULT_SOURCES.get(kind, []):
+			if sources < needed and not have.has(source):
+				missing.append(source)
+				sources += 1
+		if sources < needed:
 			missing.append(NO_PARTNER)
-		elif needed == 1 and sources == 0:
-			missing.append(DEFAULT_SOURCE.get(kind, NO_PARTNER))
 
 	# Something has to use the output.
 	var output := _output_kind(type)
@@ -272,6 +300,13 @@ func _grant_card(grant: Array) -> Dictionary:
 		card["title"] = "Multithreading"
 		card["description"] = "Lets an output split into one more branch. Your weapon only waits for the slowest branch."
 		card["note"] = "Threads %d → %d" % [threads, threads + 1]
+		return card
+
+	if Upgrades.ALL.has(type):
+		var rank: int = _ranks.get(type, 0)
+		card["title"] = Upgrades.ALL[type]["title"]
+		card["description"] = Upgrades.ALL[type]["description"]
+		card["note"] = "Works by itself\nRank %d of %d" % [rank + 1, Upgrades.ALL[type]["max"]]
 		return card
 
 	card["title"] = _specs[type]["display_name"]
@@ -647,6 +682,150 @@ func _build_specs() -> Dictionary:
 			"category": &"sensor", "starter": false, "deletable": true,
 			"rows": [
 				{ "label": "enemy  ▶", "left": {}, "right": { "name": &"enemy", "kind": KIND_ENEMY } },
+			],
+		},
+
+		# --- More actions: no inputs, or just a target ---
+		&"broadcast": {
+			"display_name": "Broadcast",
+			"description": "Fires 8 small shots in every direction.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"linked_list": {
+			"display_name": "Linked List",
+			"description": "Hits an enemy, then jumps to the next closest, up to 4 enemies.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"recursion": {
+			"display_name": "Recursive Shot",
+			"description": "A shot that splits in two when it hits. Those split once more.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"background_bot": {
+			"display_name": "Background Bot",
+			"description": "Drops a bot that shoots by itself for 8 seconds. Up to 3 at once.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"breakpoint": {
+			"display_name": "Breakpoint",
+			"description": "Drops a mine at your feet that explodes when an enemy reaches it. Up to 5 at once.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"memory_leak": {
+			"display_name": "Memory Leak",
+			"description": "Drains an enemy's health for 5 seconds. Total damage is twice a normal shot.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"sleep": {
+			"display_name": "Sleep",
+			"description": "Freezes an enemy and everything close to it for 1.5 seconds.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"try_catch": {
+			"display_name": "Try / Catch",
+			"description": "Gives you a shield that blocks one hit. It takes 5 seconds to recharge.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"overclock": {
+			"display_name": "Overclock",
+			"description": "You move 40% faster for 2 seconds.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"filter_nearby": {
+			"display_name": "Filter Nearby",
+			"description": "Pushes away every enemy close to you, with a little damage.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"group_by": {
+			"display_name": "Group By",
+			"description": "Pulls the biggest crowd of enemies closer together.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"top_three": {
+			"display_name": "Top 3",
+			"description": "Hits the 3 enemies with the most health.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"monte_carlo": {
+			"display_name": "Monte Carlo",
+			"description": "Sets off 6 small explosions at random places around you.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"bell_curve": {
+			"display_name": "Bell Curve",
+			"description": "Fires 5 shots that land mostly near the target, with a few going wide.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"gradient_shot": {
+			"display_name": "Gradient Shot",
+			"description": "A strong shot that keeps turning towards its target.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"prune": {
+			"display_name": "Prune",
+			"description": "Removes every nearby enemy that's below 30% health.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"regression_line": {
+			"display_name": "Regression Line",
+			"description": "Fires a beam along the line that best fits all nearby enemies.",
+			"category": &"verb", "starter": false, "deletable": true,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
 			],
 		},
 

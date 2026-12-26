@@ -11,6 +11,16 @@ var _player: Node2D
 var _damage_timer: float = 0.0
 var _dead: bool = false
 
+# Effects from the player's actions.
+const PUSH_FRICTION := 900.0
+const LEAK_TICK := 0.5
+const LEAK_TICKS := 10
+var _push := Vector2.ZERO      # extra velocity that fades out
+var _sleep_time := 0.0
+var _leak_left := 0            # damage still to come from Memory Leak
+var _leak_per_tick := 0
+var _leak_timer := 0.0
+
 func _ready() -> void:
 	current_health = max_health
 	# Cache a reference to the player so we don't search for them every frame
@@ -22,8 +32,11 @@ func _physics_process(delta: float) -> void:
 	
 	# Move toward the player
 	var direction := (_player.global_position - global_position).normalized()
-	velocity = direction * speed
+	velocity = _push if _sleep_time > 0.0 else direction * speed + _push
 	move_and_slide()
+	_process_effects(delta)
+	if _dead or _sleep_time > 0.0:
+		return
 	
 	# Tick down damage cooldown
 	if _damage_timer > 0.0:
@@ -57,3 +70,32 @@ func die() -> void:
 		if _player.has_method("register_kill"):
 			_player.register_kill()
 	queue_free()
+
+func _process_effects(delta: float) -> void:
+	_push = _push.move_toward(Vector2.ZERO, PUSH_FRICTION * delta)
+	_sleep_time = maxf(_sleep_time - delta, 0.0)
+	if _leak_left > 0:
+		_leak_timer -= delta
+		if _leak_timer <= 0.0:
+			_leak_timer = LEAK_TICK
+			var amount := mini(_leak_per_tick, _leak_left)
+			_leak_left -= amount
+			take_damage(amount)
+	if _sleep_time > 0.0:
+		modulate = Color(0.55, 0.75, 1.6)
+	elif _leak_left > 0:
+		modulate = Color(0.6, 1.5, 0.6)
+	else:
+		modulate = Color.WHITE
+
+# Slide by roughly `offset` pixels, slowing to a stop.
+func push_by(offset: Vector2) -> void:
+	_push = offset.normalized() * sqrt(2.0 * PUSH_FRICTION * offset.length())
+
+func fall_asleep(seconds: float) -> void:
+	_sleep_time = maxf(_sleep_time, seconds)
+
+# Take `damage` spread over the next few seconds. Repeat leaks add up.
+func leak(damage: int) -> void:
+	_leak_left += damage
+	_leak_per_tick = ceili(_leak_left / float(LEAK_TICKS))

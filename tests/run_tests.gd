@@ -2,7 +2,8 @@ extends Node
 
 # Headless regression tests. Run from the project folder with:
 #   godot --headless --path . res://tests/run_tests.tscn
-# The exit code is the number of failed checks.
+# The exit code is the number of failed checks. To run it in parts at the same time, add
+# e.g. `-- 1/3`, `-- 2/3` and `-- 3/3`; together they run every test.
 
 const MAIN := "res://Scenes/Main.tscn"
 const ENEMY := preload("res://Scenes/enemy.tscn")
@@ -33,23 +34,40 @@ func _ready() -> void:
 func _run() -> void:
 	# Step out of the current-scene slot so tests can change scenes without freeing us.
 	get_tree().current_scene = null
-	await _test_kills()
-	await _test_level_up_picks()
-	_test_offers_are_usable()
-	await _test_cards_fit()
-	await _test_loop_caps()
-	await _test_logic_and_maths_blocks()
-	await _test_enemy_data_blocks()
-	await _test_action_blocks()
-	await _test_threads()
-	await _test_timer()
-	await _test_overlays()
-	await _test_duplicate_event_warning()
-	await _test_unapplied_changes()
-	await _test_layouts()
-	await _test_death()
+	var tests: Array[Callable] = [
+		_test_kills,
+		_test_level_up_picks,
+		_test_offers_are_usable,
+		_test_cards_fit,
+		_test_loop_caps,
+		_test_logic_and_maths_blocks,
+		_test_enemy_data_blocks,
+		_test_action_blocks,
+		_test_threads,
+		_test_instant_actions,
+		_test_lasting_actions,
+		_test_character_upgrades,
+		_test_timer,
+		_test_overlays,
+		_test_duplicate_event_warning,
+		_test_unapplied_changes,
+		_test_layouts,
+		_test_death,
+	]
+	var part := _part_to_run()
+	for i in tests.size():
+		if i % part[1] == part[0]:
+			await tests[i].call()
 	print("%d check(s) failed" % _failures)
 	get_tree().quit(_failures)
+
+# [part index, number of parts]; everything unless the command line says otherwise.
+func _part_to_run() -> Array[int]:
+	for arg in OS.get_cmdline_user_args():
+		var numbers := arg.split("/")
+		if numbers.size() == 2 and int(numbers[0]) >= 1 and int(numbers[0]) <= int(numbers[1]):
+			return [int(numbers[0]) - 1, int(numbers[1])]
+	return [0, 1]
 
 func _check(what: String, actual: Variant, expected: Variant) -> void:
 	var ok: bool = actual == expected
@@ -91,6 +109,16 @@ func _test_level_up_picks() -> void:
 	_check("each pick is granted", BlockCatalog.get_owned(&"repeat"), 2)
 	_check("the editor opens after the last pick", editor.visible and get_tree().paused, true)
 
+	# Nothing to wire up after a character upgrade, unless a block was picked as well.
+	for picked in [[&"weights", &"caching"], [&"train", &"weights"]]:
+		await _fresh_run()
+		for i in 8:
+			_spawn(Vector2(200, i * 40)).take_damage(LETHAL)
+		for id in picked:
+			level_up._on_choice_pressed(id)
+		_check("picking %s opens the editor" % " then ".join(picked), editor.visible, picked.has(&"train"))
+		_check("picking %s pauses only for the editor" % " then ".join(picked), get_tree().paused, editor.visible)
+
 # Play many random runs and check that every card offered can be used straight away.
 func _test_offers_are_usable() -> void:
 	var problems := {}
@@ -116,22 +144,49 @@ func _test_offers_are_usable() -> void:
 					var why := _why_unusable(StringName(type), added)
 					if why != "":
 						problems["%s: %s" % [card["id"], why]] = true
+			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.is_action(String(id).split("+")[0])):
+				problems["no action in an offer"] = true
+			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.Upgrades.ALL.has(id)):
+				problems["no character upgrade in an offer"] = true
 			if topics.size() < 3:
 				problems["fewer than 3 topics in an offer"] = true
 			last_ids = ids
-			BlockCatalog.apply_grant(ids.pick_random())
+			# Half the runs go for wiring blocks, to reach the ones that need others first.
+			var wiring := ids.filter(func(id: StringName) -> bool:
+				return BlockCatalog.has_spec(String(id).split("+")[0]) and not BlockCatalog.is_action(String(id).split("+")[0]))
+			BlockCatalog.apply_grant(ids.pick_random() if run % 2 == 0 or wiring.is_empty() else wiring.pick_random())
 	_check("every offered card is usable, distinct and varied", problems.keys(), [])
 	var never := BlockCatalog._specs.keys().filter(
 		func(t: StringName) -> bool: return not seen.has(t))
+	_check("every character upgrade can be offered", seen.has_all(BlockCatalog.Upgrades.ALL.keys()), true)
 	# These two are owned from the start, and a second copy of either would do nothing.
+	for type in BlockCatalog.ONE_IS_ENOUGH:
+		BlockCatalog.apply_grant(type)
+	_check("no second copy of actions that don't add up", BlockCatalog._usable_grants().filter(
+		func(g: Array) -> bool: return BlockCatalog.ONE_IS_ENOUGH.has(g[0])), [])
 	_check("every other block can be offered", never, [&"on_fire_tick", &"find_nearest_enemy"])
-	_check("both upgrades can be offered", seen.has(BlockCatalog.GRANT_COMPLEXITY) and seen.has(BlockCatalog.GRANT_THREADS), true)
+
 	BlockCatalog.reset()
+	_check("upgrades aren't offered before they help", _offered_upgrades(), [])
+	for type in [&"repeat", &"while", &"train"]:
+		BlockCatalog.apply_grant(type)
+	_check("upgrades are offered once they help", _offered_upgrades(), [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS])
+	BlockCatalog.reset()
+
+# Which upgrades turn up over many offers, without picking any.
+func _offered_upgrades() -> Array:
+	var ids := {}
+	for i in 300:
+		for card in BlockCatalog.get_random_grants(3):
+			ids[card["id"]] = true
+	return [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS].filter(func(id: StringName) -> bool: return ids.has(id))
 
 # Judged from the ports alone, separately from the rules the catalog uses.
 func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 	if type == BlockCatalog.GRANT_COMPLEXITY:
 		return ""
+	if BlockCatalog.Upgrades.ALL.has(type):
+		return "" if BlockCatalog._ranks.get(type, 0) < BlockCatalog.Upgrades.ALL[type]["max"] else "already at its highest rank"
 	if type == BlockCatalog.GRANT_THREADS:
 		var actions := 0
 		for t in BlockCatalog.get_owned_types():
@@ -164,7 +219,7 @@ func _why_unusable(type: StringName, added: PackedStringArray) -> String:
 func _test_cards_fit() -> void:
 	await _fresh_run()
 	var cards: Array = []
-	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS]
+	var upgrades := [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS] + BlockCatalog.Upgrades.ALL.keys()
 	for type in BlockCatalog._specs.keys() + upgrades:
 		var grant: Array = [type]
 		if not upgrades.has(type) and type != &"on_fire_tick":
@@ -353,6 +408,175 @@ func _count_shots() -> int:
 
 func _count_hurt() -> int:
 	return enemies.get_children().filter(func(e: Node) -> bool: return e.current_health < e.max_health).size()
+
+func _test_instant_actions() -> void:
+	await _action_scene(&"broadcast", [Vector2(300, 0)])
+	_check("Broadcast fires 8 ways", _count_shots(), 8)
+
+	await _action_scene(&"linked_list", [Vector2(100, 0), Vector2(250, 0), Vector2(400, 0), Vector2(-500, 0)])
+	_check("Linked List jumps along nearby enemies only", _hurt_flags(), [true, true, true, false])
+
+	await _action_scene(&"bell_curve", [Vector2(300, 0)])
+	_check("Bell Curve fires 5 shots", _count_shots(), 5)
+
+	await _action_scene(&"top_three", [Vector2(100, 0), Vector2(200, 0), Vector2(300, 0), Vector2(400, 0)], [20, 50, 60, 70])
+	_check("Top 3 hits the healthiest three", _hurt_flags([20, 50, 60, 70]), [false, true, true, true])
+
+	await _action_scene(&"prune", [Vector2(100, 0), Vector2(200, 0)], [9, 10])  # 30% of 32 is 9.6
+	_check("Prune removes only the weak", player.kill_count, 1)
+
+	# Three on a steep line and one well off it.
+	await _action_scene(&"regression_line", [Vector2(100, -300), Vector2(110, 0), Vector2(100, 300), Vector2(190, 0)])
+	_check("Regression Line hits what's near the line", _hurt_flags(), [true, true, true, false])
+	await _action_scene(&"regression_line", [Vector2(200, 100)])
+	_check("Regression Line works with one enemy", _hurt_flags(), [true])
+
+	await _action_scene(&"monte_carlo", [])
+	_check("Monte Carlo sets off 6 explosions", projectiles.get_child_count(), 6)
+
+	# None of them may fail when there's nothing to hit.
+	for type in BlockCatalog._specs:
+		if BlockCatalog.is_action(type):
+			await _action_scene(type, [])
+	_check("every action copes with an empty map", player.current_health, player.max_health)
+
+func _test_lasting_actions() -> void:
+	await _action_scene(&"sleep", [Vector2(300, 0), Vector2(340, 0), Vector2(-300, 0)])
+	var before := _enemy_positions()
+	await _physics(10)
+	var after := _enemy_positions()
+	_check("Sleep freezes the target and its neighbour", [after[0] == before[0], after[1] == before[1], after[2] == before[2]], [true, true, false])
+
+	await _action_scene(&"memory_leak", [Vector2(600, 0)], [200])
+	enemies.get_child(0).speed = 0.0
+	_check("Memory Leak does nothing at first", enemies.get_child(0).current_health, 200)
+	Engine.time_scale = 8.0
+	await get_tree().create_timer(6.0).timeout
+	Engine.time_scale = 1.0
+	_check("Memory Leak drains two shots of damage", enemies.get_child(0).current_health, 200 - 26)
+
+	await _action_scene(&"filter_nearby", [Vector2(100, 0), Vector2(400, 0)])
+	await _physics(20)
+	_check("Filter Nearby pushes only close enemies away", [_enemy_positions()[0].x > 150, _enemy_positions()[1].x < 400], [true, true])
+
+	await _action_scene(&"group_by", [Vector2(400, 0), Vector2(400, 90), Vector2(490, 90)])
+	var spread: float = _enemy_positions()[0].distance_to(_enemy_positions()[2])
+	await _physics(20)
+	_check("Group By pulls a crowd together", _enemy_positions()[0].distance_to(_enemy_positions()[2]) < spread * 0.6, true)
+
+	await _action_scene(&"background_bot", [Vector2(400, 0)])
+	weapon.execute()
+	weapon.execute()
+	weapon.execute()
+	_check("there are at most 3 bots", get_tree().get_nodes_in_group("helper_bots").size(), 3)
+	await get_tree().process_frame
+	_check("bots shoot by themselves", _count_shots(), 3)
+
+	await _action_scene(&"breakpoint", [Vector2(300, 0), Vector2(330, 0)])
+	await _physics(3)
+	_check("a Breakpoint waits", _count_hurt(), 0)
+	# The player is still standing on it, which keeps the enemy from getting any closer.
+	enemies.get_child(0).position = Vector2(45, 0)
+	enemies.get_child(1).position = Vector2(85, 0)
+	await _physics(3)
+	_check("a Breakpoint destroys everything around it", player.kill_count, 2)
+	_check("a Breakpoint only goes off once", get_tree().get_nodes_in_group("breakpoints").size(), 0)
+
+	await _action_scene(&"try_catch", [])
+	player.take_damage(10)
+	_check("Try / Catch blocks a hit", player.current_health, 100)
+	weapon.execute()
+	player.take_damage(10)
+	_check("Try / Catch has to recharge", player.current_health, 90)
+
+	await _action_scene(&"overclock", [])
+	_check("Overclock speeds you up", is_equal_approx(player.current_speed(), player.speed * 1.4), true)
+	player._speed_time = 0.0
+	_check("Overclock wears off", player.current_speed(), player.speed)
+
+	# Real shots: one that splits, and one that has to curve.
+	await _action_scene(&"recursion", [Vector2(80, 0)], [500])
+	var hit_body := enemies.get_child(0)
+	projectiles.get_child(0)._on_body_entered(hit_body)
+	await get_tree().process_frame
+	var damages := projectiles.get_children().map(func(p: Node) -> int: return p.damage)
+	_check("Recursive Shot splits into two smaller shots", damages, [6, 6])
+	_check("the smaller shots split once more", projectiles.get_children().map(func(p: Node) -> int: return p.splits), [1, 1])
+
+	await _action_scene(&"gradient_shot", [Vector2(300, 0)])
+	enemies.get_child(0).position = Vector2(200, 200)
+	enemies.get_child(0).speed = 0.0
+	Engine.time_scale = 4.0
+	await get_tree().create_timer(2.5).timeout
+	Engine.time_scale = 1.0
+	_check("Gradient Shot follows a target that moved", _count_hurt(), 1)
+
+func _test_character_upgrades() -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for id in BlockCatalog.Upgrades.ALL:
+		BlockCatalog.apply_grant(id)
+	BlockCatalog.apply_grant(&"weights")
+	_check("Caching shortens the reload", is_equal_approx(weapon.reload_time(1), 0.9), true)
+	_check("Bandwidth raises your speed", is_equal_approx(player.current_speed(), 330.0), true)
+	_check("More RAM raises health and heals", [player.current_health, player.max_health], [125, 125])
+	player.take_damage(10)
+	_check("Regularization softens hits", player.current_health, 116)
+	player.gain_xp(4)
+	_check("Learning Rate raises XP", player.current_xp, 5)
+
+	player.current_health = 50
+	player._process_regen(1.0)
+	_check("Data Cleaning speeds up recovery", player.current_health, 53)  # 3% of 125 is 3.75
+
+	_spawn(Vector2(300, 0))
+	weapon.execute()
+	_check("Sample Size adds a shot", _count_shots(), 2)
+	_check("Pipeline adds pierce", projectiles.get_children().map(func(p: Node) -> int: return p.pierce), [1, 1])
+
+	var damages := {}
+	for i in 2000:
+		var damage := weapon._current_damage()
+		damages[damage] = damages.get(damage, 0) + 1
+	var amounts := damages.keys()
+	amounts.sort()
+	_check("two Weights add 40%, and Critical Value doubles it", amounts, [18, 36])
+	_check("Critical Value happens about 10% of the time", damages[36] > 120 and damages[36] < 280, true)
+
+	await _fresh_run()
+	_check("a new run starts without upgrades", [player.max_health, weapon.reload_time(1), weapon._current_damage()], [100, 1.0, 13])
+
+# A new run with enemies at `offsets` (and `healths`), whose program is just this action.
+func _action_scene(type: StringName, offsets: Array, healths: Array = []) -> void:
+	await _fresh_run()
+	player.global_position = Vector2.ZERO
+	for i in offsets.size():
+		var enemy := _spawn(offsets[i])
+		if i < healths.size():
+			enemy.current_health = healths[i]
+	var blocks := {&"hat": &"on_fire_tick", &"action": type, &"near": &"find_nearest_enemy", &"at": &"player_position", &"one": &"number"}
+	var wires := [[&"hat", &"next", &"action", &"exec"]]
+	for row in BlockCatalog.get_spec(type)["rows"]:
+		match row["left"].get("kind", -1):
+			BlockCatalog.KIND_ENEMY: wires.append([&"near", &"enemy", &"action", row["left"]["name"]])
+			BlockCatalog.KIND_POSITION: wires.append([&"at", &"pos", &"action", row["left"]["name"]])
+			BlockCatalog.KIND_NUMBER: wires.append([&"one", &"value", &"action", row["left"]["name"]])
+	_use_program(blocks, wires)
+	weapon.execute()
+
+func _hurt_flags(started_at: Array = []) -> Array:
+	var flags: Array = []
+	for i in enemies.get_child_count():
+		var enemy := enemies.get_child(i)
+		flags.append(enemy.current_health < (started_at[i] if i < started_at.size() else enemy.max_health))
+	return flags
+
+func _enemy_positions() -> Array:
+	return enemies.get_children().map(func(e: Node2D) -> Vector2: return e.global_position)
+
+func _physics(frames: int) -> void:
+	for i in frames:
+		await get_tree().physics_frame
 
 func _test_timer() -> void:
 	await _fresh_run()

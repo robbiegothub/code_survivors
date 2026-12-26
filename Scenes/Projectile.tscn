@@ -12,9 +12,11 @@ collision_mask = 2
 script = ExtResource("1_k1cl8")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1389709812]
+rotation = 1.5707964
 scale = Vector2(2, 2)
 texture = ExtResource("2_y0kec")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=334546946]
-position = Vector2(0.5, 0)
+position = Vector2(0, 0.5)
+rotation = 1.5707964
 shape = SubResource("RectangleShape2D_0tri7")
