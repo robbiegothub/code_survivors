@@ -47,6 +47,7 @@ func _run() -> void:
 		_test_instant_actions,
 		_test_lasting_actions,
 		_test_character_upgrades,
+		_test_enemies_dont_latch,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -127,6 +128,13 @@ func _test_offers_are_usable() -> void:
 		BlockCatalog.reset()
 		var last_ids: Array = []
 		for level in 20:
+			# Everything that could be offered now, so nothing depends on a rare card turning up.
+			for grant in BlockCatalog._usable_grants():
+				for type in grant:
+					seen[type] = true
+					var why := _why_unusable(type, PackedStringArray(grant))
+					if why != "":
+						problems["%s: %s" % ["+".join(grant), why]] = true
 			var cards := BlockCatalog.get_random_grants(3)
 			var ids := cards.map(func(c: Dictionary) -> StringName: return c["id"])
 			if cards.size() != 3:
@@ -138,12 +146,6 @@ func _test_offers_are_usable() -> void:
 			var topics := {}
 			for card in cards:
 				topics[card["topic"]] = true
-				var added := String(card["id"]).split("+")
-				for type in added:
-					seen[StringName(type)] = true
-					var why := _why_unusable(StringName(type), added)
-					if why != "":
-						problems["%s: %s" % [card["id"], why]] = true
 			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.is_action(String(id).split("+")[0])):
 				problems["no action in an offer"] = true
 			if not ids.any(func(id: StringName) -> bool: return BlockCatalog.Upgrades.ALL.has(id)):
@@ -173,13 +175,9 @@ func _test_offers_are_usable() -> void:
 	_check("upgrades are offered once they help", _offered_upgrades(), [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS])
 	BlockCatalog.reset()
 
-# Which upgrades turn up over many offers, without picking any.
 func _offered_upgrades() -> Array:
-	var ids := {}
-	for i in 300:
-		for card in BlockCatalog.get_random_grants(3):
-			ids[card["id"]] = true
-	return [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS].filter(func(id: StringName) -> bool: return ids.has(id))
+	var grants := BlockCatalog._usable_grants()
+	return [BlockCatalog.GRANT_COMPLEXITY, BlockCatalog.GRANT_THREADS].filter(func(id: StringName) -> bool: return grants.has([id]))
 
 # Judged from the ports alone, separately from the rules the catalog uses.
 func _why_unusable(type: StringName, added: PackedStringArray) -> String:
@@ -510,6 +508,28 @@ func _test_lasting_actions() -> void:
 	await get_tree().create_timer(2.5).timeout
 	Engine.time_scale = 1.0
 	_check("Gradient Shot follows a target that moved", _count_hurt(), 1)
+
+# An enemy touching the player must only move under its own power, whichever side it's on.
+# In Godot's platformer movement mode, one above was carried along as if standing on them.
+func _test_enemies_dont_latch() -> void:
+	const FRAMES := 20
+	for side in [["above", Vector2(0, -50), "move_right"], ["above", Vector2(0, -50), "move_down"],
+			["below", Vector2(0, 55), "move_right"], ["below", Vector2(0, 55), "move_up"],
+			["left", Vector2(-50, 0), "move_down"], ["right", Vector2(50, 0), "move_down"]]:
+		await _fresh_run()
+		var enemy := _spawn(side[1])
+		await _physics(10)
+		var touching := player.global_position.distance_to(enemy.global_position)
+		var enemy_start := enemy.global_position
+		var player_start := player.global_position
+		Input.action_press(side[2])
+		await _physics(FRAMES)
+		Input.action_release(side[2])
+		var what := "enemy %s, %s: " % [side[0], side[2]]
+		_check(what + "starts out touching", touching < 52.0, true)
+		_check(what + "the player gets away", player.global_position.distance_to(player_start) > 80.0, true)
+		_check(what + "the enemy isn't carried along",
+			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
 
 func _test_character_upgrades() -> void:
 	await _fresh_run()

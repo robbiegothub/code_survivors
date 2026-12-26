@@ -11,6 +11,7 @@ size = Vector2(27, 31)
 [node name="Player" type="CharacterBody2D" unique_id=1791252745 groups=["player"]]
 scale = Vector2(2, 2)
 collision_mask = 26
+motion_mode = 1
 script = ExtResource("1_4flbx")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1221412856]
