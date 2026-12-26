@@ -1198,6 +1198,11 @@ func _test_stage_select() -> void:
 	_check("unlocks are kept between sessions", Progress.unlocked, 2)
 	await _open_stages()
 	_check("an unlocked stage can be started", get_tree().current_scene.cards[1].disabled, false)
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	for i in 4:
+		get_tree().current_scene.cards[i % 2].grab_focus()
+		await get_tree().process_frame
+	_check("moving between stages leaves nothing behind", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) <= orphans, true)
 	Progress.unlocked = 3
 	await _open_stages()
 	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[2].disabled, true)
