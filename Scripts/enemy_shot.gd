@@ -2,6 +2,8 @@ extends Node2D
 
 # A shot fired at the player. Simple enough to not need physics.
 
+const Look := preload("res://Scripts/look.gd")
+const ART := preload("res://Assets/art/enemy_shot.svg")
 const SPEED := 170.0
 const HIT_DISTANCE := 34.0
 const DAMAGE := 10
@@ -16,6 +18,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	position += velocity * delta
+	rotation += 4.0 * delta
 	_life -= delta
 	if global_position.distance_to(_player.global_position) <= HIT_DISTANCE:
 		_player.take_damage(DAMAGE)
@@ -24,5 +27,4 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 9.0, Color(0.12, 0.05, 0.2))
-	draw_circle(Vector2.ZERO, 6.0, Color(1.0, 0.5, 0.9))
+	Look.draw_art(self, ART)

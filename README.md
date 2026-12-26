@@ -6,7 +6,7 @@ It's made for people who have never written code. The blocks and upgrades you co
 
 ![The player surrounded by enemies while the weapon fires](docs/screenshots/battle.png)
 
-The game is in development. Two stages are playable, and the art is a placeholder that will be replaced.
+The game is in development. Two stages are playable.
 
 ## How to play
 
@@ -45,9 +45,9 @@ In the first stage, Coding, the boss arrives after 10 minutes. On the way you'll
 - **Race Conditions**, fast pairs that rush you from opposite sides
 - **Firewalls**, which block shots from the front
 
-The boss is the **Infinite Loop**. It repeats the same attacks, and at the end of each loop it heals the damage you did during it. Destroy the green exit that circles it to break the loop, then attack while it's stunned.
+The boss is the **Infinite Loop**. It repeats the same attacks, and at the end of each loop it heals the damage you did during it. Destroy the glowing exit that circles it to break the loop, then attack while it's stunned.
 
-![The Infinite Loop boss with its green exit open](docs/screenshots/boss.png)
+![The Infinite Loop boss with its glowing exit open](docs/screenshots/boss.png)
 
 Beat the boss and you can carry your run on into the next stage, Algorithms, which asks for 1,000 kills. Its boss, the **Worst Case**, blocks more damage the more enemies are alive, so keep the crowd small.
 
@@ -79,7 +79,6 @@ Every block and upgrade comes with one plain sentence about the real idea. You s
 **Planned, not playable yet**
 
 - Six more stages: Linear Algebra, Calculus, Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
-- A new look to replace the current art
 
 ## Run it from source
 
@@ -132,6 +131,7 @@ GitHub also runs the tests on every pull request.
 | `Scripts/weapon_controller.gd` | Firing, reloading and what each action does |
 | `Scripts/enemy.gd` | The enemy that all the others, including the boss, are based on |
 | `tests/run_tests.gd` | The tests |
+| `Assets/art/` | The art, drawn by the scripts in `tools/art/` |
 | `docs/screenshots/` | The pictures above, and how to retake them |
 
 ### Adding a block

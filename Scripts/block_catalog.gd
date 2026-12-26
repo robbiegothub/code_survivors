@@ -92,7 +92,7 @@ func is_action(type: StringName) -> bool:
 func bonus(id: StringName) -> float:
 	return _ranks.get(id, 0) * Upgrades.ALL[id]["step"]
 
-# Up to `count` random blocks and upgrades picked this run, as { title, topic, lesson }.
+# Up to `count` random blocks and upgrades picked this run, as { title, topic, lesson, picture }.
 func get_run_lessons(count: int) -> Array:
 	var ids: Array = _ranks.keys()
 	for type in _owned:
@@ -103,7 +103,13 @@ func get_run_lessons(count: int) -> Array:
 		"title": Upgrades.ALL[id]["title"] if Upgrades.ALL.has(id) else _specs[id]["display_name"],
 		"topic": BlockLessons.topic_of(id),
 		"lesson": BlockLessons.lesson_of(id),
+		"picture": picture_of(id),
 	})
+
+# The picture on its card, or its stage's picture until it has one.
+func picture_of(id: StringName) -> String:
+	var path := "res://Assets/art/cards/%s.svg" % id
+	return path if ResourceLoader.exists(path) else "res://Assets/art/stages/%d.svg" % (get_spec(id).get("stage", 0) + 1)
 
 func has_spec(type: StringName) -> bool:
 	return _specs.has(type)
@@ -306,6 +312,7 @@ func _grant_card(grant: Array) -> Dictionary:
 		"id": _grant_id(grant),
 		"topic": BlockLessons.topic_of(type),
 		"lesson": BlockLessons.lesson_of(type),
+		"picture": picture_of(type),
 	}
 	if type == GRANT_COMPLEXITY:
 		card["title"] = "Compute Budget +"

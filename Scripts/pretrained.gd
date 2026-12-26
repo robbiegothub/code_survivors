@@ -3,6 +3,7 @@ extends RefCounted
 # Ready-made builds for starting a run at a later stage, worth about what a run carried
 # there would have. Each one is also an example of a well-organised program.
 #
+# picture: the block whose card picture it borrows.
 # blocks: id -> [type, x, y] or [type, x, y, number]. wires: "from.port > to.port".
 # Everything in the program is granted, along with the upgrades listed (id -> ranks).
 
@@ -11,6 +12,7 @@ const START_LEVEL := 30
 const MODELS := {
 	&"model_ensemble": {
 		"title": "Ensemble",
+		"picture": &"broadcast",
 		"topic": &"ml",
 		"description": "Many small shots, in every direction and at every range.",
 		"lesson": "An ensemble combines many weak models into one strong one.",
@@ -30,6 +32,7 @@ const MODELS := {
 	},
 	&"model_clustering": {
 		"title": "Clustering",
+		"picture": &"cluster_center",
 		"topic": &"data",
 		"description": "Pulls enemies into a group, then hits the whole group at once.",
 		"lesson": "Clustering finds groups of similar things in data, without being told what the groups are.",
@@ -50,6 +53,7 @@ const MODELS := {
 	},
 	&"model_expert": {
 		"title": "Expert System",
+		"picture": &"if",
 		"topic": &"coding",
 		"description": "Checks how many enemies there are, then picks the right attack.",
 		"lesson": "An expert system makes decisions with if-then rules written by people.",
@@ -77,6 +81,7 @@ static func cards() -> Array:
 		return {
 			"id": id, "title": model["title"], "topic": model["topic"],
 			"description": model["description"], "lesson": model["lesson"],
+			"picture": BlockCatalog.picture_of(model["picture"]),
 			"note": "Level %d, with %d blocks and %d upgrades" % [START_LEVEL, model["blocks"].size(),
 				model["upgrades"].values().reduce(func(sum: int, ranks: int) -> int: return sum + ranks, 0)],
 		})

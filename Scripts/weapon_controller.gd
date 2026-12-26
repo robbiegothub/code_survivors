@@ -10,6 +10,7 @@ signal action_ran(type: StringName, step: int)  # step: its place in its thread,
 @export var projectile_count: int = 1
 @export var spread_angle_degrees: float = 15.0  # Angle between projectiles when count > 1
 
+const Look := preload("res://Scripts/look.gd")
 const AoeFlash := preload("res://Scripts/aoe_flash.gd")
 const LineFlash := preload("res://Scripts/line_flash.gd")
 const HelperBot := preload("res://Scripts/helper_bot.gd")
@@ -334,18 +335,19 @@ func enemies_near(center: Vector2, radius: float) -> Array:
 	return get_tree().get_nodes_in_group("enemies").filter(func(e: Node2D) -> bool:
 		return center.distance_to(e.global_position) <= radius + e.extra_reach)
 
-func _flash_circle(center: Vector2, radius: float, color := Color(1.0, 0.6, 0.15)) -> void:
+func _flash_circle(center: Vector2, radius: float, color := Look.MINT) -> void:
 	var flash := AoeFlash.new()
 	flash.position = center
 	flash.radius = radius
 	flash.color = color
 	_projectiles_container.add_child(flash)
 
-func _flash_line(points: PackedVector2Array, color: Color, width := 4.0) -> void:
+func _flash_line(points: PackedVector2Array, color: Color, width := 2.5, traced := true) -> void:
 	var flash := LineFlash.new()
 	flash.points = points
 	flash.color = color
 	flash.width = width
+	flash.traced = traced
 	_projectiles_container.add_child(flash)
 
 # --- Actions with no inputs, or just a target ---
@@ -531,4 +533,4 @@ func op_regression_line() -> void:
 	for e in enemies:
 		if absf(along.cross(e.global_position - center)) <= 35.0:
 			e.take_damage(_current_damage())
-	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 10.0)
+	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 6.0, false)

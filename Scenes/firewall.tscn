@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
 [ext_resource type="Script" path="res://Scripts/firewall.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/firewall.svg" id="art"]
 
 [node name="Firewall" instance=ExtResource("1")]
 script = ExtResource("2")
@@ -11,4 +12,6 @@ contact_damage = 15
 xp_value = 12
 
 [node name="Sprite2D" parent="." index="0"]
-visible = false
+scale = Vector2(0.21, 0.21)
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])

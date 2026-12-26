@@ -5,6 +5,8 @@ extends "res://Scripts/enemy.gd"
 
 signal acted(what: String)  # swap
 
+const Look := preload("res://Scripts/look.gd")
+const HOLDER := preload("res://Assets/art/bubble_holder.svg")
 const SWAP_SECONDS := 2.0
 const SWAP_RANGE := 170.0
 const MIN_GAIN := 25.0      # not worth swapping for less
@@ -38,9 +40,8 @@ func _swap_forward() -> void:
 		best.global_position = place
 		acted.emit("swap")
 
+# The holder swells and warms up as the next swap gets close.
 func _draw() -> void:
-	# Swells as the next swap gets close.
-	var size := 13.0 + 4.0 * (1.0 - _swap_in / SWAP_SECONDS)
-	draw_circle(Vector2.ZERO, size + 3.0, Color(0.05, 0.2, 0.2))
-	draw_circle(Vector2.ZERO, size, Color(0.45, 0.95, 0.85))
-	draw_circle(Vector2(-4, -5), 3.5, Color(0.9, 1.0, 1.0))
+	var near := 1.0 - _swap_in / SWAP_SECONDS
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * Look.ART_SCALE * (0.95 + 0.4 * near * near))
+	draw_texture(HOLDER, -HOLDER.get_size() / 2.0, Color.WHITE.lerp(Color(1.35, 1.25, 1.0), near))

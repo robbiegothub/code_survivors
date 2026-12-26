@@ -5,12 +5,20 @@ extends "res://Scripts/enemy.gd"
 
 signal acted(what: String)  # mark or jump
 
+const Look := preload("res://Scripts/look.gd")
 const JUMP_SECONDS := 1.6
 const WARN_SECONDS := 0.5
 const TOO_CLOSE := 70.0     # near enough to just walk
 
 var _jump_in := JUMP_SECONDS
 var _landing: Variant = null
+var _marker := Node2D.new()
+
+func _ready() -> void:
+	super()
+	_marker.z_index = 1
+	_marker.draw.connect(_draw_marker)
+	add_child(_marker)
 
 func _physics_process(delta: float) -> void:
 	super(delta)
@@ -26,14 +34,23 @@ func _physics_process(delta: float) -> void:
 			global_position = _landing
 			_landing = null
 			acted.emit("jump")
-	queue_redraw()
+	$Sprite2D.flip_h = _player.global_position.x < global_position.x  # the lit half faces the player
+	_marker.queue_redraw()
 
-func _draw() -> void:
-	if _landing != null:
-		var spot := to_local(_landing)
-		draw_line(Vector2.ZERO, spot, Color(1.0, 0.85, 0.3, 0.35), 2.0)
-		draw_arc(spot, 12.0, 0.0, TAU, 20, Color(1.0, 0.85, 0.3, 0.8), 2.0)
-	# A square split in two, one half ruled out.
-	draw_rect(Rect2(-16, -16, 32, 32), Color(0.2, 0.15, 0.02))
-	draw_rect(Rect2(-13, -13, 13, 26), Color(1.0, 0.85, 0.3))
-	draw_rect(Rect2(1, -13, 12, 26), Color(0.5, 0.42, 0.2))
+# On a layer of its own, above every enemy, so that nothing hides it.
+func _draw_marker() -> void:
+	if _landing == null:
+		return
+	# Where it will land: brackets that close in, on a path that shows it's halfway to you.
+	var spot := to_local(_landing)
+	var along := spot.normalized()
+	var left := clampf(_jump_in / WARN_SECONDS, 0.0, 1.0)
+	for i in range(2, int(spot.length() / 14.0)):
+		_marker.draw_line(along * i * 14.0, along * (i * 14.0 + 7.0), Look.HOT, 2.5)
+	var reach := 17.0 + 12.0 * left
+	_marker.draw_circle(spot, 17.0, Color(Look.THREAT, 0.4))
+	for side in [-1.0, 1.0]:
+		var bracket: PackedVector2Array = [spot + Vector2(side * (reach - 7.0), -reach), spot + Vector2(side * reach, -reach + 7.0),
+			spot + Vector2(side * reach, reach - 7.0), spot + Vector2(side * (reach - 7.0), reach)]
+		_marker.draw_polyline(bracket, Look.INK, 7.0)
+		_marker.draw_polyline(bracket, Look.HOT, 3.5)

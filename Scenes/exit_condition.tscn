@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
 [ext_resource type="Script" path="res://Scripts/exit_condition.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/exit_plate.svg" id="art"]
 
 [node name="ExitCondition" instance=ExtResource("1")]
 collision_layer = 32
@@ -13,4 +14,6 @@ contact_damage = 0
 xp_value = 0
 
 [node name="Sprite2D" parent="." index="0"]
-visible = false
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])
+hover = 0.0

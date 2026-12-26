@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://cjpojmcaa40ro"]
 
-[ext_resource type="Texture2D" uid="uid://bn5qn2bka2wnh" path="res://Assets/sprites/Background/Tiles/tile_0001.png" id="1_idj7w"]
+[ext_resource type="Texture2D" path="res://Assets/art/ground.svg" id="1_idj7w"]
+[ext_resource type="Texture2D" path="res://Assets/art/ground_lit.svg" id="ground_lit"]
+[ext_resource type="Shader" path="res://Assets/art/ground.gdshader" id="ground_shader"]
+[ext_resource type="Script" path="res://Scripts/ground.gd" id="ground"]
 [ext_resource type="Script" uid="uid://bnhj4godbg8fp" path="res://Scenes/main.gd" id="1_jw32o"]
 [ext_resource type="PackedScene" uid="uid://bclo2ca4gchte" path="res://Scenes/player.tscn" id="2_kln2b"]
 [ext_resource type="PackedScene" uid="uid://cp551pyanw3gn" path="res://Scenes/hud.tscn" id="3_kln2b"]
@@ -13,15 +16,23 @@
 [ext_resource type="Script" path="res://Scripts/game_sounds.gd" id="12_sounds"]
 [ext_resource type="PackedScene" uid="uid://cblkedt7x2yqn" path="res://Scenes/BlockEditor.tscn" id="9_blked"]
 
+[sub_resource type="ShaderMaterial" id="board"]
+shader = ExtResource("ground_shader")
+shader_parameter/lit = ExtResource("ground_lit")
+shader_parameter/light = Vector2(0, 0)
+shader_parameter/radius = 330.0
+
 [node name="MainScene" type="Node2D" unique_id=1957162124]
 script = ExtResource("1_jw32o")
 
 [node name="Background" type="Sprite2D" parent="." unique_id=1536799007]
+z_index = -10
 texture_repeat = 2
-scale = Vector2(3, 3)
+material = SubResource("board")
 texture = ExtResource("1_idj7w")
 region_enabled = true
-region_rect = Rect2(-2000, -2000, 4000, 4000)
+region_rect = Rect2(0, 0, 4608, 4608)
+script = ExtResource("ground")
 
 [node name="Player" parent="." unique_id=1791252745 instance=ExtResource("2_kln2b")]
 

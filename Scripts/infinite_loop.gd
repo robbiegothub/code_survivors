@@ -9,6 +9,9 @@ signal acted(what: String)  # loop, burst, dash, exit, rewind or broken
 const ExitCondition := preload("res://Scenes/exit_condition.tscn")
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 
+const HEAD := preload("res://Assets/art/boss_head.svg")
+const HEAD_BROKEN := preload("res://Assets/art/boss_head_broken.svg")
+
 const LOOP_SECONDS := 12.0
 const EXIT_OPENS := 3.0
 const BROKEN_SECONDS := 8.0
@@ -50,7 +53,7 @@ func _physics_process(delta: float) -> void:
 	elif global_position.distance_to(_player.global_position) < START_DISTANCE:
 		_started = true
 		_begin_loop()
-	queue_redraw()
+	$Sprite2D.texture = HEAD_BROKEN if broken_left > 0.0 else HEAD
 
 func _run_loop(delta: float) -> void:
 	_loop_time += delta
@@ -67,6 +70,7 @@ func _run_loop(delta: float) -> void:
 	if _exit != null:
 		_exit_angle += EXIT_TURN_SPEED * delta
 		_exit.global_position = global_position + Vector2.from_angle(_exit_angle) * EXIT_DISTANCE
+		_exit.get_node("Sprite2D").rotation = _exit_angle
 	if _loop_time >= LOOP_SECONDS:
 		current_health = _loop_start_health
 		acted.emit("rewind")
@@ -134,21 +138,4 @@ func status_text() -> String:
 	if not _started:
 		return ""
 	var left := ceili(LOOP_SECONDS - _loop_time)
-	return "Loop %d heals it in %ds. %s" % [loops, left, "Destroy the green exit!" if _exit != null else ""]
-
-# Drawn at the boss's own scale, so these numbers are small.
-func _draw() -> void:
-	var broken := broken_left > 0.0
-	var ink := Color(0.12, 0.05, 0.2)
-	var color := Color(0.6, 0.6, 0.65) if broken else Color(0.75, 0.4, 1.0)
-	var turn := TAU * _loop_time / LOOP_SECONDS
-	var arc := TAU * (0.6 if broken else 0.88)
-	draw_circle(Vector2.ZERO, 17.0, Color(ink, 0.35))
-	draw_arc(Vector2.ZERO, 12.0, turn, turn + arc, 40, ink, 8.0)
-	draw_arc(Vector2.ZERO, 12.0, turn, turn + arc, 40, color, 5.0)
-	# Arrowhead: round and round it goes.
-	var tip := Vector2.from_angle(turn + arc)
-	var ahead := tip.orthogonal() * -1.0
-	draw_colored_polygon([tip * 12.0 + ahead * 6.0, tip * 18.0 - ahead, tip * 6.0 - ahead], ink if broken else Color.WHITE)
-	if _dash_time > DASH_SECONDS:
-		draw_line(Vector2.ZERO, _dash_direction * DASH_SPEED * DASH_SECONDS / scale.x, Color(1.0, 0.3, 0.3, 0.6), 3.0)
+	return "Loop %d heals it in %ds. %s" % [loops, left, "Destroy the glowing exit!" if _exit != null else ""]

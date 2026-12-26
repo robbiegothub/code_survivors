@@ -3,9 +3,11 @@ extends "res://Scripts/enemy.gd"
 # Slow and tough. Blocks shots that hit its front, but turns slowly, so the player can get
 # around it. Attacks that aren't shots go straight through.
 
+const Look := preload("res://Scripts/look.gd")
 const TURN_SPEED := 1.2                 # radians per second
 const COVER := deg_to_rad(65.0)         # how far to each side of the front is protected
 const BLOCK_FLASH := 0.15
+const PLATES := 5
 
 var facing := Vector2.RIGHT
 var _flash := 0.0
@@ -28,12 +30,11 @@ func blocks_shot(direction: Vector2) -> bool:
 	_flash = BLOCK_FLASH
 	return true
 
+# Plates that show which side is protected.
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 17.0, Color(0.2, 0.08, 0.05))
-	draw_circle(Vector2.ZERO, 14.0, Color(0.6, 0.25, 0.2))
-	var wall := Color.WHITE if _flash > 0.0 else Color(1.0, 0.45, 0.25)
-	draw_arc(Vector2.ZERO, 25.0, facing.angle() - COVER, facing.angle() + COVER, 16, Color(0.2, 0.08, 0.05), 11.0)
-	# Bricks, with gaps between them.
-	for i in 5:
-		var from := facing.angle() - COVER + i * COVER * 2.0 / 5.0 + 0.04
-		draw_arc(Vector2.ZERO, 25.0, from, from + COVER * 2.0 / 5.0 - 0.08, 6, wall, 7.0)
+	var plate := COVER * 2.0 / PLATES
+	for i in PLATES:
+		var from := facing.angle() - COVER + i * plate
+		draw_arc(Vector2.ZERO, 41.0, from + 0.02, from + plate - 0.02, 8, Look.INK, 11.0)
+		draw_arc(Vector2.ZERO, 41.0, from + 0.05, from + plate - 0.05, 8, Color.WHITE if _flash > 0.0 else Color("c2566e"), 7.5)
+		draw_arc(Vector2.ZERO, 43.5, from + 0.07, from + plate - 0.07, 8, Color.WHITE if _flash > 0.0 else Color("ff9b4d"), 2.5)

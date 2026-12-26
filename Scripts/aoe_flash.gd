@@ -1,12 +1,13 @@
 extends Node2D
 
-# A short-lived expanding ring drawn where a Damage Area block fired, purely for
-# feedback. Spawned by WeaponController.op_damage_area and frees itself.
+# A scan ring shown for a moment where an area was hit, purely for feedback. Spawned by
+# WeaponController and frees itself.
+
+const LIFETIME := 0.3
 
 var radius: float = 50.0
-var color := Color(1.0, 0.6, 0.15)
-var _life: float = 0.25
-var _max_life: float = 0.25
+var color := Color.WHITE
+var _life := LIFETIME
 
 func _process(delta: float) -> void:
 	_life -= delta
@@ -16,8 +17,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var t := _life / _max_life          # 1 -> 0 over the flash's life
-	var fill := Color(color, 0.25 * t)
-	var ring := Color(color.lightened(0.2), 0.8 * t)
-	draw_circle(Vector2.ZERO, radius, fill)
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, ring, 2.0)
+	var t := _life / LIFETIME          # 1 -> 0 over the flash's life
+	draw_circle(Vector2.ZERO, radius, Color(color, 0.18 * t))
+	draw_arc(Vector2.ZERO, radius - 6.0, 0.0, TAU, 64, Color(color, 0.3 * t), 6.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(color, t), 2.0, true)
+	for i in 4:
+		var from := TAU * i / 4.0 + 0.6 + (1.0 - t) * 0.5
+		draw_arc(Vector2.ZERO, radius + 6.0, from, from + 0.37, 16, Color(color, t), 3.0, true)

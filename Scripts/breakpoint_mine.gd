@@ -2,6 +2,9 @@ extends Node2D
 
 # Dropped by the Breakpoint action: waits, then explodes when an enemy reaches it.
 
+const Look := preload("res://Scripts/look.gd")
+const ART := preload("res://Assets/art/breakpoint.svg")
+
 # Wide enough to catch an enemy that's touching a player standing on the mine.
 const TRIGGER_RADIUS := 65.0
 const BLAST_RADIUS := 90.0
@@ -18,5 +21,4 @@ func _physics_process(_delta: float) -> void:
 			return
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 11.0, Color(0.35, 0.05, 0.05))
-	draw_circle(Vector2.ZERO, 8.0, Color(0.95, 0.25, 0.25))
+	Look.draw_art(self, ART)
