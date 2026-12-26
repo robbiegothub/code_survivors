@@ -18,7 +18,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	position += velocity * delta
-	rotation += 4.0 * delta
+	if not Settings.reduce_motion:
+		rotation += 4.0 * delta
 	_life -= delta
 	if global_position.distance_to(_player.global_position) <= HIT_DISTANCE:
 		_player.take_damage(DAMAGE)

@@ -33,8 +33,13 @@ func blocks_shot(direction: Vector2) -> bool:
 # Plates that show which side is protected.
 func _draw() -> void:
 	var plate := COVER * 2.0 / PLATES
+	var inner := Color("c2566e")
+	var outer := Color("ff9b4d")
+	if _flash > 0.0:
+		inner = inner.lightened(0.3) if Settings.reduce_flashing else Color.WHITE
+		outer = outer.lightened(0.3) if Settings.reduce_flashing else Color.WHITE
 	for i in PLATES:
 		var from := facing.angle() - COVER + i * plate
 		draw_arc(Vector2.ZERO, 41.0, from + 0.02, from + plate - 0.02, 8, Look.INK, 11.0)
-		draw_arc(Vector2.ZERO, 41.0, from + 0.05, from + plate - 0.05, 8, Color.WHITE if _flash > 0.0 else Color("c2566e"), 7.5)
-		draw_arc(Vector2.ZERO, 43.5, from + 0.07, from + plate - 0.07, 8, Color.WHITE if _flash > 0.0 else Color("ff9b4d"), 2.5)
+		draw_arc(Vector2.ZERO, 41.0, from + 0.05, from + plate - 0.05, 8, inner, 7.5)
+		draw_arc(Vector2.ZERO, 43.5, from + 0.07, from + plate - 0.07, 8, outer, 2.5)

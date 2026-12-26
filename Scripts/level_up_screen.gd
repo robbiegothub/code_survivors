@@ -33,7 +33,8 @@ func _build_choice_button(choice: Dictionary) -> Button:
 	var topic: Dictionary = BlockLessons.TOPICS[choice["topic"]]
 	var accent: Color = topic["color"]
 	var btn := Button.new()
-	btn.custom_minimum_size = CARD_SIZE
+	# Wider rather than taller with larger text: there is more room to the sides.
+	btn.custom_minimum_size = CARD_SIZE * Vector2(Settings.text_scale(), lerpf(1.0, Settings.text_scale(), 0.6))
 	btn.pressed.connect(_on_choice_pressed.bind(choice["id"]))
 	btn.add_theme_stylebox_override("normal", Look.panel(Look.PANEL, Look.EDGE, 2, 16))
 	btn.add_theme_stylebox_override("hover", Look.panel(Look.PANEL.lightened(0.05), accent, 3, 16))

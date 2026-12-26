@@ -40,6 +40,11 @@ theme_type_variation = &"MainKey"
 theme_override_font_sizes/font_size = 20
 text = "Resume Game"
 
+[node name="OptionsButton" type="Button" parent="Buttons"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Options"
+
 [node name="MenuButton" type="Button" parent="Buttons" unique_id=1370820580]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

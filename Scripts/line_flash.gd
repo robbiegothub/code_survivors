@@ -19,7 +19,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var t := maxf(_life, 0.0) / LIFETIME
+	var t := maxf(_life, 0.0) / LIFETIME * (0.6 if Settings.reduce_flashing else 1.0)
 	if not traced:
 		_draw_glowing(points, t)
 		return
@@ -34,7 +34,8 @@ func _draw() -> void:
 		draw_colored_polygon([tip, tip - along * 12.0 + side, tip - along * 12.0 - side], Color(Look.MINT_LIGHT, t))
 
 func _draw_glowing(route: PackedVector2Array, t: float) -> void:
-	draw_polyline(route, Color(color, 0.35 * t), width * 3.5)
+	if not Settings.reduce_flashing:
+		draw_polyline(route, Color(color, 0.35 * t), width * 3.5)
 	draw_polyline(route, Color(Look.MINT_LIGHT, t), width, true)
 
 # Straight, then diagonal. Empty if the two points are too close to draw anything between.

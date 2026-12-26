@@ -8,6 +8,7 @@ const Look := preload("res://Scripts/look.gd")
 const Backdrop := preload("res://Scripts/backdrop.gd")
 const HeroLook := preload("res://Scripts/hero_look.gd")
 const CARD_SIZE := Vector2(252, 206)
+const MAX_CARD_HEIGHT := 243.0  # two rows of these still fit on the screen
 const COLUMNS := 4
 const LANES := [-6.0, 0.0, 6.0]
 const COPPER := Color("d08a4c")
@@ -68,7 +69,8 @@ func _card(index: int) -> Button:
 	var playable := unlocked and Stages.is_built(index)
 	var accent: Color = Look.STAGE_COLORS[index]
 	var card := Button.new()
-	card.custom_minimum_size = CARD_SIZE
+	# Larger text gets the height, and some of the picture's: there is no room for wider cards.
+	card.custom_minimum_size = Vector2(CARD_SIZE.x, minf(CARD_SIZE.y * Settings.text_scale(), MAX_CARD_HEIGHT))
 	card.disabled = not playable
 	card.pressed.connect(SceneManager.start_game.bind(index))
 	card.focus_entered.connect(_stand_on.bind(card))
@@ -92,7 +94,7 @@ func _card(index: int) -> Button:
 	column.mouse_filter = MOUSE_FILTER_IGNORE
 	margin.add_child(column)
 
-	var picture := Look.picture("res://Assets/art/stages/%d.svg" % (index + 1), 190)
+	var picture := Look.picture("res://Assets/art/stages/%d.svg" % (index + 1), 190.0 / Settings.text_scale())
 	picture.size_flags_horizontal = SIZE_SHRINK_CENTER
 	if not unlocked:
 		picture.modulate = Color(0.45, 0.5, 0.55, 0.45)

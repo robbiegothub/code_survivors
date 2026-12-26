@@ -43,9 +43,8 @@ theme_type_variation = &"MainKey"
 theme_override_font_sizes/font_size = 28
 text = "Play"
 
-[node name="Options" type="Button" parent="MenuContainer/Keys" unique_id=1154615386]
+[node name="OptionsButton" type="Button" parent="MenuContainer/Keys" unique_id=1154615386]
 custom_minimum_size = Vector2(190, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-disabled = true
 text = "Options"
