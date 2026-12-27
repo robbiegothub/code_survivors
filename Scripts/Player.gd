@@ -40,6 +40,11 @@ var facing := Vector2.RIGHT      # the direction last moved in
 var _speed_multiplier := 1.0
 var _speed_time := 0.0
 
+var damage_done := 0             # to enemies, this run
+var _limit_left := 0.0           # seconds that enemies near the player are slowed down
+const LIMIT_RANGE := 260.0
+const LIMIT_SLOWEST := 0.5       # share of their speed right next to the player
+
 var _dead: bool = false  # set once by die(); nothing changes the run's stats after that
 
 
@@ -74,6 +79,9 @@ func _physics_process(delta: float) -> void:
 	
 	_speed_time = maxf(_speed_time - delta, 0.0)
 	_shield_wait = maxf(_shield_wait - delta, 0.0)
+	if _limit_left > 0.0:
+		_limit_left -= delta
+		queue_redraw()
 	if input_vector != Vector2.ZERO:
 		facing = input_vector
 	velocity = input_vector * current_speed()
@@ -106,6 +114,13 @@ func speed_up(multiplier: float, seconds: float) -> void:
 	_speed_multiplier = multiplier
 	_speed_time = seconds
 
+func approach_limit(seconds: float) -> void:
+	_limit_left = seconds
+
+# The share of its speed an enemy at this distance keeps.
+func slowdown(distance: float) -> float:
+	return lerpf(LIMIT_SLOWEST, 1.0, clampf(distance / LIMIT_RANGE, 0.0, 1.0)) if _limit_left > 0.0 else 1.0
+
 func raise_shield() -> void:
 	if not has_shield and _shield_wait <= 0.0:
 		has_shield = true
@@ -113,6 +128,9 @@ func raise_shield() -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	if _limit_left > 0.0:  # rings that halve, and never get to the middle
+		for i in 4:
+			draw_arc(Vector2.ZERO, LIMIT_RANGE / scale.x * pow(0.5, i), 0.0, TAU, 48, Color(Look.MINT, 0.35 * minf(_limit_left * 2.0, 1.0)), 0.8, true)
 	if has_shield:
 		for i in 6:
 			var from := TAU * i / 6.0 + 0.1

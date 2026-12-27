@@ -78,6 +78,7 @@ func _run() -> void:
 		_test_algorithm_blocks,
 		_test_linear_blocks,
 		_test_pretrained_models,
+		_test_calculus_blocks,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -2193,6 +2194,56 @@ func _test_singular_matrix() -> void:
 	await get_tree().create_timer(1.8).timeout
 	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
 	SceneManager.stage_index = 0
+
+func _test_calculus_blocks() -> void:
+	await _action_scene(&"integral", [Vector2(100, 0), Vector2(500, 0)], [1000, 1000])
+	_check("Integral has nothing to add up at first", _count_hurt(), 0)
+	enemies.get_child(1).take_damage(200)
+	weapon.op_integral()
+	_check("then releases a tenth of the damage done, nearby", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [980, 800])
+	weapon.op_integral()
+	_check("and starts over, without counting itself", enemies.get_child(0).current_health, 980)
+	enemies.get_child(1).current_health = 100000
+	enemies.get_child(1).take_damage(50000)
+	weapon.op_integral()
+	_check("it has a limit", 980 - enemies.get_child(0).current_health, int(weapon.projectile_damage * weapon.INTEGRAL_MOST))
+
+	await _action_scene(&"taylor_series", [Vector2(300, 0)])
+	var shots := projectiles.get_children().filter(func(c: Node) -> bool: return c is Area2D)
+	var errors := shots.map(func(shot: Node) -> float: return absf(shot.direction.angle()))
+	var damages := shots.map(func(shot: Node) -> int: return shot.damage)
+	var sorted_errors := errors.duplicate()
+	sorted_errors.sort()
+	sorted_errors.reverse()
+	_check("Taylor Series aims better with every shot", [errors.size(), errors == sorted_errors, errors.back() < 0.001], [5, true, true])
+	_check("and hits harder", damages.back() > damages.front(), true)
+
+	await _fresh_run()
+	var near := _spawn(Vector2(120, 0))
+	var far := _spawn(Vector2(500, 0))
+	player.approach_limit(2.0)
+	_check("Limit slows down enemies that are close, the closer the more", [player.slowdown(0.0) < player.slowdown(100.0), player.slowdown(100.0) < 1.0, player.slowdown(500.0)], [true, true, 1.0])
+	await _physics(3)
+	_check("and they really are slower", near.velocity.length() < far.velocity.length() * 0.8, true)
+	near.is_boss = true
+	_check("but not a boss", near._slowdown(), 1.0)
+	player._limit_left = 0.0
+	_check("it wears off", player.slowdown(0.0), 1.0)
+
+	await _fresh_run()
+	weapon._crowd_log.clear()
+	_check("Rate of Change is 0 with nothing going on", weapon.op_rate_of_change(), 0)
+	for i in 8:
+		weapon._log_crowd(weapon.CROWD_LOG_SECONDS)
+	for i in 4:
+		_spawn(Vector2(300, i * 60))
+	_check("it's above 0 as a crowd grows", weapon.op_rate_of_change(), 4)
+	for i in 8:
+		weapon._log_crowd(weapon.CROWD_LOG_SECONDS)
+	_check("and 0 again once it stops", weapon.op_rate_of_change(), 0)
+	for enemy in enemies.get_children():
+		enemy.free()
+	_check("and below 0 as it shrinks", weapon.op_rate_of_change(), -4)
 
 func _test_algorithm_blocks() -> void:
 	# The strongest is hit hardest, so check the order through the damage.

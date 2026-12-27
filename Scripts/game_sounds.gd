@@ -15,6 +15,7 @@ const ACTIONS := {
 	&"boost_damage": &"power_up", &"pierce": &"power_up", &"train": &"power_up",
 	&"sort": &"sort", &"binary_search": &"binary_search", &"hash_table": &"hash_table", &"shortest_path": &"shortest_path",
 	&"projection": &"projection", &"transform": &"transform", &"scale": &"scale",
+	&"integral": &"blast", &"taylor_series": &"shoot_many", &"limit": &"freeze",  # stand-ins
 }
 const HELPS_PLAYER := [&"heal_self", &"overclock", &"boost_damage", &"pierce", &"train", &"scale"]  # no enemy needed
 # A program's actions are heard one after another, so a loop sounds like a loop and
