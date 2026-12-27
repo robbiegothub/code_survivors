@@ -106,7 +106,8 @@ func _on_projectile_added(node: Node) -> void:
 	if node is Area2D:
 		node.body_entered.connect(_on_shot_hit.bind(node))
 	elif node is EnemyShot:
-		Sound.play(&"boss_burst")  # only bosses shoot, all their shots at once
+		if node.from_boss:
+			Sound.play(&"boss_burst")  # all their shots at once
 	elif node is HelperBot:
 		Sound.play(&"bot_out")
 	elif node is BreakpointMine:

@@ -78,6 +78,7 @@ func _run() -> void:
 		_test_algorithm_blocks,
 		_test_linear_blocks,
 		_test_pretrained_models,
+		_test_calculus_enemies,
 		_test_calculus_blocks,
 		_test_timer,
 		_test_overlays,
@@ -2244,6 +2245,45 @@ func _test_calculus_blocks() -> void:
 	for enemy in enemies.get_children():
 		enemy.free()
 	_check("and below 0 as it shrinks", weapon.op_rate_of_change(), -4)
+
+func _test_calculus_enemies() -> void:
+	await _fresh_run()
+	var hunter := _add_enemy_scene("res://Scenes/derivative.tscn", Vector2(400, 0))
+	hunter.set_physics_process(false)
+	hunter._aim()
+	_check("Derivative goes straight for a player who stands still", hunter.spot, player.global_position)
+	player.velocity = Vector2(0, 300)
+	hunter._aim()
+	_check("and ahead of one who's moving", hunter.spot.y > player.global_position.y + 200.0, true)
+	player.velocity = Vector2.ZERO
+	hunter.free()
+
+	var sum := _add_enemy_scene("res://Scenes/riemann_sum.tscn", Vector2(500, 0))
+	sum.speed = 0.0
+	var first: Array = [sum.max_health, sum.scale.x, sum.xp_value]
+	await _physics(int(sum.GROW_SECONDS * 60) * 2 + 10)
+	_check("Riemann Sum adds a bar at a time", sum.bars, 3)
+	_check("and gets tougher, bigger and worth more", [sum.max_health > first[0], sum.current_health, sum.scale.x > first[1], sum.xp_value > first[2]],
+		[true, sum.max_health, true, true])
+	for i in 20:
+		if sum.bars < sum.MAX_BARS:
+			sum._grow()
+	sum._grow_in = 0.01
+	await _physics(3)
+	_check("up to a point", sum.bars, sum.MAX_BARS)
+	sum.free()
+
+	var ring := _add_enemy_scene("res://Scenes/asymptote.tscn", Vector2(420, 0))
+	ring._shoot_in = 100.0
+	var gaps: Array = []
+	for i in 3:
+		await _physics(60)
+		gaps.append(ring.global_position.distance_to(player.global_position) - ring.RING)
+	_check("Asymptote gets closer, by less each time", [gaps[0] > gaps[1], gaps[1] > gaps[2], gaps[0] - gaps[1] > gaps[1] - gaps[2]], [true, true, true])
+	_check("and never crosses its ring", gaps[2] > 0.0, true)
+	ring._shoot_in = 0.01
+	await _physics(3)
+	_check("it shoots instead", get_tree().get_nodes_in_group("enemy_shots").size(), 1)
 
 func _test_algorithm_blocks() -> void:
 	# The strongest is hit hardest, so check the order through the damage.
