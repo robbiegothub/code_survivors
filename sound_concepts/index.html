@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Code Survivors sounds</title>
-<meta name="claude:search" content="A listening page for the Code Survivors game: original sound effects and music to play, compare and choose. It replays three boss fights, a crowded fight and small weapon programs the way the game would sound, and copies the chosen versions as text. Dark circuit board look. A soundboard or audio review page.">
+<meta name="claude:search" content="A listening page for the Code Survivors game: original sound effects and music to play, compare and choose. It replays four boss fights, a crowded fight and small weapon programs the way the game would sound, and copies the chosen versions as text. Dark circuit board look. A soundboard or audio review page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -44,7 +44,7 @@ textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);borde
   <div class="hero">
     <div>
       <h1>Code Survivors sounds</h1>
-      <p>Everything here is in the game, except the version B sounds and the two other directions for the music. All of it is original, so it needs no credit.</p>
+      <p>The stage 4 sounds are drafts, waiting for you to listen. Everything else here is in the game, except the version B sounds and the two other directions for the music. All of it is original, so it needs no credit.</p>
       <p>The first boss, the Infinite Loop, repeats the same 12 seconds forever, and so does its music, until someone breaks it.</p>
       <div class="row">
         <button id="boss">Play the boss's loop</button>
@@ -62,6 +62,23 @@ textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);borde
     </svg>
   </div>
 </header>
+
+<section>
+  <h2>New for stage 4: Calculus</h2>
+  <p>The Divergence boss sends out terms that drift away. Catch them by running over them; every one you miss comes back as two. Its music keeps growing until you've caught them all. Then it converges and comes to rest, and you can attack. The stage's design isn't final, so details may change.</p>
+  <div class="row">
+    <button id="divergence">Play Divergence</button>
+    <label for="terms">Terms still out: <b id="left">0</b></label>
+    <input type="range" id="terms" min="0" max="12" value="0" aria-label="Terms still out">
+    <label class="change"><input type="checkbox" id="c-divergence" data-change="divergence">Change it</label>
+  </div>
+  <div class="row">
+    <button id="send">Send out 4 terms</button>
+    <button id="catch">Catch one</button>
+    <button id="miss">Miss one</button>
+  </div>
+  <div id="stage4"></div>
+</section>
 
 <section>
   <h2>Stage 3: Linear Algebra</h2>
@@ -150,6 +167,11 @@ const STAGE_2 = {
   "Weapon actions": "sort binary_search hash_table shortest_path",
   "Enemies and boss": "swap jump_mark jump kill_big boss_input",
 };
+const STAGE_4 = {
+  "Weapon actions": "integral taylor_series limit",
+  "Enemies": "aim grow enemy_shoot",
+  "Boss": "terms term_catch terms_add converge diverge",
+};
 const STAGE_3 = {
   "Weapon actions": "projection transform scale",
   "Vector puzzle": "puzzle_open puzzle_a puzzle_b puzzle_solve arrow_new arrow_take",
@@ -172,7 +194,7 @@ const PACKS = [
   { name: "51 UI sound effects", by: "Kenney", url: "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks", use: "Buttons and switches for menus.", license: "CC0, no credit needed", size: "1.4 MB zip" },
   { name: "Electricity Sound Effects", by: "BMacZero", url: "https://opengameart.org/content/electricity-sound-effects-0", use: "Real sparks, for chains and the shield.", license: "CC0, no credit needed", size: "2 WAVs, 49 KB" },
 ];
-const IMPORTANT = new Set("hurt shield_up shield_break level_up card_pick new_enemy win lose boss_warning boss_arrive boss_burst boss_dash boss_rewind exit_open loop_broken boss_down boss_input squash_warn squash puzzle_open puzzle_a puzzle_b puzzle_solve arrow_new arrow_take".split(" "));
+const IMPORTANT = new Set("hurt shield_up shield_break level_up card_pick new_enemy win lose boss_warning boss_arrive boss_burst boss_dash boss_rewind exit_open loop_broken boss_down boss_input squash_warn squash puzzle_open puzzle_a puzzle_b puzzle_solve arrow_new arrow_take terms term_catch terms_add converge diverge".split(" "));
 
 let ctx, out, music = [], sounds = [], timers = [], loopStart = 0, running = "", last = {}, busyUntil = 0;
 const buffers = {}, info = {};
@@ -199,14 +221,14 @@ async function buffer(name) {
 const chosen = name => picks.version[name] === "B" ? name + "_b" : name;
 
 // The game's limits: no repeats within 40 ms, and everything else quieter during important sounds.
-async function effect(name, { exact = false, vary = 0 } = {}) {
+async function effect(name, { exact = false, vary = 0, pitch = 1 } = {}) {
   const file = exact ? name : chosen(name), now = performance.now();
   const sound = await buffer(file);
   if (!exact && now - (last[name] || 0) < 40) return;
   last[name] = now;
   const source = ctx.createBufferSource(), gain = ctx.createGain();
   source.buffer = sound;
-  source.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
+  source.playbackRate.value = pitch + (Math.random() * 2 - 1) * vary;
   if (IMPORTANT.has(name)) busyUntil = now + sound.duration * 1000;
   else if (now < busyUntil && !exact) gain.gain.value = 0.45;
   source.connect(gain).connect(out);
@@ -296,6 +318,8 @@ async function fight(crowd) {
 
 // === Boss music in layers: a number from the boss sets how loud each layer is, as in the game ===
 const LAYERED = {
+  divergence: { from: [0, 0.1, 0.55], files: ["divergence_rest", "divergence_grow", "divergence_wild"], slider: "terms", shown: "left",
+    level: terms => terms / 12 },
   worst: { from: [0, 0.15, 0.5], files: ["worst_case_base", "worst_case_more", "worst_case_most"], slider: "n", shown: "count",
     level: n => Math.min(Math.max((n - 4) / 24, 0), 1) * 0.8 },
   singular: { from: [0, 0.2, 0.6], files: ["singular_line", "singular_plane", "singular_open"], slider: "angle", shown: "degrees",
@@ -319,6 +343,27 @@ for (const name in LAYERED) {
     running = name;
   };
 }
+// Each catch in a row is one note higher in the scale.
+const CATCH_PITCHES = [0, 3, 5, 7, 10, 12].map(steps => 2 ** (steps / 12));
+let caught = 0;
+function setTerms(count) { $("terms").value = count; follow("divergence") }
+$("send").onclick = () => {
+  audio();
+  effect(+$("terms").value ? "terms" : "diverge");
+  if (!+$("terms").value) later(0.5, () => effect("terms"));
+  caught = 0; setTerms(+$("terms").value + 4);
+};
+$("catch").onclick = () => {
+  if (!+$("terms").value) return;
+  audio();
+  effect("term_catch", { pitch: CATCH_PITCHES[Math.min(caught++, CATCH_PITCHES.length - 1)] });
+  setTerms($("terms").value - 1);
+  if (!+$("terms").value) later(0.25, () => effect("converge"));
+};
+$("miss").onclick = () => {
+  if (!+$("terms").value) return;
+  audio(); effect("terms_add"); caught = 0; setTerms(+$("terms").value + 1);  // it comes back as two
+};
 $("input").onclick = () => { audio(); effect("boss_input"); $("n").value = Math.min(+$("n").value + 7, 28); follow("worst") };
 $("squash").onclick = async () => {
   audio();
@@ -390,10 +435,10 @@ Promise.all(["effects/effects.json", "music/music.json"].map(f => fetch(f).then(
   effects.forEach(s => info[s.name] = s);
   tracks.forEach(s => info[s.name] = { ...s, music: true });
   const groups = all => Object.entries(all).map(([title, names]) => `<h3>${title}</h3><div class="list">${names.split(" ").map(n => row(n, label(n), "", info[n + "_b"])).join("")}</div>`).join("");
-  $("effects").innerHTML = groups(GROUPS); $("stage2").innerHTML = groups(STAGE_2); $("stage3").innerHTML = groups(STAGE_3);
-  $("music").innerHTML = tracks.filter(t => !/^(stage|worst_case|singular)_(base|beat|lead|more|most|line|plane|open)$/.test(t.name)).map(t => row(t.name, label(t.name).replace(/ alt$/, ", other direction"), "", false)).join("");
-  describe($("effects")); describe($("music")); describe($("stage2")); describe($("stage3"));
-  for (const name of ["stage", "worst_case", "singular"]) $("c-" + name).checked = !!picks.change[name];
+  $("effects").innerHTML = groups(GROUPS); $("stage2").innerHTML = groups(STAGE_2); $("stage3").innerHTML = groups(STAGE_3); $("stage4").innerHTML = groups(STAGE_4);
+  $("music").innerHTML = tracks.filter(t => !/^(stage|worst_case|singular|divergence)_(?!alt)/.test(t.name)).map(t => row(t.name, label(t.name).replace(/ alt$/, ", other direction"), "", false)).join("");
+  describe($("effects")); describe($("music")); describe($("stage2")); describe($("stage3")); describe($("stage4"));
+  for (const name of ["stage", "worst_case", "singular", "divergence"]) $("c-" + name).checked = !!picks.change[name];
   writePicks();
   say("Ready.");
 }).catch(() => say("The sounds couldn't be loaded. Reload the page to try again."));

@@ -1134,5 +1134,155 @@ sound("squash", 0.9, -14, "Huge dry slam crushed into one flat note", () => {
   ), 0.08, 0.1);
 });
 
+// ---------- Stage 4: Calculus ----------
+
+// All the damage so far, added up: tiny grains pour together, closer and closer, into one round burst.
+sound("integral", 0.5, -19, "Tiny grains pour together into one round deep burst", () =>
+  room(mix(
+    [touch(0.002, 1700), 0.3],
+    ...Array.from({ length: 24 }, (_, i) => {
+      const way = i / 24;
+      const pitch = ramp(900, 260, 1)(way) * (0.85 + 0.3 * dice());
+      return [struck([[pitch, 1, 0.005], [pitch / 2, 0.5, 0.006]]), 0.3 + 0.3 * way, 0.06 * way ** 0.6];
+    }),
+    [boom(220, 74, 0.06, 0.03), 0.65, 0.062],
+    [bell(note("A2"), 0.08, 1.2, 0.006), 0.5, 0.062],
+    [bell(note("E3"), 0.08, 1, 0.006), 0.6, 0.062],
+    [bell(note("A3"), 0.075, 0.9, 0.006), 0.7, 0.062],
+    [bell(note("E4"), 0.05, 0.6, 0.006), 0.4, 0.062],
+    [filter(noise(0.3, fall(0.05, 0.008)), "low", glide(1300, 260, 0.05), 0.8), 0.45, 0.062],
+  ), 0.2, 0.3));
+
+// Every term added brings the guess closer: above, below, just above, exact.
+sound("taylor_series", 0.35, -22, "Four key hits missing a note less each time", () => {
+  const target = note("D5");
+  return room(mix(...[9, -5, 2, 0].flatMap((miss, i) => {
+    const pitch = target * 2 ** (miss / 12);
+    const last = i === 3;
+    return [
+      [key(0.9, 0.003), 0.5, i * 0.031],
+      [struck([[pitch, 1, last ? 0.035 : 0.01], [pitch * 2, 0.25, 0.007], [pitch / 2, 0.3, 0.01]]), 0.85, i * 0.031],
+    ];
+  })), 0.12, 0.1);
+});
+
+// Each tick covers part of what is left, so the ticks crowd against the boundary and never touch it.
+sound("limit", 0.5, -22, "Ever smaller ticks creeping up to a thin steady line", () => {
+  const boundary = note("A5");
+  return room(mix(
+    [osc(0.42, boundary, gate(0.42, 0.03)), 0.07],
+    ...Array.from({ length: 11 }, (_, i) => {
+      const pitch = boundary * 2 ** (-1.6 * 0.68 ** i);
+      return [mix(
+        [touch(0.0015, 2000), 0.5],
+        [struck([[pitch, 1, 0.011], [pitch / 2, 0.45, 0.01], [pitch * 2.4, 0.15, 0.004]]), 1],
+      ), 0.73 ** i, i * 0.038];
+    }),
+  ), 0.12, 0.1);
+});
+
+// A quick glance along the player's path: a curved slide goes straight, and a dot appears further ahead.
+sound("aim", 0.3, -23, "Soft buzz slides up and points to a tick ahead", () => {
+  const curve = (t) => note("A3") * 2 ** (0.55 * Math.min(1, t / 0.13) ** 2);
+  return room(mix(
+    [touch(0.002, 1500), 0.35],
+    [growl(0.15, curve, (t) => gate(0.14, 0.006)(t) * (0.6 + 0.4 * swell(0.12)(t)), ramp(1200, 2200, 0.14)), 0.8],
+    [osc(0.15, (t) => curve(t) * 2, gate(0.14, 0.01)), 0.25],
+    [touch(0.002, 2000), 0.35, 0.185],
+    [growl(0.07, note("Bb4"), fall(0.018), 2200), 0.75, 0.185],
+  ), 0.12, 0.09);
+});
+
+// One step bigger. Several swell at once, so it stays low, smooth and small.
+sound("grow", 0.25, -29, "Small low swell rising by half a step", () =>
+  mix(
+    [touch(0.004, 600), 0.12],
+    [filter(osc(0.25, ramp(note("E3"), note("F3"), 0.09), (t) => 0.12 + 0.88 * swell(0.08, 1.5)(t) * fall(0.05, 0.08)(t), drum), "low", 900), 1],
+    [growl(0.25, ramp(note("A3"), note("Bb3"), 0.09), (t) => swell(0.08, 1.5)(t) * fall(0.04, 0.08)(t), 900), 0.5],
+  ));
+
+// One of the shots of "boss_burst", on its own and much lighter.
+sound("enemy_shoot", 0.2, -24, "One light electric zap leaving", () =>
+  room(mix(
+    [touch(0.003, 1300), 0.25],
+    [boom(300, 130, 0.012, 0.012), 0.15],
+    [growl(0.16, glide(720, 235, 0.045), (t) => 0.6 * gate(0.075, 0.003)(t) + 0.4 * fall(0.045)(t), 2700), 0.95],
+    [arc(0.1, fall(0.03), 500, 2100), 0.35],
+  ), 0.12, 0.09));
+
+// ---------- The Divergence boss ----------
+
+// One term of the boss's sum: a single crushed tone, so that several at once can be told apart.
+function term(seconds, pitch, level, cutoff = 2400) {
+  const tone = crush(osc(seconds, pitch, 1, drum), 4, 10);
+  return filter(tone.map((x, i) => x * at(level, i / RATE)), "low", cutoff);
+}
+
+// Six terms leave from one point, and every one drifts further from the others.
+sound("terms", 0.8, -16, "Jolt, then buzzing tones fly out and drift apart", () =>
+  room(mix(
+    [touch(0.004, 1200), 0.4],
+    [boom(230, 70, 0.045, 0.025), 0.6],
+    ...[0.9, -0.8, 0.55, -0.45, 1.3, 0.2].map((drift, i) =>
+      [term(0.6, (t) => note("Bb3") * 2 ** (drift * Math.min(1, t / 0.45) ** 0.8), fall(0.16)), 0.7 - 0.04 * i, 0.04 * i]),
+    [filter(noise(0.5, fall(0.12, 0.02)), "band", ramp(700, 2000, 0.4), 1.5), 0.2],
+  ), 0.2, 0.3));
+
+// Caught: one A and its octaves. The game plays it up to twice as fast, so it has few highs of its own.
+sound("term_catch", 0.35, -18, "Bright clean bell with a crisp key snap", () =>
+  room(mix(
+    [key(0.95, 0.004), 0.6],
+    [bell(note("A5"), 0.055, 0.7, 0.0015), 0.95, 0.004],
+    [struck([[note("A4"), 1, 0.04], [note("A6"), 0.25, 0.014]]), 0.4, 0.004],
+  ), 0.16, 0.14));
+
+// The missed terms come back: one, then two, then four, each lurch bigger and less steady.
+sound("terms_add", 0.8, -16, "Lurching buzz doubles and doubles again, unsteady and heavier", () => {
+  const lurches = [["A3"], ["A3", "Eb4"], ["A3", "Eb4", "Bb3", "D3"]];
+  return room(mix(...lurches.flatMap((names, i) => {
+    const when = [0, 0.17, 0.36][i];
+    const lurch = (t) => 1 + 0.1 * Math.exp(-t / 0.03) + 0.02 * (i + 1) * Math.sin(2 * Math.PI * 7 * t);
+    return [
+      [touch(0.003 + 0.002 * i, 1300 - 200 * i), 0.25 + 0.1 * i, when],
+      [boom(200 - 25 * i, 85 - 10 * i, 0.03 + 0.02 * i), 0.3 + 0.1 * i, when],
+      ...names.map((name, j) =>
+        [term(0.42, (t) => note(name) * lurch(t), fall(0.05 + 0.03 * i)), 0.5 + 0.05 * i, when + 0.022 * j]),
+    ];
+  })), 0.18, 0.25);
+});
+
+// Guesses from both sides close in on A and turn from buzz to bell, until the sum rests on one value.
+sound("converge", 1.6, -14, "Scattered tones close in, then a deep restful chord", () => {
+  const home = note("A4");
+  const misses = [15, -12, 9, -7, 5, -3, 2, -1];
+  return room(mix(
+    ...misses.flatMap((miss, i) => {
+      const pitch = home * 2 ** (miss / 12), when = 0.068 * i, calm = i / 7;
+      return [
+        [term(0.1, pitch / 2, fall(0.022)), 0.5 * (1 - calm), when],
+        [bell(pitch, 0.03 + 0.03 * calm, 1.2 - 0.6 * calm), 0.55, when],
+      ];
+    }),
+    [key(1.3), 0.35, 0.56],
+    [bell(home, 0.3, 0.7), 0.6, 0.565],
+    [boom(130, note("A1"), 0.1, 0.03), 0.22, 0.7],
+    ...["A2", "E3", "A3", "C4", "E4", "A4", "E5"].map((name, i) =>
+      [bell(note(name), 0.42, 1, 0.012), 0.5 - 0.02 * i, 0.7 + 0.022 * i]),
+  ), 0.28, 0.9);
+});
+
+// The rest was not final: the settled note splits, and its parts climb away at different speeds.
+sound("diverge", 0.9, -15, "Settled note splits into buzzing voices climbing away", () => {
+  const climb = (speed) => (t) => note("A3") * 2 ** (speed * Math.max(0, (t - 0.12) / 0.78) ** 1.5);
+  return room(mix(
+    [key(1.2, 0.004), 0.35],
+    [bell(note("A4"), 0.08, 0.8), 0.6],
+    ...[0.15, 0.55, 0.95, 1.4, 1.9].map((speed, i) =>
+      [term(0.8, climb(speed), (t) => 0.2 + 0.8 * swell(0.5, 1.2)(t), ramp(900, 3000, 0.7)), 0.45, 0.012 * i]),
+    [struck([[note("Eb3"), 1, 0.03], [420, 0.6, 0.015]]), 0.5, 0.12],
+    [arc(0.8, swell(0.7), 200, 2000), 0.15],
+  ), 0.16, 0.2);
+});
+
 writeFileSync(new URL("effects.json", FOLDER), JSON.stringify(made, null, 2) + "\n");
 console.log(`${made.length} sounds saved`);
