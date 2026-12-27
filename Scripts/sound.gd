@@ -19,10 +19,12 @@ const EFFECTS := {
 	&"sort": [2, 0.03, false], &"binary_search": [2, 0.03, false], &"hash_table": [3, 0.05, false],
 	&"shortest_path": [2, 0.05, false],
 	&"projection": [2, 0.03, false], &"transform": [2, 0.03, false], &"scale": [2, 0.0, false],
+	&"integral": [2, 0.03, false], &"taylor_series": [2, 0.0, false], &"limit": [1, 0.0, false],
 	# Fighting
 	&"hit": [3, 0.12, false], &"blocked": [2, 0.08, false], &"kill": [4, 0.12, false], &"split": [2, 0.08, false],
 	&"kill_big": [2, 0.05, false], &"swap": [2, 0.1, false], &"jump_mark": [2, 0.03, false], &"jump": [2, 0.05, false],
 	&"double_up": [2, 0.05, false], &"charge": [2, 0.08, false],
+	&"aim": [2, 0.05, false], &"grow": [1, 0.1, false], &"enemy_shoot": [3, 0.08, false],
 	&"hurt": [2, 0.04, true], &"shield_up": [1, 0.0, true], &"shield_break": [1, 0.0, true],
 	# The run
 	&"level_up": [1, 0.0, true], &"card_pick": [1, 0.0, true], &"new_enemy": [1, 0.0, true],
@@ -31,6 +33,8 @@ const EFFECTS := {
 	&"boss_warning": [1, 0.0, true], &"boss_arrive": [1, 0.0, true], &"boss_burst": [2, 0.0, true],
 	&"boss_dash": [1, 0.0, true], &"boss_rewind": [1, 0.0, true], &"exit_open": [1, 0.0, true],
 	&"loop_broken": [1, 0.0, true], &"boss_down": [1, 0.0, true], &"boss_input": [1, 0.0, true], &"squash_warn": [1, 0.0, true], &"squash": [1, 0.0, true],
+	&"terms": [1, 0.0, true], &"term_catch": [4, 0.0, true], &"terms_add": [1, 0.0, true],
+	&"converge": [1, 0.0, true], &"diverge": [1, 0.0, true],
 	# The vector puzzle
 	&"puzzle_open": [1, 0.0, true], &"puzzle_a": [2, 0.0, true], &"puzzle_b": [2, 0.0, true],
 	&"puzzle_solve": [1, 0.0, true], &"arrow_new": [1, 0.0, true], &"arrow_take": [1, 0.0, true],
@@ -41,6 +45,8 @@ const EFFECTS := {
 }
 const VOICES := 20            # sounds that can play at the same time
 const MIN_GAP := 0.04         # the same sound can't start again sooner, so a crowd's kills blend
+# Longer for what every one of an enemy's kind does all the time, or a crowd would never be quiet.
+const LONG_GAPS := { &"aim": 0.6, &"grow": 0.5 }
 const BACKGROUND_DB := -7.0   # everything else, while an important sound plays
 
 # Each piece of music is one or more layers: [file, where it joins in]. That's how far the
@@ -52,11 +58,12 @@ const MUSIC := {
 	&"boss_broken": [["boss_broken", 0.0]],
 	&"worst_case": [["worst_case_base", 0.0], ["worst_case_more", 0.15], ["worst_case_most", 0.5]],
 	&"singular": [["singular_line", 0.0], ["singular_plane", 0.2], ["singular_open", 0.6]],
+	&"divergence": [["divergence_rest", 0.0], ["divergence_grow", 0.1], ["divergence_wild", 0.55]],
 }
 const LAYER_FADE := 0.03      # how much further a layer takes to reach full volume
 # These follow what the boss does, so they stop with the game. Other music plays on,
 # muffled, while the player is in a menu.
-const STOPS_WITH_GAME := [&"boss", &"boss_broken", &"worst_case", &"singular"]
+const STOPS_WITH_GAME := [&"boss", &"boss_broken", &"worst_case", &"singular", &"divergence"]
 const IN_STEP := 0.1          # seconds a loop may be off before it's worth jumping back
 
 var music := &""              # what's playing now
@@ -101,15 +108,15 @@ func _load_file(file: String) -> AudioStream:
 
 # === Sound effects ===
 
-func play(sound: StringName, delay := 0.0) -> void:
+func play(sound: StringName, delay := 0.0, pitch := 1.0) -> void:
 	if not EFFECTS.has(sound):
 		push_error("There is no sound called '%s'" % sound)
 		return
 	if delay > 0.0:
-		get_tree().create_timer(delay, false).timeout.connect(play.bind(sound))
+		get_tree().create_timer(delay, false).timeout.connect(play.bind(sound, 0.0, pitch))
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if not _streams.has(sound) or now - _last_start.get(sound, -INF) < MIN_GAP:
+	if not _streams.has(sound) or now - _last_start.get(sound, -INF) < LONG_GAPS.get(sound, MIN_GAP):
 		return
 	if count_playing(sound) >= EFFECTS[sound][0]:
 		return
@@ -120,7 +127,7 @@ func play(sound: StringName, delay := 0.0) -> void:
 	_last_start[sound] = now
 	voice.set_meta("sound", sound)
 	voice.stream = _streams[sound]
-	voice.pitch_scale = 1.0 + randf_range(-1.0, 1.0) * EFFECTS[sound][1]
+	voice.pitch_scale = pitch + randf_range(-1.0, 1.0) * EFFECTS[sound][1]
 	voice.volume_db = 0.0 if important else _background_db()
 	voice.play()
 

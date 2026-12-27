@@ -15,6 +15,7 @@ const ACTIONS := {
 	&"boost_damage": &"power_up", &"pierce": &"power_up", &"train": &"power_up",
 	&"sort": &"sort", &"binary_search": &"binary_search", &"hash_table": &"hash_table", &"shortest_path": &"shortest_path",
 	&"projection": &"projection", &"transform": &"transform", &"scale": &"scale",
+	&"integral": &"integral", &"taylor_series": &"taylor_series", &"limit": &"limit",
 }
 const HELPS_PLAYER := [&"heal_self", &"overclock", &"boost_damage", &"pierce", &"train", &"scale"]  # no enemy needed
 # A program's actions are heard one after another, so a loop sounds like a loop and
@@ -28,6 +29,8 @@ const ENEMY_SOUNDS := {
 	"dash": &"boss_dash", "rewind": &"boss_rewind", "exit": &"exit_open", "broken": &"loop_broken",
 	"input": &"boss_input", "double": &"double_up", "charge": &"charge",
 	"warn": &"squash_warn", "squash": &"squash",
+	"aim": &"aim", "grow": &"grow", "shoot": &"enemy_shoot",
+	"terms": &"terms", "add": &"terms_add", "diverge": &"diverge",  # see _on_enemy_acted for the rest
 }
 const PUZZLE_SOUNDS := {
 	"open": &"puzzle_open", "step_a": &"puzzle_a", "step_b": &"puzzle_b", "refuse": &"wire_refused",
@@ -38,8 +41,13 @@ const BOSS_MUSIC := {
 	"Infinite Loop": [&"boss", &""],
 	"Worst Case": [&"worst_case", &"blocked"],
 	"Singular Matrix": [&"singular", &"determinant"],
+	"Divergence": [&"divergence", &"divergence"],
 }
 const FOLLOW_SPEED := 0.3     # how fast the music can follow the boss, per second
+const COME_TO_REST := 0.4     # seconds for the music to settle when the Divergence converges
+# Each term caught in a row is one note higher: steps of the scale, in semitones.
+const CATCH_NOTES := [0, 3, 5, 7, 10, 12]
+const CONVERGE_WAIT := 0.2    # so the last catch is heard first
 const NO_DAMAGE_BELOW := 0.2  # hits on the Singular Matrix bounce off under this determinant
 const BIG := 10.0             # an enemy with this much extra reach falls more heavily
 const WIN_WAIT := 1.0  # after the boss goes down
@@ -51,6 +59,7 @@ const HelperBot := preload("res://Scripts/helper_bot.gd")
 var _ended := false
 var _boss: Node2D
 var _boss_level := 0.0  # where the boss's music has got to
+var _catches := 0       # terms caught since the last ones were sent out
 
 @onready var _main := get_parent()
 @onready var _spawner: Node = _main.get_node("Spawner")
@@ -105,7 +114,8 @@ func _on_projectile_added(node: Node) -> void:
 	if node is Area2D:
 		node.body_entered.connect(_on_shot_hit.bind(node))
 	elif node is EnemyShot:
-		Sound.play(&"boss_burst")  # only bosses shoot, all their shots at once
+		if node.from_boss:
+			Sound.play(&"boss_burst")  # all their shots at once
 	elif node is HelperBot:
 		Sound.play(&"bot_out")
 	elif node is BreakpointMine:
@@ -159,6 +169,15 @@ func _on_enemy_acted(what: String) -> void:
 	elif what == "loop":
 		Sound.play_music(&"boss", 0.05)
 		Sound.restart_music()
+	elif what == "terms":
+		_catches = 0
+	elif what == "catch":
+		var semitones: int = CATCH_NOTES[mini(_catches, CATCH_NOTES.size() - 1)]
+		_catches += 1
+		Sound.play(&"term_catch", 0.0, 2.0 ** (semitones / 12.0))
+	elif what == "converge":
+		Sound.play(&"converge", CONVERGE_WAIT)
+		create_tween().tween_property(self, "_boss_level", 0.0, COME_TO_REST)
 
 func _on_run_ended(won: bool) -> void:
 	if _ended:
