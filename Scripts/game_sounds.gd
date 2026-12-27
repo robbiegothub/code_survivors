@@ -29,6 +29,8 @@ const ENEMY_SOUNDS := {
 	"dash": &"boss_dash", "rewind": &"boss_rewind", "exit": &"exit_open", "broken": &"loop_broken",
 	"input": &"boss_input", "double": &"double_up", "charge": &"charge",
 	"warn": &"squash_warn", "squash": &"squash",
+	# Stand-ins until the Calculus stage has its own.
+	"terms": &"boss_input", "catch": &"arrow_take", "converge": &"loop_broken",
 }
 const PUZZLE_SOUNDS := {
 	"open": &"puzzle_open", "step_a": &"puzzle_a", "step_b": &"puzzle_b", "refuse": &"wire_refused",
@@ -39,6 +41,7 @@ const BOSS_MUSIC := {
 	"Infinite Loop": [&"boss", &""],
 	"Worst Case": [&"worst_case", &"blocked"],
 	"Singular Matrix": [&"singular", &"determinant"],
+	"Divergence": [&"worst_case", &"divergence"],  # a stand-in
 }
 const FOLLOW_SPEED := 0.3     # how fast the music can follow the boss, per second
 const NO_DAMAGE_BELOW := 0.2  # hits on the Singular Matrix bounce off under this determinant
