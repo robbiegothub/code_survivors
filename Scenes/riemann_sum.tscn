@@ -11,4 +11,5 @@ contact_damage = 14
 xp_value = 5
 
 [node name="Sprite2D" parent="." index="0"]
-visible = false
+texture = null
+glitches = Array[Texture2D]([])

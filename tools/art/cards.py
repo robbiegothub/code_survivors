@@ -2,7 +2,7 @@
 import math, random
 from shapes import *
 
-TOPIC = {"coding": "#73bfff", "algorithms": "#ff9959", "linear_algebra": "#e3d2a0", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
+TOPIC = {"coding": "#73bfff", "algorithms": "#ff9959", "linear_algebra": "#e3d2a0", "calculus": "#7c80d0", "data": "#73e699", "statistics": "#ffcc59", "ml": "#d999ff"}
 W, H = 236, 84
 
 def pictures(C):
@@ -116,6 +116,16 @@ def pictures(C):
         return (arrow(x, 22, x + 36, 22, M, 3.4) + arrow(x, 22 - up, x + 36 * math.cos(t), 22 - up - 36 * math.sin(t), C, 3.4) + dot(x, 22, 4, BONE) + mark)
     out["dot_product"] = (pair(-100, 0, word("1", -88, -28, 6, HOT, 3.2)) + pair(-18, 90, word("0", 0, -30, 6, HOT, 3.2)) + pair(72, 180, word("-1", 56, -28, 6, HOT, 3.2))
                           + L((-18, 11), (-7, 11), (-7, 22), c=M, w=2))
+    # --- calculus
+    wave = lambda x: 20 - 44 / (1 + math.exp(-(x + 6) / 15))
+    crowd = "".join(P(cham(x - 4, 26 - 9 * k, 8, 7, 1.4), mix(RED, ink, .35)) for x in range(-84, 91, 14) for k in range(max(1, int((33 - wave(x)) / 9.6))))
+    out["rate_of_change"] = L((-94, 35), (94, 35), c=M, w=2) + crowd + L(*[(x, wave(x)) for x in range(-90, 91, 4)], w=3) + arrow(-34, 24, 30, -32, HOT, 3.4) + dot(-6, wave(-6), 4.4, BONE)
+    out["integral"] = ("".join(rect(-94 + i * 13, round(32 - h, 1), 11, round(h, 1), C if i < 6 else M) for i, h in enumerate((8, 15, 25, 36, 45, 50, 46, 36))) + L((-98, 34), (14, 34), c=M, w=2)
+                       + arrow(16, 4, 40, 4, w=3) + ring(76, 2, 34, fill=mix(C, ink, .8)) + ring(76, 2, 22, c=M, w=2) + foe(76, 2, .9) + foe(60, -10, .6) + foe(90, 17, .6))
+    shots = ((-34, .8, .62), (28, .86, .42), (-15, .92, .22), (0, 1, 0))       # how far off, how far it gets, how faint
+    out["taylor_series"] = me(-88, 0, 1.4) + foe(84, 0, 1.6) + "".join(arrow(-66, 0, -66 + 130 * reach, dy, mix(C, ink, faint), 3 + (faint == 0)) for dy, reach, faint in shots)
+    out["limit"] = (L((40, -36), (40, 36), c=HOT, w=2.4, x='stroke-dasharray="5 4"') + me(70, 0, 1.6)
+                    + "".join(foe(x, 0, .95, dim=i < 3) for i, x in enumerate((-90, -34, -4, 18))) + "".join(L((a, 20), (a, 26), (b, 26), (b, 20), c=C, w=1.8) for a, b in ((-90, -36), (-32, -5), (-2, 16))))
     # --- data science
     def grid(x, holes, c): return "".join(rect(x + i % 4 * 15, -28 + i // 4 * 15, 12, 12, "none" if i in holes else c, f'stroke="{M}" stroke-width="1.4"' if i in holes else "") for i in range(16))
     out["data_cleaning"] = grid(-88, (2, 5, 11, 12), M) + arrow(-18, 0, 16, 0) + grid(30, (), C)

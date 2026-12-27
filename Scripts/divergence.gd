@@ -4,11 +4,11 @@ extends "res://Scripts/enemy.gd"
 # every one that's missed comes back as two. So missing more than half makes the next batch
 # bigger, and the series diverges. Catching more than half makes it shrink. Once a whole
 # batch is caught it converges, and for a while the boss can't move or protect itself.
-# (Placeholder look.)
 
 signal acted(what: String)  # terms, catch, add, converge or diverge
 
-const Look := preload("res://Scripts/look.gd")
+const APART := preload("res://Assets/art/divergence.svg")
+const CONVERGED := preload("res://Assets/art/divergence_converged.svg")
 const EnemyShot := preload("res://Scripts/enemy_shot.gd")
 const SeriesTerm := preload("res://Scripts/series_term.gd")
 
@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 		_time -= delta
 		if _time <= 0.0:
 			_send_terms()
-	queue_redraw()
+	$Sprite2D.texture = CONVERGED if converged_left > 0.0 else APART
 
 func _wanted_velocity(direction: Vector2) -> Vector2:
 	return Vector2.ZERO if converged_left > 0.0 else super(direction)
@@ -119,12 +119,3 @@ func status_text() -> String:
 	if not _out:
 		return "%d terms are coming. Run over them!" % sent
 	return "%d of %d terms left. Each one you miss comes back as two!" % [left, sent]
-
-# Rings that pile up with the terms, and fall together when it converges. (Drawn at its own scale.)
-func _draw() -> void:
-	var open := converged_left > 0.0
-	draw_circle(Vector2.ZERO, 16.0, Look.INK)
-	draw_circle(Vector2.ZERO, 6.0, Look.MINT if open else Look.HOT)
-	for i in 4 if not open else 1:
-		var lit := not open and i < ceili(divergence() * 4.0)
-		draw_arc(Vector2.ZERO, 8.0 + i * 2.6, 0.4 * i, 0.4 * i + PI * 1.6, 28, Look.THREAT if lit else Look.DIM, 1.6)

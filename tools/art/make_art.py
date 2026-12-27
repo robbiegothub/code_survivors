@@ -310,6 +310,52 @@ def broken_singular_matrix():
     s += matrix_core(True) + bracket() + g(bracket((STEEL_L, STEEL, STEEL_D)), "translate(24,8) rotate(17) scale(-1,1)")
     return s + line([(-10, -30), (-3, -18), (-9, -4), (3, 8), (-2, 32)], KEY, 2.4)
 
+# --- stage 4: Calculus -----------------------------------------------------------
+def derivative():
+    """Derivative's body: a block that rides on a rail. The game draws the rail, tilted to where it's heading."""
+    return hover(12, 19) + box(-11, -13, 22, 9, 16, 3) + slit(-6, 1.8, 12, 2.8) + P([(-4, -11), (4, -11), (0, -6.4)], RED_D)
+
+def asymptote():
+    """Asymptote's body: a low, wide base with a turret for the barrel. The only ordinary enemy that shoots."""
+    s = hover(21, 20) + box(-21, -4, 42, 7, 12, 4) + slit(-9, 7, 18, 2.8)
+    return s + box(-11, -15, 22, 12, 8, 4, foot=1.6) + P(cham(-7, -12.6, 14, 8.4, 3), RED_DD)
+
+def asymptote_barrel():
+    """Points right. It ends in the same diamond that its shots are."""
+    b = [(-3, -4), (17, -4), (17, -6.4), (22, -6.4), (22, 6.4), (17, 6.4), (17, 4), (-3, 4)]
+    d = [(22, -5.4), (27.4, 0), (22, 5.4), (16.6, 0)]
+    return outline([b]) + P(b, RED) + P([(-3, -4), (17, -4), (17, -6.4), (22, -6.4), (22, -1), (-3, -1)], RED_L) + outline([d], 1.2) + P(d, HOT)
+
+def plate(length, thick, tones=(RED_L, RED)):
+    """A bar standing on its end, for one side of the boss. Its outer face is to the right."""
+    k = cham(-thick / 2, -length / 2, thick, length, thick * .45)
+    return outline([k], 1.7) + P(k, tones[1]) + P([(thick * .05, -length / 2), k[1], k[2], k[3], k[4], (thick * .05, length / 2)], tones[0])
+
+def divergence(state="out"):
+    """The boss. Plates drift away from its sides, and each is bigger and further out than the last, like a sum that
+    never settles. Converged: they have closed up around it, and its core shows."""
+    s = P(cham(-32, -14, 64, 56, 10), "#03070a", 'fill-opacity=".45"')
+    out = state == "out"
+    for a in (0, 90, 180, 270):
+        for r, length, thick in (((35, 26, 5), (48, 40, 7.5), (65.5, 58, 10.5)) if out else ((32, 34, 5), (38, 40, 5), (44, 46, 5)) if state == "in" else ()):
+            s += g(plate(length, thick, (RED_L, RED) if out else (RED, RED_D)), f"rotate({a}) translate({r},0)")
+    s += box(-27, -28, 54, 19, 37, 9, foot=6.4)
+    for x, w in ((-19, 6), (-10.5, 10), (2, 16)):                              # three terms, and growing
+        s += P(cham(x, -22, w, 7.4, 1.8), RED_DD)
+    if state == "in":
+        return s + P(cham(-22, -5, 44, 27, 6), KEY) + P(cham(-18.6, -1.6, 37.2, 20.2, 5), MINT_D) + P(cham(-11.6, 2.4, 23.2, 12.2, 4), MINT_L)
+    broken = state == "broken"
+    s += P(cham(-20.6, -2.4, 41.2, 11.4, 3.2), RED_DD) + P(cham(-16.6, 1, 33.2, 4.6, 1.5), "#5a3550" if broken else HOT)
+    for x in (-12, -3, 6):
+        s += P(cham(x, 14, 6.4, 3.2, 1), RED_DD)
+    return s
+
+def broken_divergence():
+    """After a win: its plates lie where they fell, the biggest furthest away."""
+    s = "".join(g(plate(length, thick, (STEEL_L, STEEL)), f"translate({x},{y}) rotate({a})") for x, y, a, length, thick in
+                ((-74, 20, 14, 58, 10.5), (-34, 68, 82, 40, 7.5), (14, 62, 100, 26, 5), (62, -46, 62, 40, 7.5), (-54, -48, -40, 26, 5)))
+    return s + divergence("broken") + line([(-20, -24), (-9, -11), (-16, 2), (-5, 13), (-10, 27)], KEY, 2.4)
+
 # --- the boss -----------------------------------------------------------------
 def boss_head(broken=False):
     """Infinite Loop's machine. The belt that runs round it is made of the plates below."""
@@ -473,6 +519,8 @@ for name, state in (("worst_case", "shut"), ("worst_case_open", "open")):
 save("worst_case_bar", 20, 96, bar()); save("infinite_loop_broken", 220, 220, broken_loop()); save("worst_case_broken", 220, 180, broken_worst_case())
 save("scalar", 48, 48, scalar()); save("eigenvector", 48, 40, eigenvector()); save("rotation_matrix", 48, 48, rotation_corner())
 save("singular_matrix", 112, 116, singular_matrix()); save("singular_matrix_broken", 220, 200, g(broken_singular_matrix(), "translate(2,-12) scale(1.08)"))
+save("derivative", 48, 48, derivative()); save("asymptote", 56, 48, asymptote()); save("asymptote_barrel", 60, 20, asymptote_barrel())
+save("divergence", 192, 192, g(divergence(), "scale(1.2)")); save("divergence_converged", 192, 192, g(divergence("in"), "scale(1.2)")); save("divergence_broken", 220, 180, broken_divergence())
 save("belt_plate", 40, 40, belt_plate("#c43e60", None)); save("belt_plate_lit", 40, 40, belt_plate("#f0607a", HOT)); save("belt_plate_broken", 40, 40, belt_plate(STEEL_D, None))
 save("shot", 32, 16, shot()); save("enemy_shot", 24, 24, enemy_shot()); save("helper_bot", 36, 36, helper()); save("breakpoint", 36, 36, mine())
 board(False); board(True)

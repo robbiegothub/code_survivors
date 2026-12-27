@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
 [ext_resource type="Script" path="res://Scripts/derivative.gd" id="2"]
+[ext_resource type="Texture2D" path="res://Assets/art/derivative.svg" id="art"]
 
 [node name="Derivative" instance=ExtResource("1")]
 script = ExtResource("2")
@@ -11,4 +12,5 @@ contact_damage = 13
 xp_value = 7
 
 [node name="Sprite2D" parent="." index="0"]
-visible = false
+texture = ExtResource("art")
+glitches = Array[Texture2D]([])
