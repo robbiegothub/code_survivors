@@ -19,6 +19,7 @@ var kinds: Array = []          # what joins the basic enemy; see stages.gd
 var pacing := {}               # see stages.gd
 var _kinds_seen := {}
 var crowd: float = 1.0         # share of the usual number of enemies to send
+var sent := 0                  # how many have come since the stage began
 var _due: float = 1.0          # enemies owed; one is sent for each whole number
 var _player: Node2D
 var _enemies_container: Node2D
@@ -33,6 +34,7 @@ func begin(stage: Dictionary) -> void:
 	pacing = stage["pacing"]
 	stage_time = 0.0
 	crowd = 1.0
+	sent = 0
 	_due = 1.0
 	_kinds_seen.clear()
 	set_process(true)
@@ -54,7 +56,19 @@ func progress() -> float:
 	return clampf(stage_time / PACING_SECONDS, 0.0, 1.0)
 
 func spawns_per_second() -> float:
-	return _paced("spawns") * crowd
+	return (_paced("spawns") if boss_time() else rate_at(stage_time)) * crowd
+
+# Fewer enemies come while there's a boss, and no more waves.
+func boss_time() -> bool:
+	return crowd < 1.0
+
+# How many enemies per second the stage sends at this moment. In waves, if it has a curve:
+# they start low, and even out to the same number as without one.
+func rate_at(seconds: float) -> float:
+	var rate := lerpf(pacing["spawns"][0], pacing["spawns"][1], clampf(seconds / PACING_SECONDS, 0.0, 1.0))
+	if pacing.has("curve"):
+		rate *= 1.0 - pacing["curve"]["swing"] * cos(TAU * seconds / pacing["curve"]["seconds"])
+	return rate
 
 func _paced(what: String) -> float:
 	return lerpf(pacing[what][0], pacing[what][1], progress())
@@ -90,6 +104,7 @@ func add_enemy(scene: PackedScene, at: Vector2) -> void:
 	enemy.max_health = int(enemy.max_health * _paced("health"))
 	enemy.speed *= _paced("speed")
 	_enemies_container.add_child(enemy)
+	sent += 1
 
 # The player can outrun enemies. Ones left far behind would fill up max_alive for nothing.
 func _bring_back_stragglers() -> void:
