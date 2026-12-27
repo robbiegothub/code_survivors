@@ -64,6 +64,8 @@ func _run() -> void:
 		_test_lasting_actions,
 		_test_character_upgrades,
 		_test_enemies_dont_latch,
+		_test_movement,
+		_test_camera,
 		_test_pacing,
 		_test_stage,
 		_test_new_enemies,
@@ -697,6 +699,37 @@ func _test_enemies_dont_latch() -> void:
 		_check(what + "the enemy isn't carried along",
 			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
 
+func _test_movement() -> void:
+	await _fresh_run()
+	Input.action_press("move_right")
+	await _physics(3)
+	var starting: float = player.velocity.length()
+	await _physics(5)
+	_check("the player gets going softly, up to the same speed as ever", [starting > 0.0 and starting < player.speed, player.velocity], [true, Vector2(player.speed, 0)])
+	Input.action_release("move_right")
+	await _physics(8)
+	_check("and comes to a stop", player.velocity, Vector2.ZERO)
+
+func _test_camera() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var camera: Camera2D = player.get_node("Camera2D")
+		Input.action_press("move_right")
+		await _physics(60)
+		_check("reduced motion %s: the camera trails behind: %s" % [reduced, not reduced], [camera.offset.x < -20.0, camera.offset.length() <= camera.MAX_TRAIL], [not reduced, true])
+		var middle := get_viewport().get_visible_rect().size / 2.0
+		_check("and that's how far off the middle the player is", (player.get_global_transform_with_canvas().origin - middle + camera.offset).length() < 6.0, true)
+		Input.action_release("move_right")
+		await _physics(60)
+		_check("and it settles on the player", camera.offset.length() < 0.5, true)
+		player.take_damage(5)
+		await _physics(2)
+		_check("reduced motion %s: getting hurt shakes it: %s" % [reduced, not reduced], camera.offset.length() > 0.3, not reduced)
+		await _physics(15)
+		_check("but only for a moment", camera.offset.length() < 0.5, true)
+	Settings.reset()
+
 # Difficulty follows the stage clock, so it's the same however strong the player arrives.
 func _test_pacing() -> void:
 	await _fresh_run()
@@ -1072,6 +1105,8 @@ func _use_options_file(path: String, text: String) -> void:
 	Settings.use_file(path)
 
 func _test_options_menu() -> void:
+	if FileAccess.file_exists(Settings._path):  # left by an earlier test
+		DirAccess.remove_absolute(Settings._path)
 	SceneManager.go_to_menu()
 	for i in 3:
 		await get_tree().process_frame

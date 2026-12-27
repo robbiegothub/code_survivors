@@ -39,6 +39,8 @@ var _shield_wait := 0.0          # seconds until another shield can be raised
 var facing := Vector2.RIGHT      # the direction last moved in
 var _speed_multiplier := 1.0
 var _speed_time := 0.0
+const GET_GOING := 0.09          # seconds to reach full speed, and to stop
+var _walking := Vector2.ZERO     # catches up with the keys; not slowed by what it bumps into
 
 var damage_done := 0             # to enemies, this run
 var _limit_left := 0.0           # seconds that enemies near the player are slowed down
@@ -84,7 +86,8 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if input_vector != Vector2.ZERO:
 		facing = input_vector
-	velocity = input_vector * current_speed()
+	_walking = _walking.move_toward(input_vector * current_speed(), current_speed() / GET_GOING * delta)
+	velocity = _walking
 	move_and_slide()
 
 	_process_regen(delta)
