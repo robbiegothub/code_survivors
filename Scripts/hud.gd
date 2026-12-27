@@ -1,6 +1,7 @@
 extends Control
 
 const Look := preload("res://Scripts/look.gd")
+const CurveGraph := preload("res://Scripts/curve_graph.gd")
 const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the sprite
 
 @onready var bars: Control = $BarsContainer
@@ -15,8 +16,10 @@ const BARS_GAP := 36.0  # from the player's centre down to the bars; clears the 
 
 const BANNER_SECONDS := 4.0
 
-# Text under the timer, which moves down to make room when text is larger.
-@onready var _tops := { goal: goal.offset_top, boss_bar: boss_bar.offset_top, banner: banner.offset_top }
+@onready var curve: Control = _add_curve()
+
+# What's under the timer, which moves down to make room when text is larger.
+@onready var _tops := { curve: curve.offset_top, goal: goal.offset_top, boss_bar: boss_bar.offset_top, banner: banner.offset_top }
 
 var _player: Node2D
 var _boss: Node2D
@@ -44,9 +47,20 @@ func _ready() -> void:
 	player.kills_changed.connect(_on_kills_changed)
 
 
+func _add_curve() -> Control:
+	var made := CurveGraph.new()
+	add_child(made)
+	move_child(made, 0)  # messages go over it
+	made.set_anchors_preset(PRESET_CENTER_TOP)
+	made.offset_left = -CurveGraph.SIZE.x / 2.0
+	made.offset_top = 77.0
+	made.offset_right = CurveGraph.SIZE.x / 2.0
+	return made
+
 func _make_room_for_text() -> void:
 	for control in _tops:
 		control.offset_top = _tops[control] * Settings.text_scale()
+	curve.offset_bottom = curve.offset_top + CurveGraph.SIZE.y
 
 # Hang the bars under wherever the player is drawn, whatever the window size or camera.
 func _process(delta: float) -> void:

@@ -6,7 +6,7 @@ It's made for people who have never written code. The blocks and upgrades you co
 
 ![The player surrounded by enemies while the weapon fires](docs/screenshots/battle.png)
 
-The game is in development. Three stages are playable.
+The game is in development. Four stages are playable.
 
 ## How to play
 
@@ -53,6 +53,8 @@ Beat the boss and you can carry your run on into the next stage, Algorithms, whi
 
 The third stage, Linear Algebra, asks you to solve three puzzles on the map: run over pads to add up steps of two arrows until they reach a target. Its boss, the **Singular Matrix**, takes the most damage when its two arrows are at right angles, and none when they line up.
 
+In the fourth stage, Calculus, you hold out for five minutes while enemies come in waves. A small graph shows the curve they follow, and its slope tells you whether more are on the way. Its boss, **Divergence**, sends out glowing terms for you to run over. Every one you miss comes back as two, and once you catch a whole batch it *converges* and stops protecting itself.
+
 Each run starts from scratch, but the stages you've unlocked are saved. If you start at a later stage, you pick a *pretrained model*: a ready-made program that makes up for the levels you skipped.
 
 ## What it teaches
@@ -72,15 +74,15 @@ Every block and upgrade comes with one plain sentence about the real idea. You s
 
 **Built**
 
-- Three stages, Coding, Algorithms and Linear Algebra, each with its own enemies and boss
+- Four stages, Coding, Algorithms, Linear Algebra and Calculus, each with its own enemies and boss
 - Carrying your run on from one stage to the next, and pretrained models for starting later
-- 67 blocks (31 of them actions) and 10 character upgrades
+- 71 blocks (34 of them actions) and 10 character upgrades
 - The weapon editor, with warnings about mistakes
 - Stage selection with saved unlocks
 
 **Planned, not playable yet**
 
-- Five more stages: Calculus, Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
+- Four more stages: Probability & Statistics, Data Science, Machine Learning and Deep Learning. They appear on the stage selection screen, but can't be started.
 
 ## Run it from source
 
@@ -128,6 +130,7 @@ GitHub also runs the tests on every pull request.
 | `Scripts/upgrades.gd` | Character upgrades |
 | `Scripts/stages.gd` | Stages, their enemies and bosses |
 | `Scripts/vector_puzzle.gd` | The puzzle in the Linear Algebra stage |
+| `Scripts/curve_graph.gd` | The graph in the Calculus stage |
 | `Scripts/pretrained.gd` | Ready-made programs for starting at a later stage |
 | `Scripts/block_editor.gd` | The weapon editor |
 | `Scripts/blocks/` | The weapon program, and the interpreter that runs it |

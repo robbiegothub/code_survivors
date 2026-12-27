@@ -6,6 +6,7 @@ extends Node
 signal boss_warning
 signal boss_arrived(boss: Node2D)
 signal cleared
+signal said(title: String, hint: String)
 
 const Stages := preload("res://Scripts/stages.gd")
 const WARNING_SECONDS := 4.0
@@ -19,6 +20,7 @@ var state := State.GOAL
 var _warning_left := 0.0
 var _kills_at_start := 0
 var _level_at_start := 1
+var _notes_said := 0
 
 @onready var _player: Node2D = get_tree().get_first_node_in_group("player")
 @onready var _spawner: Node = get_parent().get_node("Spawner")
@@ -35,12 +37,14 @@ func begin(index: int) -> void:
 	BlockCatalog.stage = index
 	_kills_at_start = _player.kill_count
 	_level_at_start = _player.current_level
+	_notes_said = 0
 	_spawner.begin(data)
 	_puzzle.begin(data.get("puzzle", []))
 
 func _process(delta: float) -> void:
 	match state:
 		State.GOAL:
+			_say_notes()
 			if goal_value() >= data["amount"]:
 				state = State.WARNING
 				_warning_left = WARNING_SECONDS
@@ -49,6 +53,14 @@ func _process(delta: float) -> void:
 			_warning_left -= delta
 			if _warning_left <= 0.0:
 				_send_boss()
+
+# What the stage explains along the way; see stages.gd.
+func _say_notes() -> void:
+	var notes: Array = data.get("notes", [])
+	if _notes_said < notes.size() and _spawner.stage_time >= notes[_notes_said]["from"]:
+		var note: Dictionary = notes[_notes_said]
+		_notes_said += 1
+		said.emit(note["title"].format({ "sent": _spawner.sent }), note["hint"])
 
 func goal_value() -> float:
 	match data["goal"]:

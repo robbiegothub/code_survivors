@@ -7,6 +7,7 @@ const TOPICS := {
 	&"coding": { "label": "Coding", "color": Color(0.45, 0.75, 1.0) },
 	&"algorithms": { "label": "Algorithms", "color": Color(1.0, 0.6, 0.35) },
 	&"linear_algebra": { "label": "Linear Algebra", "color": Color(0.89, 0.82, 0.63) },
+	&"calculus": { "label": "Calculus", "color": Color(0.75, 0.9, 0.42) },
 	&"data": { "label": "Data Science", "color": Color(0.45, 0.9, 0.6) },
 	&"statistics": { "label": "Statistics", "color": Color(1.0, 0.8, 0.35) },
 	&"ml": { "label": "Machine Learning", "color": Color(0.85, 0.6, 1.0) },
@@ -62,6 +63,11 @@ const LESSONS := {
 	&"transform": [&"linear_algebra", "One matrix can move every point at once. That's how games turn 3D worlds."],
 	&"scale": [&"linear_algebra", "Doubling a vector makes it twice as long. It still points the same way."],
 	&"dot_product": [&"linear_algebra", "The dot product measures how much two vectors point the same way."],
+	# Calculus
+	&"integral": [&"calculus", "An integral adds up many tiny amounts to find the total."],
+	&"taylor_series": [&"calculus", "A Taylor series adds simple terms, and each one brings it closer to the real curve."],
+	&"limit": [&"calculus", "A limit is the value you get closer and closer to, even if you never reach it."],
+	&"rate_of_change": [&"calculus", "A derivative says how fast something is changing right now, like a car's speed."],
 	# Data science
 	&"data_cleaning": [&"data", "Fixing gaps and mistakes in data is often the biggest part of the job."],
 	&"pipeline": [&"data", "A pipeline passes data from one step straight to the next."],

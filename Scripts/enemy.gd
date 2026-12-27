@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	
 	# Move toward the player
 	var direction := (_player.global_position - global_position).normalized()
-	velocity = _push if _sleep_time > 0.0 else _wanted_velocity(direction) + _push
+	velocity = _push if _sleep_time > 0.0 else _wanted_velocity(direction) * _slowdown() + _push
 	move_and_slide()
 	_process_effects(delta)
 	if _dead or _sleep_time > 0.0:
@@ -60,6 +60,9 @@ func _physics_process(delta: float) -> void:
 func _wanted_velocity(direction: Vector2) -> Vector2:
 	return direction * speed
 
+func _slowdown() -> float:
+	return 1.0 if is_boss else _player.slowdown(global_position.distance_to(_player.global_position))
+
 # Shown under a boss's health bar.
 func status_text() -> String:
 	return ""
@@ -71,6 +74,8 @@ func blocks_shot(_direction: Vector2) -> bool:
 func take_damage(amount: int) -> void:
 	if _dead:
 		return
+	if _player != null:
+		_player.damage_done += clampi(amount, 0, current_health)
 	current_health -= amount
 	if current_health <= 0:
 		die()

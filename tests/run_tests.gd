@@ -78,6 +78,10 @@ func _run() -> void:
 		_test_algorithm_blocks,
 		_test_linear_blocks,
 		_test_pretrained_models,
+		_test_curve,
+		_test_calculus_enemies,
+		_test_divergence,
+		_test_calculus_blocks,
 		_test_timer,
 		_test_overlays,
 		_test_duplicate_event_warning,
@@ -1310,7 +1314,7 @@ func _test_larger_text() -> void:
 		_check("%d%%: text added later is larger too" % text_size, late.get_theme_font_size("font_size"), text_size / 5)
 		await _check_cards_fit("%d%%" % text_size)
 		var pretrained: Script = load("res://Scripts/pretrained.gd")
-		for stage in [1, 2]:
+		for stage in [1, 2, 3]:
 			level_up.show_choices(pretrained.cards(stage), pretrained.heading(stage))
 			await _resize(WINDOW_SIZES[0])
 			_check("%d%%: the models for stage %d are on screen" % [text_size, stage + 1], _on_screen(level_up.get_node("Panel/Content")), true)
@@ -1621,9 +1625,9 @@ func _test_stage_select() -> void:
 		get_tree().current_scene.cards[i % 2].grab_focus()
 		await get_tree().process_frame
 	_check("moving between stages leaves nothing behind", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) <= orphans, true)
-	Progress.unlocked = 4
+	Progress.unlocked = 5
 	await _open_stages()
-	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[3].disabled, true)
+	_check("an unlocked stage that isn't built can't be started", get_tree().current_scene.cards[4].disabled, true)
 	for broken in ["not a save file [", "[stages]\nunlocked=\"lots\"", "[stages]\nunlocked=99"]:
 		var file := FileAccess.open(other, FileAccess.WRITE)
 		file.store_string(broken)
@@ -2229,8 +2233,207 @@ func _test_singular_matrix() -> void:
 	boss.take_damage(LETHAL * 10)
 	_check("Singular Matrix: beating it clears the stage", main.stage.state, main.stage.State.CLEARED)
 	await get_tree().create_timer(1.8).timeout
+	_check("and offers the next one", _end_text().contains("Continue to Calculus"), true)
+	SceneManager.stage_index = 0
+
+func _calculus_run() -> void:
+	SceneManager.stage_index = 3
+	await _fresh_run()
+	level_up.hide()
+	get_tree().paused = false
+
+func _test_curve() -> void:
+	await _calculus_run()
+	var spawner := main.get_node("Spawner")
+	var seconds: float = spawner.pacing["curve"]["seconds"]
+	_check("a wave starts low, peaks halfway and comes back down",
+		[spawner.rate_at(seconds / 2.0) > spawner.rate_at(0.0) * 3.0, spawner.rate_at(seconds) < spawner.rate_at(seconds / 2.0)], [true, true])
+	var with_waves := 0.0
+	var without := 0.0
+	for i in 300:
+		with_waves += spawner.rate_at(i)
+		without += lerpf(spawner.pacing["spawns"][0], spawner.pacing["spawns"][1], i / 600.0)
+	_check("waves don't change how many come in all", absf(with_waves / without - 1.0) < 0.05, true)
+	spawner.stage_time = 4.0
+	for i in 3:
+		await get_tree().process_frame
+	_check("the first wave is announced", main.hud.banner.get_node("Title").text, "Enemies follow the curve")
+
+	var curve: Control = main.hud.curve
+	_check("the curve is on screen", [curve.visible, _on_screen(curve)], [true, true])
+	for moment in [[0.25, "more coming"], [0.5, "steady"], [0.75, "calming down"]]:
+		spawner.stage_time = seconds * (2.0 + moment[0])
+		await get_tree().process_frame
+		_check("the slope says what's next: " + moment[1], main.hud.goal.text.ends_with(", " + moment[1]), true)
+	_check("it's clear of the goal and the messages", [curve.get_global_rect().intersects(main.hud.goal.get_global_rect()),
+		curve.get_global_rect().intersects(main.hud.banner.get_global_rect())], [false, false])
+
+	spawner.stage_time = 60.0  # past the second message
+	for i in 2:
+		await get_tree().process_frame
+	spawner.sent = 0
+	for i in 7:
+		spawner.add_enemy(ENEMY, Vector2(400, i * 50))
+	spawner.stage_time = 150.0
+	for i in 3:
+		await get_tree().process_frame
+	_check("the area is the number that came", main.hud.banner.get_node("Title").text, "7 enemies so far")
+	spawner.stage_time = 300.0
+	for i in 2:
+		await get_tree().process_frame
+	_check("the boss comes after five minutes", main.stage.state, main.stage.State.WARNING)
+	await get_tree().process_frame
+	_check("the curve makes room for it", curve.visible, false)
+	SceneManager.stage_index = 0
+	await _fresh_run()
+	_check("other stages have no curve", main.hud.curve.visible, false)
+
+func _test_calculus_enemies() -> void:
+	await _fresh_run()
+	var hunter := _add_enemy_scene("res://Scenes/derivative.tscn", Vector2(400, 0))
+	hunter.set_physics_process(false)
+	hunter._aim()
+	_check("Derivative goes straight for a player who stands still", hunter.spot, player.global_position)
+	player.velocity = Vector2(0, 300)
+	hunter._aim()
+	_check("and ahead of one who's moving", hunter.spot.y > player.global_position.y + 200.0, true)
+	player.velocity = Vector2.ZERO
+	hunter.free()
+
+	var sum := _add_enemy_scene("res://Scenes/riemann_sum.tscn", Vector2(500, 0))
+	sum.speed = 0.0
+	var first: Array = [sum.max_health, sum.scale.x, sum.xp_value]
+	await _physics(int(sum.GROW_SECONDS * 60) * 2 + 10)
+	_check("Riemann Sum adds a bar at a time", sum.bars, 3)
+	_check("and gets tougher, bigger and worth more", [sum.max_health > first[0], sum.current_health, sum.scale.x > first[1], sum.xp_value > first[2]],
+		[true, sum.max_health, true, true])
+	for i in 20:
+		if sum.bars < sum.MAX_BARS:
+			sum._grow()
+	sum._grow_in = 0.01
+	await _physics(3)
+	_check("up to a point", sum.bars, sum.MAX_BARS)
+	sum.free()
+
+	var ring := _add_enemy_scene("res://Scenes/asymptote.tscn", Vector2(420, 0))
+	ring._shoot_in = 100.0
+	var gaps: Array = []
+	for i in 3:
+		await _physics(60)
+		gaps.append(ring.global_position.distance_to(player.global_position) - ring.RING)
+	_check("Asymptote gets closer, by less each time", [gaps[0] > gaps[1], gaps[1] > gaps[2], gaps[0] - gaps[1] > gaps[1] - gaps[2]], [true, true, true])
+	_check("and never crosses its ring", gaps[2] > 0.0, true)
+	ring._shoot_in = 0.01
+	await _physics(3)
+	_check("it shoots instead", get_tree().get_nodes_in_group("enemy_shots").size(), 1)
+
+func _test_divergence() -> void:
+	await _calculus_run()
+	main.stage._send_boss()
+	var boss: Node2D = enemies.get_children().back()
+	boss.global_position = player.global_position + Vector2(400, 0)
+	boss.speed = 0.0
+	var acts: Array = []
+	boss.acted.connect(func(what: String) -> void: acts.append(what))
+	var terms := func() -> Array: return get_tree().get_nodes_in_group("series_terms").filter(func(t: Node) -> bool: return not t.is_queued_for_deletion())
+	await _physics(int(boss.PAUSE_SECONDS * 60) + 5)
+	_check("Divergence sends out its first terms", [terms.call().size(), boss.left], [boss.FIRST_TERMS, boss.FIRST_TERMS])
+	var full: int = boss.current_health
+	boss.take_damage(1000)
+	_check("Divergence blocks part of the damage", full - boss.current_health, roundi(1000 * (1.0 - boss.blocked())))
+
+	# Miss just one: it comes back as two.
+	for term in terms.call().slice(1):
+		term.set_physics_process(false)
+		term.caught.emit()
+		term.queue_free()
+	boss._time = 0.01
+	await _physics(3)
+	_check("a missed term comes back as two", boss.sent, 2)
+	_check("and fires at the player", get_tree().get_nodes_in_group("enemy_shots").size(), 1)
+	# Miss them all, over and over.
+	for i in 5:
+		boss._send_terms()
+		boss._add_up()
+		await get_tree().physics_frame
+	_check("missing them all makes it grow, up to a point", [boss.sent, boss.divergence()], [boss.MAX_TERMS, 1.0])
+
+	# Really run over them.
+	for shot in get_tree().get_nodes_in_group("enemy_shots"):
+		shot.free()
+	boss.sent = 2
+	boss._time = 0.01
+	await _physics(3)
+	acts.clear()
+	await _physics(60)  # until they're clear of the boss, which would push the player away
+	for term in terms.call():
+		player.global_position = term.global_position
+		await _physics(2)
+	_check("running over every term makes it converge", [acts, boss.converged_left > 0.0], [["catch", "catch", "converge"], true])
+	full = boss.current_health
+	boss.take_damage(1000)
+	_check("then everything gets through", [full - boss.current_health, boss.divergence()], [1000, 0.0])
+	boss.converged_left = 0.01
+	await _physics(3)
+	_check("until it diverges again", [boss.converged_left <= 0.0, boss.sent, acts.back()], [true, boss.FIRST_TERMS, "diverge"])
+
+	boss._send_terms()
+	boss.take_damage(LETHAL * 10)
+	await get_tree().process_frame
+	_check("beating it clears the stage and its terms", [main.stage.state, terms.call().size()], [main.stage.State.CLEARED, 0])
+	await get_tree().create_timer(1.8).timeout
 	_check("the last built stage doesn't offer to continue", _end_text().contains("Continue"), false)
 	SceneManager.stage_index = 0
+
+func _test_calculus_blocks() -> void:
+	await _action_scene(&"integral", [Vector2(100, 0), Vector2(500, 0)], [1000, 1000])
+	_check("Integral has nothing to add up at first", _count_hurt(), 0)
+	enemies.get_child(1).take_damage(200)
+	weapon.op_integral()
+	_check("then releases a tenth of the damage done, nearby", enemies.get_children().map(func(e: Node) -> int: return e.current_health), [980, 800])
+	weapon.op_integral()
+	_check("and starts over, without counting itself", enemies.get_child(0).current_health, 980)
+	enemies.get_child(1).current_health = 100000
+	enemies.get_child(1).take_damage(50000)
+	weapon.op_integral()
+	_check("it has a limit", 980 - enemies.get_child(0).current_health, int(weapon.projectile_damage * weapon.INTEGRAL_MOST))
+
+	await _action_scene(&"taylor_series", [Vector2(300, 0)])
+	var shots := projectiles.get_children().filter(func(c: Node) -> bool: return c is Area2D)
+	var errors := shots.map(func(shot: Node) -> float: return absf(shot.direction.angle()))
+	var damages := shots.map(func(shot: Node) -> int: return shot.damage)
+	var sorted_errors := errors.duplicate()
+	sorted_errors.sort()
+	sorted_errors.reverse()
+	_check("Taylor Series aims better with every shot", [errors.size(), errors == sorted_errors, errors.back() < 0.001], [5, true, true])
+	_check("and hits harder", damages.back() > damages.front(), true)
+
+	await _fresh_run()
+	var near := _spawn(Vector2(120, 0))
+	var far := _spawn(Vector2(500, 0))
+	player.approach_limit(2.0)
+	_check("Limit slows down enemies that are close, the closer the more", [player.slowdown(0.0) < player.slowdown(100.0), player.slowdown(100.0) < 1.0, player.slowdown(500.0)], [true, true, 1.0])
+	await _physics(3)
+	_check("and they really are slower", near.velocity.length() < far.velocity.length() * 0.8, true)
+	near.is_boss = true
+	_check("but not a boss", near._slowdown(), 1.0)
+	player._limit_left = 0.0
+	_check("it wears off", player.slowdown(0.0), 1.0)
+
+	await _fresh_run()
+	weapon._crowd_log.clear()
+	_check("Rate of Change is 0 with nothing going on", weapon.op_rate_of_change(), 0)
+	for i in 8:
+		weapon._log_crowd(weapon.CROWD_LOG_SECONDS)
+	for i in 4:
+		_spawn(Vector2(300, i * 60))
+	_check("it's above 0 as a crowd grows", weapon.op_rate_of_change(), 4)
+	for i in 8:
+		weapon._log_crowd(weapon.CROWD_LOG_SECONDS)
+	_check("and 0 again once it stops", weapon.op_rate_of_change(), 0)
+	for enemy in enemies.get_children():
+		enemy.free()
+	_check("and below 0 as it shrinks", weapon.op_rate_of_change(), -4)
 
 func _test_algorithm_blocks() -> void:
 	# The strongest is hit hardest, so check the order through the damage.

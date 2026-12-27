@@ -38,6 +38,7 @@ func _ready() -> void:
 	stage.cleared.connect(_end_run.bind(true, player))
 	$Spawner.new_kind_arrived.connect(func(kind: Dictionary) -> void:
 		hud.show_banner("New: %s" % kind["name"], kind["hint"]))
+	stage.said.connect(hud.show_banner.bind(hud.Look.MINT))
 	$Puzzle.said.connect(hud.show_banner.bind(hud.Look.MINT))  # good news, so not in a threat's red
 	end_screen.continue_pressed.connect(_continue_run.bind(player))
 	stage.boss_warning.connect(func() -> void:
@@ -53,7 +54,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	run_time += delta
 	hud.show_time(run_time)
-	hud.show_goal(stage.goal_text() if stage.state == stage.State.GOAL else "")
+	var goal: String = stage.goal_text() if stage.state == stage.State.GOAL else ""
+	hud.curve.spawner = $Spawner if goal != "" and stage.data["pacing"].has("curve") else null
+	hud.show_goal("%s, %s" % [goal, hud.curve.slope_text()] if hud.curve.visible else goal)
 
 func _end_run(won: bool, player: Node) -> void:
 	if _ended:

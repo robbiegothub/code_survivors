@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/divergence.gd" id="2"]
+
+[node name="Divergence" instance=ExtResource("1")]
+script = ExtResource("2")
+speed = 50.0
+max_health = 100
+contact_damage = 18
+xp_value = 100
+
+[node name="Sprite2D" parent="." index="0"]
+visible = false
