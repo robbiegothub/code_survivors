@@ -61,9 +61,10 @@ function createFilter(resonance = 0) {
 function addNote(track, start, seconds, sampleAt) {
   const length = Math.round(seconds * RATE);
   const fadeOut = Math.min(length, 320);
+  let at = (start + track.length) % track.length;
   for (let i = 0; i < length; i++) {
-    const at = (((start + i) % track.length) + track.length) % track.length;
     track[at] += sampleAt(i / RATE, i) * Math.min(1, (length - i) / fadeOut);
+    at = at + 1 === track.length ? 0 : at + 1;
   }
 }
 
@@ -90,7 +91,7 @@ function synth(track, start, seconds, note, level, sound) {
     filter.run(sum / saws.length);
     let volume = smooth(time / attack) * (sustain + (1 - sustain) * Math.exp(-Math.max(time - attack, 0) / decay));
     if (time > seconds) volume *= Math.exp(-(time - seconds) / release);
-    const mixed = filter.low + sub * Math.sin(2 * Math.PI * hz * time);
+    const mixed = sub ? filter.low + sub * Math.sin(2 * Math.PI * hz * time) : filter.low;
     return level * volume * Math.tanh(drive * mixed) / drive;
   });
 }
@@ -336,6 +337,7 @@ const CHORDS = {
   Dm: "A3 D4 F4 A4",
   Bb: "A#3 D4 F4 G4",
   E7: "G#3 B3 D4 E4",
+  GoverA: "A3 D4 G4 B4",
   WideAm: "A3 E4 C5 G5",
   WideF: "A3 F4 C5 G5",
   WideC: "G3 E4 C5 G5",
@@ -714,6 +716,59 @@ const SINGULAR_SPACEBAR = drums(`
   ....x.......x... ....x.......x..o ....x.......x... ....x.......x.oo`.repeat(2));
 const SINGULAR_KEYS = drums("o.xoo.xoo.xoo.xo ".repeat(7) + "o.xoo.xoo.xo.... " + "o.xoo.xoo.xoo.xo ".repeat(7) + "o.xoo.xoo.......");
 
+// ---------------------------------------------------------------- Score: divergence
+
+// The fourth boss is a sum that won't settle until the player catches all of its terms. Only
+// the first layer ever plays A, the home note. The other two climb and circle without it, so
+// when they fade out the music comes home.
+const DIVERGENCE_CHORDS = "Am Am F F | Dm Dm Am Am | F F Am7 Am7 | Dm GoverA Am Am";
+
+// Converged: the bass never leaves A, and the hero's motif gets two extra notes, B and A,
+// that bring it to rest.
+const DIVERGENCE_BASS = melody(0.5, Array(8).fill("A1! - - A1? - - A1 - | A1! - - A1 - - A1? -").join("|"));
+const DIVERGENCE_MOTIF = melody(0.25, `
+  A4 - - E5! - - D5 - B4 - C5! - - - - - | - - - - B4 - - - A4! - - - - - - -
+  | . . . . . . . . C5 - - - D5 - - - | C5 - - - - - - - A4 - - - - - - -
+  | D5 - - A5! - - G5 - E5 - F5! - - - - - | - - - - D5 - - - - - - - - - - -
+  | C5 - - - - - B4 - - - A4! - - - - - | - - - - - - - - . . . . . . . .
+  | C5 - - - F5! - - - - - D5 - C5 - - - | D5 - - - C5 - - - A4! - - - - - - -
+  | E5! - - - - - G5 - - - E5 - - - - - | D5 - - - C5 - - - A4! - - - - - - -
+  | D5 - - - F5! - - - - - G5 - D5 - - - | B4 - - - D5 - - - B4 - - - - - - -
+  | C5! - - - B4 - - - A4! - - - - - - - | - - - - - - - - . . . . . . . .`);
+const DIVERGENCE_PIANO = arpeggio(DIVERGENCE_CHORDS, Array(16).fill("0...1...2...1..."), 0);
+const DIVERGENCE_KICK = drums("x.......x....... ".repeat(16));
+const DIVERGENCE_CLOCK = drums("....o.......o... ....o.......o.-. ".repeat(8));
+
+// Diverging: partial sums. One term, then two, then three, then four, starting over each
+// time and climbing further, but never landing on A.
+const PARTIAL_SUMS = "0.01.012.0123...";
+const DIVERGENCE_CLIMBS = [
+  "C5 D5 E5 G5", "C5 D5 F5 G5", "D5 F5 G5 C6", "D5 E5 G5 C6",
+  "F5 G5 C6 D6", "E5 G5 C6 D6", "D5 G5 D6 G6", "G5 C6 D6 E6",
+];
+const partialSums = (climbs, step) => climbs.flatMap((climb, n) => [...PARTIAL_SUMS].flatMap((pick, i) => {
+  if (pick === ".") return [];
+  const silence = PARTIAL_SUMS.slice(i + 1).match(/^\.*/)[0].length; // the last term of a sum rings on
+  return { beat: (n * PARTIAL_SUMS.length + i) * step, beats: (1 + silence) * step, note: climb.split(" ")[pick], level: 0.65 + 0.1 * pick };
+}));
+const DIVERGENCE_SUMS = partialSums(DIVERGENCE_CLIMBS, 0.5);
+const DIVERGENCE_FAST_SUMS = inOctave(partialSums(DIVERGENCE_CLIMBS.flatMap((climb) => [climb, climb]), 0.25), -1);
+
+// Running away: a staircase that seems to rise forever. Every step sounds in several octaves
+// at once, loudest in the middle. As one octave fades out at the top, another fades in below.
+const STAIRS = { Am: "C4 D4 E4 G4", Am7: "C4 D4 E4 G4", F: "C4 D4 F4 G4", Dm: "C4 D4 F4 G4", GoverA: "B3 D4 E4 G4" };
+const endlessClimb = (every) => barsOf(DIVERGENCE_CHORDS).flatMap((name, bar) =>
+  Array.from({ length: BEATS_PER_BAR / every }, (_, i) => [-1, 0, 1, 2].map((up) => {
+    const note = octaves(STAIRS[name].split(" ")[i % 4], up);
+    const fromMiddle = (pianoKey(note) - 68) / 14;
+    return { beat: bar * BEATS_PER_BAR + i * every, beats: every, note, level: Math.exp(-2 * fromMiddle ** 2) };
+  })).flat()).filter((one) => one.level > 0.02);
+const DIVERGENCE_DRIVE = barsOf(DIVERGENCE_CHORDS).flatMap((name, bar) => STAIRS[name].split(" ").flatMap((note, beat) =>
+  [0, 0.5, 0.75].map((later) => ({ beat: bar * BEATS_PER_BAR + beat + later, beats: 0.25, note: octaves(note, -1), level: later ? 0.65 : 0.9 }))));
+const DIVERGENCE_WILD_KICK = drums("x...x...x...x... x...x...x...x.o. x...x...x...x... x...x...x..ox.o. ".repeat(4));
+const DIVERGENCE_SPACEBAR = drums("....x.......x... ....x.......x..o ....x.......x... ....x..o....x.oo ".repeat(4));
+const DIVERGENCE_KEYS = drums("-oox-oox-oox-oox ".repeat(16));
+
 // ---------------------------------------------------------------- Score: the other directions
 
 // Menu: a soft piano in a large, empty room.
@@ -916,6 +971,39 @@ const TRACKS = {
       { name: "keys", play: strike, sound: KEY_DOWN, notes: SINGULAR_KEYS, level: 0.13, room: 0.1 },
     ],
   },
+  divergence_rest: {
+    beats: 64,
+    parts: [
+      { name: "bass", play: synth, sound: { ...BASS, attack: 0.03, release: 0.2 }, notes: DIVERGENCE_BASS, level: 0.3 },
+      { name: "motif", play: felt, sound: FELT, notes: DIVERGENCE_MOTIF, level: 0.085, room: 0.5, echo: 0.1 },
+      { name: "piano", play: felt, sound: { ...FELT, ring: 0.7 }, notes: DIVERGENCE_PIANO, level: 0.065, room: 0.5 },
+      { name: "pad", play: synth, sound: PAD, notes: pads(DIVERGENCE_CHORDS), level: 0.07, room: 0.6, cutBelow: 260 },
+      { name: "kick", play: strike, sound: KICK, notes: DIVERGENCE_KICK, level: 0.16 },
+      { name: "clock", play: strike, sound: CLOCK, notes: DIVERGENCE_CLOCK, level: 0.12, room: 0.4 },
+    ],
+  },
+  divergence_grow: {
+    beats: 64,
+    parts: [
+      { name: "sums", play: synth, sound: { ...SINGING, attack: 0.01, cutoff: 1100, sweep: 900 }, notes: DIVERGENCE_SUMS, level: 0.2, room: 0.35, echo: 0.3 },
+      { name: "glass", play: bell, sound: GLASS, notes: DIVERGENCE_SUMS, level: 0.09, room: 0.4, echo: 0.3 },
+      { name: "fast sums", play: synth, sound: PLUCK, notes: DIVERGENCE_FAST_SUMS, level: 0.27, room: 0.2, echo: 0.1 },
+      { name: "keys", play: strike, sound: KEY_DOWN, notes: DIVERGENCE_FAST_SUMS, level: 0.2, room: 0.15 },
+    ],
+  },
+  divergence_wild: {
+    beats: 64,
+    kicks: DIVERGENCE_WILD_KICK,
+    parts: [
+      { name: "slow climb", play: synth, sound: { ...SINGING, attack: 0.15, release: 0.3, cutoff: 1300 }, notes: endlessClimb(1), level: 0.21, room: 0.4, dip: 0.4 },
+      { name: "fast climb", play: synth, sound: PLUCK, notes: endlessClimb(0.25), level: 0.2, room: 0.2, echo: 0.15, dip: 0.3 },
+      { name: "drive", play: synth, sound: DRIVEN_BASS, notes: DIVERGENCE_DRIVE, level: 0.28, dip: 0.4 },
+      { name: "kick", play: strike, sound: KICK, notes: DIVERGENCE_WILD_KICK, level: 0.19 },
+      { name: "spacebar", play: strike, sound: SPACEBAR, notes: DIVERGENCE_SPACEBAR, level: 0.25, room: 0.25 },
+      { name: "keys", play: strike, sound: KEY_DOWN, notes: DIVERGENCE_KEYS, level: 0.2, room: 0.1 },
+      { name: "rush", play: whoosh, sound: RISER, notes: Array.from({ length: 8 }, (_, i) => ({ beat: i * 8, beats: 8, level: 1 })), level: 0.08, room: 0.3 },
+    ],
+  },
   stage_alt: {
     beats: 64,
     kicks: CLOCKWORK_KICK,
@@ -1018,6 +1106,7 @@ const SETS = [
   { names: ["boss_broken"], loudness: -18 },
   { names: ["worst_case_base", "worst_case_more", "worst_case_most"], loudness: -18 },
   { names: ["singular_line", "singular_plane", "singular_open"], loudness: -18 },
+  { names: ["divergence_rest", "divergence_grow", "divergence_wild"], loudness: -18 },
   { names: ["stage_alt"], loudness: -20 },
   { names: ["menu_alt"], loudness: -22 },
 ];
@@ -1035,6 +1124,9 @@ const ABOUT = {
   singular_line: "The third boss with its arrows lined up: one dry line in unison and octaves, with no harmony at all. Flat and relentless.",
   singular_plane: "Added when the arrows come apart. A second voice moves on its own path above the line, and the first harmony appears.",
   singular_open: "Added when the arrows are wide apart: spread chords, driving percussion and the hero's motif high in the open. Time to attack.",
+  divergence_rest: "The fourth boss once its sum has converged: a soft piano over a bass that never leaves A. The hero's motif finds two more notes and comes to rest.",
+  divergence_grow: "Added as terms escape. Phrases climb one note, then two, then three, then four, and never land on the home note.",
+  divergence_wild: "Added when the sum runs away: driving drums under a staircase of notes that seems to rise forever and never arrives.",
   stage_alt: "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
   menu_alt: "A quieter menu: a soft piano in a large, empty room, playing the same motif slowly with no beat at all.",
 };

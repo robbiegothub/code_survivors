@@ -72,6 +72,24 @@
     "rmsDb": -22.9
   },
   {
+    "name": "divergence_rest",
+    "about": "The fourth boss once its sum has converged: a soft piano over a bass that never leaves A. The hero's motif finds two more notes and comes to rest.",
+    "seconds": 32,
+    "rmsDb": -23
+  },
+  {
+    "name": "divergence_grow",
+    "about": "Added as terms escape. Phrases climb one note, then two, then three, then four, and never land on the home note.",
+    "seconds": 32,
+    "rmsDb": -24.5
+  },
+  {
+    "name": "divergence_wild",
+    "about": "Added when the sum runs away: driving drums under a staircase of notes that seems to rise forever and never arrives.",
+    "seconds": 32,
+    "rmsDb": -21.8
+  },
+  {
     "name": "stage_alt",
     "about": "A more mechanical stage: muted strings turn like gears that click every 3, 5 and 7 steps, and line up again every four bars. Drier and more rhythmic than the layered version.",
     "seconds": 32,

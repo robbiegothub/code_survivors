@@ -102,6 +102,7 @@ func _run() -> void:
 		_test_run_sounds,
 		_test_boss_sounds,
 		_test_linear_sounds,
+		_test_calculus_sounds,
 		_test_editor_sounds,
 	]
 	var part := _part_to_run()
@@ -1842,6 +1843,43 @@ func _test_linear_sounds() -> void:
 	await get_tree().create_timer(0.6).timeout
 	_check("its music follows the determinant", main.get_node("GameSounds")._boss_level, 1.0)
 	SceneManager.stage_index = 0
+
+func _test_calculus_sounds() -> void:
+	await _fresh_run()
+	var game_sounds: Node = main.get_node("GameSounds")
+	_silent_sounds()
+	for i in 5:
+		Sound.play(&"grow")
+		await get_tree().create_timer(0.06).timeout
+	_check("a crowd that keeps growing isn't a constant noise", Sound.count_playing(&"grow"), 1)
+
+	# Each term caught in a row is a higher note.
+	_silent_sounds()
+	game_sounds._on_enemy_acted("terms")
+	for i in 3:
+		game_sounds._on_enemy_acted("catch")
+		await get_tree().create_timer(0.06).timeout
+	var pitches := Sound._playing().filter(func(voice: AudioStreamPlayer) -> bool: return voice.get_meta("sound") == &"term_catch") \
+		.map(func(voice: AudioStreamPlayer) -> float: return snappedf(voice.pitch_scale, 0.01))
+	_check("catches in a row climb the scale", pitches, [1.0, 1.19, 1.33])
+	_silent_sounds()
+	game_sounds._on_enemy_acted("terms")
+	game_sounds._on_enemy_acted("catch")
+	_check("and start again with the next terms", Sound._playing().map(func(voice: AudioStreamPlayer) -> float: return voice.pitch_scale), [1.0, 1.0])
+
+	game_sounds._boss_level = 1.0
+	game_sounds._on_enemy_acted("converge")
+	await get_tree().create_timer(0.7).timeout
+	_check("the music comes to rest when it converges", [game_sounds._boss_level, _heard().has("converge")], [0.0, true])
+
+	# Only a boss's shots sound like a burst.
+	for from_boss in [true, false]:
+		_silent_sounds()
+		var shot: Node2D = load("res://Scripts/enemy_shot.gd").new()
+		shot.from_boss = from_boss
+		projectiles.add_child(shot)
+		_check("a burst is heard for a shot from %s" % ("a boss" if from_boss else "an enemy"), _heard().has("boss_burst"), from_boss)
+		shot.free()
 
 func _test_editor_sounds() -> void:
 	await _fresh_run()
