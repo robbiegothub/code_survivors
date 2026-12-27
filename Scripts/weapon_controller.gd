@@ -240,7 +240,6 @@ func op_enemy_position(enemy: Node2D) -> Variant:
 		return null
 	return enemy.global_position
 
-# How much an enemy lies in the direction the player is moving: 1 ahead, -1 behind.
 func _log_crowd(delta: float) -> void:
 	_crowd_log_in -= delta
 	if _crowd_log_in <= 0.0:
@@ -252,6 +251,7 @@ func _log_crowd(delta: float) -> void:
 func op_rate_of_change() -> int:
 	return op_enemy_count() - _crowd_log[0] if not _crowd_log.is_empty() else 0
 
+# How much an enemy lies in the direction the player is moving: 1 ahead, -1 behind.
 func op_dot_product(enemy: Node2D) -> float:
 	if enemy == null:
 		return 0.0
