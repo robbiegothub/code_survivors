@@ -7,7 +7,7 @@ const TOPICS := {
 	&"coding": { "label": "Coding", "color": Color(0.45, 0.75, 1.0) },
 	&"algorithms": { "label": "Algorithms", "color": Color(1.0, 0.6, 0.35) },
 	&"linear_algebra": { "label": "Linear Algebra", "color": Color(0.89, 0.82, 0.63) },
-	&"calculus": { "label": "Calculus", "color": Color(0.75, 0.9, 0.42) },
+	&"calculus": { "label": "Calculus", "color": Color("7c80d0") },
 	&"data": { "label": "Data Science", "color": Color(0.45, 0.9, 0.6) },
 	&"statistics": { "label": "Statistics", "color": Color(1.0, 0.8, 0.35) },
 	&"ml": { "label": "Machine Learning", "color": Color(0.85, 0.6, 1.0) },

@@ -1,13 +1,12 @@
 extends Node2D
 
 # One term of the Divergence's series. It drifts away from the boss, and the player catches
-# it by running over it. (Placeholder look.)
+# it by running over it.
 
 signal caught
 
-const Look := preload("res://Scripts/look.gd")
+const Art := preload("res://Scripts/calculus_art.gd")
 const CATCH_DISTANCE := 48.0
-const RUNNING_OUT := 1.6   # seconds before the end that it starts to blink
 
 var target := Vector2.ZERO # where it drifts to
 var life := 1.0            # seconds until it's added up
@@ -28,10 +27,4 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var color := Look.MINT
-	if life < RUNNING_OUT and not Settings.reduce_flashing and fposmod(life, 0.4) < 0.2:
-		color = Look.HOT
-	draw_circle(Vector2.ZERO, 18.0, Color(Look.INK, 0.9))
-	draw_arc(Vector2.ZERO, 15.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(life / _full_life, 0.0, 1.0), 32, color, 3.5)
-	draw_line(Vector2(-6, 0), Vector2(6, 0), color, 3.0)
-	draw_line(Vector2(0, -6), Vector2(0, 6), color, 3.0)
+	Art.draw_term(self, clampf(life / _full_life, 0.0, 1.0))

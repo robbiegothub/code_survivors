@@ -110,7 +110,7 @@ const ALL := [
 		"amount": 300,
 		"pacing": { "spawns": [4.5, 10.5], "health": [9.0, 21.0], "speed": [1.45, 1.75], "curve": { "seconds": 50.0, "swing": 0.7 } },
 		"notes": [
-			{ "from": 3, "title": "Enemies follow the curve", "hint": "The short line is its slope. Uphill means more are coming." },
+			{ "from": 3, "title": "Enemies follow the curve", "hint": "The arrow is its slope. Uphill means more are coming." },
 			{ "from": 50, "title": "Top or bottom?", "hint": "The curve turns where its slope is 0. That's how calculus finds highs and lows." },
 			{ "from": 150, "title": "{sent} enemies so far", "hint": "Add up the whole area under the curve and you get them all. That's an integral." },
 		],
@@ -128,8 +128,8 @@ const ALL := [
 			"hint": "Catch the glowing terms! Every one you miss comes back as two.",
 			"health": 30000,
 			"lesson": "Add up numbers that keep growing and the sum never settles: it diverges. If they shrink fast enough, it converges.",
-			"picture": "res://Assets/art/stages/4.svg",
-			"broken": "res://Assets/art/stages/4.svg",
+			"picture": "res://Assets/art/divergence.svg",
+			"broken": "res://Assets/art/divergence_broken.svg",
 		},
 	},
 	# Not built yet: shown on the stage selection screen only.
