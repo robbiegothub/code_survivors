@@ -1310,7 +1310,7 @@ func _test_larger_text() -> void:
 		_check("%d%%: text added later is larger too" % text_size, late.get_theme_font_size("font_size"), text_size / 5)
 		await _check_cards_fit("%d%%" % text_size)
 		var pretrained: Script = load("res://Scripts/pretrained.gd")
-		for stage in [1, 2]:
+		for stage in [1, 2, 3]:
 			level_up.show_choices(pretrained.cards(stage), pretrained.heading(stage))
 			await _resize(WINDOW_SIZES[0])
 			_check("%d%%: the models for stage %d are on screen" % [text_size, stage + 1], _on_screen(level_up.get_node("Panel/Content")), true)
