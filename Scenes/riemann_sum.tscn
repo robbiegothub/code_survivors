@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Scenes/enemy.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/riemann_sum.gd" id="2"]
+
+[node name="RiemannSum" instance=ExtResource("1")]
+script = ExtResource("2")
+speed = 72.0
+max_health = 30
+contact_damage = 14
+xp_value = 5
+
+[node name="Sprite2D" parent="." index="0"]
+texture = null
+glitches = Array[Texture2D]([])

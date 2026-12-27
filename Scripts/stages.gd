@@ -7,7 +7,11 @@ extends RefCounted
 #
 # pacing: [start, end] over the first ten minutes, for how many enemies arrive per second
 # and how much health and speed they have compared with stage 1's first enemy. Each stage
-# picks up about where the last one ended.
+# picks up about where the last one ended. A `curve` sends them in waves of so many seconds,
+# with `swing` for how far the rate goes up and down; the player sees it as a graph.
+#
+# notes: messages from the stage itself, `from` so many seconds in. {sent} is how many
+# enemies have come so far.
 #
 # enemies: what joins the basic enemy. `from` is seconds into the stage, `share` is how
 # often it's picked, `cost` is how many basic enemies it takes the place of, and `pair`
@@ -99,8 +103,36 @@ const ALL := [
 			"broken": "res://Assets/art/singular_matrix_broken.svg",
 		},
 	},
+	{
+		"title": "Calculus",
+		"about": "Rates of change, and adding them up",
+		"goal": "time",
+		"amount": 300,
+		"pacing": { "spawns": [4.5, 10.5], "health": [9.0, 21.0], "speed": [1.45, 1.75], "curve": { "seconds": 50.0, "swing": 0.7 } },
+		"notes": [
+			{ "from": 3, "title": "Enemies follow the curve", "hint": "The arrow is its slope. Uphill means more are coming." },
+			{ "from": 50, "title": "Top or bottom?", "hint": "The curve turns where its slope is 0. That's how calculus finds highs and lows." },
+			{ "from": 150, "title": "{sent} enemies so far", "hint": "Add up the whole area under the curve and you get them all. That's an integral." },
+		],
+		"enemies": [
+			{ "name": "Riemann Sum", "scene": "res://Scenes/riemann_sum.tscn", "from": 20, "share": 0.08, "cost": 2,
+				"hint": "It adds up every second it's alive. Don't leave it for later!" },
+			{ "name": "Derivative", "scene": "res://Scenes/derivative.tscn", "from": 75, "share": 0.1, "cost": 2,
+				"hint": "It sees how fast you're moving and cuts you off. Change direction!" },
+			{ "name": "Asymptote", "scene": "res://Scenes/asymptote.tscn", "from": 115, "share": 0.05, "cost": 3,
+				"hint": "It gets closer and closer, but never touches you. It shoots instead." },
+		],
+		"boss": {
+			"name": "Divergence",
+			"scene": "res://Scenes/divergence.tscn",
+			"hint": "Catch the glowing terms! Every one you miss comes back as two.",
+			"health": 30000,
+			"lesson": "Add up numbers that keep growing and the sum never settles: it diverges. If they shrink fast enough, it converges.",
+			"picture": "res://Assets/art/divergence.svg",
+			"broken": "res://Assets/art/divergence_broken.svg",
+		},
+	},
 	# Not built yet: shown on the stage selection screen only.
-	{ "title": "Calculus", "about": "Rates of change, and adding them up" },
 	{ "title": "Probability & Statistics", "about": "Chance, spread and what data can tell you" },
 	{ "title": "Data Science", "about": "Cleaning, joining and exploring data" },
 	{ "title": "Machine Learning", "about": "Programs that learn from examples" },

@@ -25,6 +25,7 @@ def stages(topic):
     s += "".join(P(cham(-35 + c * 25, -30 + r * 22, 20, 16, 3), maths if r == c else dim(maths)) for r in range(3) for c in range(3))
     out.append((maths, s))
     # Calculus: a curve and its slope at one point
+    maths = topic["calculus"]
     f = lambda x: 26 - 50 / (1 + math.exp(-x / 17))
     s = L(dim(maths), (-86, 34), (86, 34), w=2) + L(dim(maths), *[(x, f(x)) for x in range(-86, 87, 4)], w=3)
     s += L(maths, (-34, 26), (34, -24), w=3.4) + dot(maths, 0, 1, 5.5)

@@ -775,5 +775,115 @@
     "brightnessHz": 239,
     "offset": 0,
     "endsAt": 0
+  },
+  {
+    "name": "integral",
+    "about": "Tiny grains pour together into one round deep burst",
+    "seconds": 0.5,
+    "peakDb": -9.2,
+    "rmsDb": -19,
+    "brightnessHz": 240,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "taylor_series",
+    "about": "Four key hits missing a note less each time",
+    "seconds": 0.313,
+    "peakDb": -10.2,
+    "rmsDb": -22,
+    "brightnessHz": 594,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "limit",
+    "about": "Ever smaller ticks creeping up to a thin steady line",
+    "seconds": 0.467,
+    "peakDb": -8.3,
+    "rmsDb": -22,
+    "brightnessHz": 809,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "aim",
+    "about": "Soft buzz slides up and points to a tick ahead",
+    "seconds": 0.3,
+    "peakDb": -15,
+    "rmsDb": -23,
+    "brightnessHz": 640,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "grow",
+    "about": "Small low swell rising by half a step",
+    "seconds": 0.25,
+    "peakDb": -19.9,
+    "rmsDb": -29,
+    "brightnessHz": 272,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "enemy_shoot",
+    "about": "One light electric zap leaving",
+    "seconds": 0.19,
+    "peakDb": -15.9,
+    "rmsDb": -24,
+    "brightnessHz": 880,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "terms",
+    "about": "Jolt, then buzzing tones fly out and drift apart",
+    "seconds": 0.8,
+    "peakDb": -6.5,
+    "rmsDb": -16,
+    "brightnessHz": 484,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "term_catch",
+    "about": "Bright clean bell with a crisp key snap",
+    "seconds": 0.344,
+    "peakDb": -9.9,
+    "rmsDb": -18,
+    "brightnessHz": 898,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "terms_add",
+    "about": "Lurching buzz doubles and doubles again, unsteady and heavier",
+    "seconds": 0.8,
+    "peakDb": -7.9,
+    "rmsDb": -16,
+    "brightnessHz": 414,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "converge",
+    "about": "Scattered tones close in, then a deep restful chord",
+    "seconds": 1.6,
+    "peakDb": -5.7,
+    "rmsDb": -14,
+    "brightnessHz": 444,
+    "offset": 0,
+    "endsAt": 0
+  },
+  {
+    "name": "diverge",
+    "about": "Settled note splits into buzzing voices climbing away",
+    "seconds": 0.9,
+    "peakDb": -5.1,
+    "rmsDb": -15,
+    "brightnessHz": 532,
+    "offset": 0,
+    "endsAt": 0
   }
 ]

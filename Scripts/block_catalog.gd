@@ -52,7 +52,7 @@ const WRITES_VARIABLE := [&"set_variable", &"change_variable"]
 # These only matter once there are two actions to choose between or split up.
 const SECOND_ACTION := { &"on_kill": &"shoot_toward", &"on_take_damage": &"heal_self", &"if": &"shoot_toward" }
 
-const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune", &"transform"]  # running these twice changes nothing
+const ONE_IS_ENOUGH := [&"try_catch", &"overclock", &"prune", &"transform", &"limit"]  # running these twice changes nothing
 
 const _STARTING_BLOCKS := { &"find_nearest_enemy": 1, &"shoot_toward": 1 }
 
@@ -920,6 +920,41 @@ func _build_specs() -> Dictionary:
 			"category": &"sensor", "starter": false, "deletable": true, "stage": 2,
 			"rows": [
 				{ "label": "enemy          value", "left": { "name": &"of", "kind": KIND_ENEMY }, "right": { "name": &"value", "kind": KIND_NUMBER } },
+			],
+		},
+
+		# --- Calculus: offered from the fourth stage on ---
+		&"integral": {
+			"display_name": "Integral",
+			"description": "Adds up all the damage you do, then releases 10% of it as one blast around you.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 3,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"taylor_series": {
+			"display_name": "Taylor Series",
+			"description": "Fires 5 shots at an enemy. Each one is closer to the target and stronger than the last.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 3,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+				{ "label": "target", "left": { "name": &"target", "kind": KIND_ENEMY }, "right": {} },
+			],
+		},
+		&"limit": {
+			"display_name": "Limit",
+			"description": "For 2 seconds, enemies get slower the closer they are to you. Bosses don't slow down.",
+			"category": &"verb", "starter": false, "deletable": true, "stage": 3,
+			"rows": [
+				{ "label": "exec          next", "left": exec_in, "right": exec_out },
+			],
+		},
+		&"rate_of_change": {
+			"display_name": "Rate of Change",
+			"description": "How many more enemies there are than 3 seconds ago. Below 0 if there are fewer.",
+			"category": &"sensor", "starter": false, "deletable": true, "stage": 3,
+			"rows": [
+				{ "label": "value  ▶", "left": {}, "right": { "name": &"value", "kind": KIND_NUMBER } },
 			],
 		},
 

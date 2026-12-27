@@ -41,6 +41,14 @@ var _pierce: int = 0           # pierce blocks set this; shots consume it
 # These last for the whole run, not just one event.
 var variable: float = 0.0      # the player's x
 var _training: float = 0.0     # 0 = untrained, 1 = fully trained (double damage)
+var _damage_added_up := 0      # the player's damage_done when Integral last let it out
+var _crowd_log: Array[int] = []  # how many enemies there were, every CROWD_LOG_SECONDS
+var _crowd_log_in := 0.0
+const CROWD_LOG_SECONDS := 0.5
+const CROWD_LOG_SIZE := 6      # so the oldest is from 3 seconds ago
+const INTEGRAL_SHARE := 0.1
+const INTEGRAL_MOST := 4.0     # times a normal shot's damage
+const INTEGRAL_RADIUS := 190.0
 const TRAINING_RATE := 0.02    # share of the remaining improvement gained per Train
 
 const CLUSTER_RADIUS := 100.0
@@ -68,6 +76,7 @@ func _ready() -> void:
 		_player.connect("took_damage", _on_player_took_damage)
 
 func _physics_process(delta: float) -> void:
+	_log_crowd(delta)
 	_timer -= delta
 	if _timer <= 0.0:
 		execute()
@@ -230,6 +239,17 @@ func op_enemy_position(enemy: Node2D) -> Variant:
 	if enemy == null:
 		return null
 	return enemy.global_position
+
+func _log_crowd(delta: float) -> void:
+	_crowd_log_in -= delta
+	if _crowd_log_in <= 0.0:
+		_crowd_log_in = CROWD_LOG_SECONDS
+		_crowd_log.append(op_enemy_count())
+		if _crowd_log.size() > CROWD_LOG_SIZE:
+			_crowd_log.pop_front()
+
+func op_rate_of_change() -> int:
+	return op_enemy_count() - _crowd_log[0] if not _crowd_log.is_empty() else 0
 
 # How much an enemy lies in the direction the player is moving: 1 ahead, -1 behind.
 func op_dot_product(enemy: Node2D) -> float:
@@ -533,6 +553,24 @@ func op_transform() -> void:
 
 func op_scale() -> void:
 	_shot_scale = 2.0
+
+# The blast's own damage doesn't count towards the next one, or it would feed itself.
+func op_integral() -> void:
+	var damage := roundi((_player.damage_done - _damage_added_up) * INTEGRAL_SHARE)
+	if damage > 0:
+		explode(_player.global_position, INTEGRAL_RADIUS, mini(damage, _scaled_damage(INTEGRAL_MOST)))
+	_damage_added_up = _player.damage_done
+
+# The aim starts off well to the side, and each shot is off by half as much, on the other side.
+func op_taylor_series(target: Node2D) -> void:
+	var aim := _player.global_position.direction_to(target.global_position)
+	var error := 0.7
+	for i in 5:
+		spawn_shot(_player.global_position, aim.rotated(error if i < 4 else 0.0), _scaled_damage(0.5 + 0.25 * i))
+		error *= -0.5
+
+func op_limit() -> void:
+	_player.approach_limit(2.0)
 
 func op_monte_carlo() -> void:
 	for i in 6:

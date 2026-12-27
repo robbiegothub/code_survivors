@@ -13,8 +13,8 @@ const MINT_LIGHT := Color("e4fff6")
 const THREAT := Color("dc4365")
 const HOT := Color("ffd58a")
 
-# One per stage, in order: coding, algorithms, two of maths, statistics, data, two of learning.
-const STAGE_COLORS: Array[Color] = [Color("73bfff"), Color("ff9959"), Color("e3d2a0"), Color("e3d2a0"), Color("ffcc59"), Color("73e699"), Color("d999ff"), Color("d999ff")]
+# One per stage, in order: coding, algorithms, linear algebra, calculus, statistics, data, two of learning.
+const STAGE_COLORS: Array[Color] = [Color("73bfff"), Color("ff9959"), Color("e3d2a0"), Color("7c80d0"), Color("ffcc59"), Color("73e699"), Color("d999ff"), Color("d999ff")]
 
 const ART_SCALE := 0.25  # pictures are stored four times larger than they're shown
 

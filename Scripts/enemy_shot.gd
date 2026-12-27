@@ -9,6 +9,7 @@ const HIT_DISTANCE := 34.0
 const DAMAGE := 10
 
 var velocity := Vector2.ZERO
+var from_boss := true
 var _life := 4.0
 
 @onready var _player: Node2D = get_tree().get_first_node_in_group("player")
