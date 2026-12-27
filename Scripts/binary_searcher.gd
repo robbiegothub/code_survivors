@@ -16,7 +16,7 @@ var _marker := Node2D.new()
 
 func _ready() -> void:
 	super()
-	_marker.z_index = 1
+	_marker.z_index = 2
 	_marker.draw.connect(_draw_marker)
 	add_child(_marker)
 
@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	$Sprite2D.flip_h = _player.global_position.x < global_position.x  # the lit half faces the player
 	_marker.queue_redraw()
 
-# On a layer of its own, above every enemy, so that nothing hides it.
+# On a layer of its own, above every enemy and shot, so that nothing hides it.
 func _draw_marker() -> void:
 	if _landing == null:
 		return

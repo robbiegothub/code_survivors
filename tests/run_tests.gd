@@ -66,6 +66,7 @@ func _run() -> void:
 		_test_enemies_dont_latch,
 		_test_movement,
 		_test_camera,
+		_test_depth,
 		_test_pacing,
 		_test_stage,
 		_test_new_enemies,
@@ -729,6 +730,13 @@ func _test_camera() -> void:
 		await _physics(15)
 		_check("but only for a moment", camera.offset.length() < 0.5, true)
 	Settings.reset()
+
+# Whoever stands lower on the screen is in front, and warnings stay above everyone.
+func _test_depth() -> void:
+	await _fresh_run()
+	_check("the player and enemies are sorted by depth", [main.y_sort_enabled, enemies.y_sort_enabled, player.z_index, enemies.z_index], [true, true, 0, 0])
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", Vector2(300, 0))
+	_check("shots and warnings above", [projectiles.z_index > 0, searcher._marker.z_index > projectiles.z_index], [true, true])
 
 # Difficulty follows the stage clock, so it's the same however strong the player arrives.
 func _test_pacing() -> void:
