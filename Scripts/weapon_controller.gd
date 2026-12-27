@@ -2,6 +2,7 @@ extends Node
 class_name WeaponController
 
 signal action_ran(type: StringName, step: int)  # step: its place in its thread, from 1
+signal fired(way: Vector2)  # a shot left the player
 
 @export var projectile_scene: PackedScene
 @export var fire_interval: float = 1.0
@@ -11,6 +12,7 @@ signal action_ran(type: StringName, step: int)  # step: its place in its thread,
 @export var spread_angle_degrees: float = 15.0  # Angle between projectiles when count > 1
 
 const Look := preload("res://Scripts/look.gd")
+const BlockLessons := preload("res://Scripts/block_lessons.gd")
 const AoeFlash := preload("res://Scripts/aoe_flash.gd")
 const LineFlash := preload("res://Scripts/line_flash.gd")
 const HelperBot := preload("res://Scripts/helper_bot.gd")
@@ -37,6 +39,8 @@ var _shots_at: Dictionary = {}  # target -> shots fired at it this run; drives t
 var _damage_mult: float = 1.0  # boost_damage stacks into this
 var _shot_scale: float = 1.0   # scale blocks set this: size and speed of later shots
 var _pierce: int = 0           # pierce blocks set this; shots consume it
+
+var _hit_color := Color.WHITE  # of the running action's subject, for the sparks when it hits
 
 # These last for the whole run, not just one event.
 var variable: float = 0.0      # the player's x
@@ -69,6 +73,8 @@ func _ready() -> void:
 	# Later this program will come from the player's saved blocks / the editor.
 	_program = _build_default_program()
 	_interpreter = BlockInterpreter.new(_program, self)
+	action_ran.connect(func(type: StringName, _step: int) -> void:
+		_hit_color = BlockLessons.TOPICS[BlockLessons.topic_of(type)]["color"])
 	# Listen for the events that other hat blocks (on_kill / on_take_damage) run on.
 	if _player.has_signal("enemy_killed"):
 		_player.connect("enemy_killed", _on_player_killed)
@@ -197,7 +203,10 @@ func spawn_shot(from: Vector2, dir: Vector2, damage: int) -> Area2D:
 	p.setup(dir, projectile_speed * _shot_scale, damage)
 	p.scale *= _shot_scale
 	p.pierce = _pierce
+	p.color = _hit_color
 	_projectiles_container.add_child(p)
+	if from == _player.global_position:
+		fired.emit(dir)
 	return p
 
 # Symmetric fan offset for the k-th projectile fired at one target this tick: 0, +s, -s, +2s, -2s, ...
@@ -358,10 +367,14 @@ func op_damage_area(center: Vector2, radius_units: float) -> void:
 	explode(center, radius, _current_damage())
 
 # Damage every enemy within `radius` pixels of a point.
-func explode(center: Vector2, radius: float, damage: int) -> void:
+func explode(center: Vector2, radius: float, damage: int, color := _hit_color) -> void:
 	for e in enemies_near(center, radius):
-		e.take_damage(damage)
+		e.hit_by(damage, center.direction_to(e.global_position), color)
 	_flash_circle(center, radius)
+
+# Straight from the player.
+func _hit(enemy: Node2D, damage: int) -> void:
+	enemy.hit_by(damage, _player.global_position.direction_to(enemy.global_position), _hit_color)
 
 func enemies_near(center: Vector2, radius: float) -> Array:
 	return get_tree().get_nodes_in_group("enemies").filter(func(e: Node2D) -> bool:
@@ -402,7 +415,7 @@ func op_linked_list(target: Node2D) -> void:
 				next = e
 		current = next
 	for e in visited:
-		e.take_damage(_scaled_damage(0.8))
+		_hit(e, _scaled_damage(0.8))
 	_flash_line(points, Color(0.45, 0.75, 1.0))
 
 func op_recursion(target: Node2D) -> void:
@@ -433,6 +446,7 @@ func _drop(script: GDScript, group: StringName, limit: int, damage: int) -> void
 	var dropped: Node2D = script.new()
 	dropped.weapon = self
 	dropped.damage = damage
+	dropped.color = _hit_color
 	dropped.position = _player.global_position
 	dropped.add_to_group(group)
 	_projectiles_container.add_child(dropped)
@@ -454,7 +468,7 @@ func op_overclock() -> void:
 func op_filter_nearby() -> void:
 	for e in enemies_near(_player.global_position, 170.0):
 		e.push_by(_player.global_position.direction_to(e.global_position) * 140.0)
-		e.take_damage(_scaled_damage(0.3))
+		_hit(e, _scaled_damage(0.3))
 	_flash_circle(_player.global_position, 170.0, Color(0.45, 0.9, 0.6))
 
 func op_group_by() -> void:
@@ -470,7 +484,7 @@ func op_top_three() -> void:
 	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.current_health > b.current_health)
 	for e in enemies.slice(0, 3):
 		_flash_line([_player.global_position, e.global_position], Color(0.45, 0.9, 0.6))
-		e.take_damage(_scaled_damage(1.2))
+		_hit(e, _scaled_damage(1.2))
 
 func op_sort() -> void:
 	var enemies := enemies_near(_player.global_position, ACTION_RANGE)
@@ -480,7 +494,7 @@ func op_sort() -> void:
 	enemies.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.current_health < b.current_health)
 	for i in enemies.size():
 		_flash_line([_player.global_position, enemies[i].global_position], Color(1.0, 0.6, 0.35), 2.0 + i)
-		enemies[i].take_damage(_scaled_damage(0.6 + 0.3 * i))
+		_hit(enemies[i], _scaled_damage(0.6 + 0.3 * i))
 
 func op_binary_search() -> void:
 	var strongest: Node2D = null
@@ -491,11 +505,11 @@ func op_binary_search() -> void:
 		return
 	_flash_circle(strongest.global_position, 40.0, Color(1.0, 0.6, 0.35))
 	var hit := _scaled_damage(1.5)
-	strongest.take_damage(hit if strongest.is_boss else maxi(hit, ceili(strongest.current_health / 2.0)))
+	_hit(strongest, hit if strongest.is_boss else maxi(hit, ceili(strongest.current_health / 2.0)))
 
 func op_hash_table(target: Node2D) -> void:
 	_flash_line([_player.global_position, target.global_position], Color(1.0, 0.6, 0.35))
-	target.take_damage(_scaled_damage(1.3))
+	_hit(target, _scaled_damage(1.3))
 
 # Dijkstra's algorithm, from the player to the farthest enemy nearby. Using the square of
 # each distance makes several short hops cheaper than one long one, so it goes through
@@ -528,7 +542,7 @@ func op_shortest_path() -> void:
 	var step := enemies.size() - 1
 	while step >= 0:
 		points.append(enemies[step].global_position)
-		enemies[step].take_damage(_scaled_damage(0.8))
+		_hit(enemies[step], _scaled_damage(0.8))
 		step = previous[step]
 	points.append(_player.global_position)
 	_flash_line(points, Color(1.0, 0.6, 0.35))
@@ -540,7 +554,7 @@ func op_projection(target: Node2D) -> void:
 	for e in enemies_near(from, PROJECTION_RANGE):
 		var offset: Vector2 = e.global_position - from
 		e.push_by((along * offset.dot(along) - offset).limit_length(150.0))
-		e.take_damage(_scaled_damage(0.7))
+		_hit(e, _scaled_damage(0.7))
 	_flash_line([from - along * PROJECTION_RANGE, from + along * PROJECTION_RANGE], Color(0.89, 0.82, 0.63), 2.5, false)
 
 func op_transform() -> void:
@@ -581,7 +595,7 @@ func op_prune() -> void:
 	for e in enemies_near(_player.global_position, ACTION_RANGE):
 		if not e.is_boss and e.current_health < e.max_health * 0.3:
 			_flash_circle(e.global_position, 24.0, Color(0.85, 0.6, 1.0))
-			e.take_damage(e.current_health)
+			_hit(e, e.current_health)
 
 # Beam along the line that best fits the enemies, measuring each one's distance straight
 # to the line so that steep lines work too.
@@ -603,5 +617,5 @@ func op_regression_line() -> void:
 		along = Vector2.from_angle(0.5 * atan2(2.0 * xy, xx - yy))
 	for e in enemies:
 		if absf(along.cross(e.global_position - center)) <= 35.0:
-			e.take_damage(_current_damage())
+			_hit(e, _current_damage())
 	_flash_line([center - along * ACTION_RANGE, center + along * ACTION_RANGE], Color(0.85, 0.6, 1.0), 6.0, false)

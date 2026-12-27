@@ -136,6 +136,7 @@ GitHub also runs the tests on every pull request.
 | `Scripts/blocks/` | The weapon program, and the interpreter that runs it |
 | `Scripts/weapon_controller.gd` | Firing, reloading and what each action does |
 | `Scripts/enemy.gd` | The enemy that all the others, including the boss, are based on |
+| `Scripts/effects.gd` | Sparks, pieces of fallen enemies, and the light that brings you XP |
 | `tests/run_tests.gd` | The tests |
 | `Assets/art/` | The art, drawn by the scripts in `tools/art/` |
 | `docs/screenshots/` | The pictures above, and how to retake them |

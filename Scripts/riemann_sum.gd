@@ -13,6 +13,7 @@ const GROWTH := 1.07       # in size, for each bar
 var bars := 1
 var _grow_in := GROW_SECONDS
 var _first_health: int
+var _was_flinching := false
 
 func _ready() -> void:
 	super()
@@ -20,6 +21,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if _flinch > 0.0 or _was_flinching:
+		queue_redraw()
+	_was_flinching = _flinch > 0.0
 	if _dead or _sleep_time > 0.0 or bars >= MAX_BARS:
 		return
 	_grow_in -= delta
@@ -39,5 +43,5 @@ func _grow() -> void:
 
 func _draw() -> void:
 	var amount := (bars - 1.0) / (MAX_BARS - 1.0)
-	draw_set_transform(Vector2(0, 5.0 * amount), 0.0, Vector2.ONE / scale)  # the drawing has its own sizes
+	draw_set_transform(Vector2(0, 5.0 * amount) + flinch_offset(), 0.0, flinch_squash() / scale)  # the drawing has its own sizes
 	Art.draw_riemann_sum(self, amount)

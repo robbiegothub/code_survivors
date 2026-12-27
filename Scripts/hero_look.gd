@@ -1,7 +1,7 @@
 extends Node2D
 
 # Draws the hero: someone small and shy living under a keyboard key. Waddles, blinks, looks
-# where it's going, jumps when hurt, and ducks under the key while a shield is up. Follows the
+# where it's going, leans as it runs, kicks back when it fires, jumps when hurt, and ducks under the key while a shield is up. Follows the
 # player when it's their child; anywhere else (on the menus) it does what `mood` says.
 
 enum Mood { NORMAL, HAPPY, UNSURE, SAD, HIDING }
@@ -17,6 +17,9 @@ const FLOOR := 26.0                 # from the player's centre down to its feet
 const STEP_LENGTH := 0.045          # radians of waddle per pixel walked
 const BLINK_SECONDS := 0.12
 const FRIGHT_SECONDS := 0.3
+const LEAN := 0.1                   # radians at full speed
+const KICK := 3.0                   # pixels
+const NOD := 4.0                    # how far the key dips when XP arrives
 const KEY_TILT := deg_to_rad(-4.0)
 
 var mood := Mood.NORMAL
@@ -31,6 +34,9 @@ var _walk := 0.0
 var _stride := 0.0                  # 0 standing, 1 walking
 var _duck := 0.0                    # 1 when the key is all the way down
 var _fright := 0.0                  # 1 when just hurt, fading to 0
+var _lean := 0.0
+var _kick := Vector2.ZERO           # away from its last shot, fading out
+var _nod := 0.0                     # 1 when XP just arrived, fading to 0
 var _blink_in := 2.0
 var _glance := Vector2.ZERO
 var _look := Vector2.ZERO
@@ -42,6 +48,7 @@ func _ready() -> void:
 	if _player != null:
 		scale = Vector2.ONE / _player.scale  # work in ordinary pixels
 		_player.took_damage.connect(func() -> void: _fright = 1.0)
+		_player.get_node("WeaponController").fired.connect(func(way: Vector2) -> void: _kick = (_kick - way).limit_length())
 	for side in [-1.0, 1.0]:
 		_feet.append(_add(self, FOOT, Vector2(side * 7.0, FLOOR)))
 	_top.position.y = FLOOR
@@ -53,6 +60,10 @@ func _ready() -> void:
 	_smile.draw.connect(_draw_smile)
 	_top.add_child(_smile)
 	_key = _add(_top, KEY, Vector2.ZERO)
+
+# XP arrived.
+func catch_light() -> void:
+	_nod = 0.7
 
 func _add(to: Node, art: Texture2D, at: Vector2) -> Sprite2D:
 	var part := Sprite2D.new()
@@ -72,6 +83,9 @@ func _process(delta: float) -> void:
 	_stride = move_toward(_stride, 1.0 if walking else 0.0, delta * 8.0)
 	_duck = move_toward(_duck, 1.0 if hiding else 0.45 if mood == Mood.SAD else 0.0, delta * 8.0)
 	_fright = move_toward(_fright, 0.0, delta / FRIGHT_SECONDS)
+	_nod = move_toward(_nod, 0.0, delta * 7.0)
+	_kick = _kick.move_toward(Vector2.ZERO, delta * 7.0)
+	_lean = lerpf(_lean, velocity.x / _player.speed * LEAN if _player != null else 0.0, minf(delta * 12.0, 1.0))
 
 	var lively := 0.0 if Settings.reduce_motion else 1.0
 	var sway := sin(_walk) * _stride * lively
@@ -79,11 +93,11 @@ func _process(delta: float) -> void:
 		var swing := sway if i == 0 else -sway
 		var tucked := 4.0 * _duck * (1.0 - _stride)
 		_feet[i].position = Vector2((i * 2 - 1) * 7.0 + cos(_walk) * 2.0 * _stride * lively, FLOOR - maxf(swing, 0.0) * 5.0 - tucked)
-	_top.rotation = sway * 0.09
-	_top.position.y = FLOOR - absf(sway) * 2.0
+	_top.rotation = sway * 0.09 + clampf(_lean, -LEAN * 1.5, LEAN * 1.5) * lively
+	_top.position = Vector2(0, FLOOR - absf(sway) * 2.0) + _kick * KICK * lively
 	_top.modulate = Color.WHITE.lerp(Color(1.5, 0.6, 0.7), _fright * (0.4 if Settings.reduce_flashing else 1.0))
 	var breath := sin(_time * 2.4) * 0.7 * (1.0 - _stride) * lively
-	_key.position.y = -FLOOR + breath + _duck * 9.0 - _fright * 8.0 * lively
+	_key.position.y = -FLOOR + breath + _duck * 9.0 + (_nod * NOD + _kick.length() * 2.0) * lively - _fright * 8.0 * lively
 	_key.rotation = KEY_TILT * (1.0 - _duck)
 
 	_smile.queue_redraw()
