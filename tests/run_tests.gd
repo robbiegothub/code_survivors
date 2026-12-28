@@ -64,6 +64,13 @@ func _run() -> void:
 		_test_lasting_actions,
 		_test_character_upgrades,
 		_test_enemies_dont_latch,
+		_test_movement,
+		_test_camera,
+		_test_depth,
+		_test_hit_reactions,
+		_test_glow_limits,
+		_test_falling_apart,
+		_test_boss_falls,
 		_test_pacing,
 		_test_stage,
 		_test_new_enemies,
@@ -697,6 +704,149 @@ func _test_enemies_dont_latch() -> void:
 		_check(what + "the enemy isn't carried along",
 			enemy.global_position.distance_to(enemy_start) <= enemy.speed * FRAMES / 60.0 + 3.0, true)
 
+func _test_movement() -> void:
+	await _fresh_run()
+	Input.action_press("move_right")
+	await _physics(3)
+	var starting: float = player.velocity.length()
+	await _physics(5)
+	_check("the player gets going softly, up to the same speed as ever", [starting > 0.0 and starting < player.speed, player.velocity], [true, Vector2(player.speed, 0)])
+	Input.action_release("move_right")
+	await _physics(8)
+	_check("and comes to a stop", player.velocity, Vector2.ZERO)
+
+func _test_camera() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var camera: Camera2D = player.get_node("Camera2D")
+		Input.action_press("move_right")
+		await _physics(60)
+		_check("reduced motion %s: the camera trails behind: %s" % [reduced, not reduced], [camera.offset.x < -20.0, camera.offset.length() <= camera.MAX_TRAIL], [not reduced, true])
+		var middle := get_viewport().get_visible_rect().size / 2.0
+		_check("and that's how far off the middle the player is", (player.get_global_transform_with_canvas().origin - middle + camera.offset).length() < 6.0, true)
+		Input.action_release("move_right")
+		await _physics(60)
+		_check("and it settles on the player", camera.offset.length() < 0.5, true)
+		player.take_damage(5)
+		await _physics(2)
+		_check("reduced motion %s: getting hurt shakes it: %s" % [reduced, not reduced], camera.offset.length() > 0.3, not reduced)
+		await _physics(15)
+		_check("but only for a moment", camera.offset.length() < 0.5, true)
+	Settings.reset()
+
+# Whoever stands lower on the screen is in front, and warnings stay above everyone.
+func _test_depth() -> void:
+	await _fresh_run()
+	_check("the player and enemies are sorted by depth", [main.y_sort_enabled, enemies.y_sort_enabled, player.z_index, enemies.z_index], [true, true, 0, 0])
+	var searcher := _add_enemy_scene("res://Scenes/binary_searcher.tscn", Vector2(300, 0))
+	_check("effects are under everyone, shots and warnings above", [main.get_node("Effects").z_index < 0, projectiles.z_index > 0, searcher._marker.z_index > projectiles.z_index], [true, true, true])
+
+func _test_hit_reactions() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		Settings.change("reduce_flashing", reduced)
+		var effects: Node2D = main.get_node("Effects")
+		var enemy := _spawn(Vector2(300, 0))
+		var sprite: Sprite2D = enemy.get_node("Sprite2D")
+		var scale_before := sprite.scale
+		await _physics(1)
+		var at := enemy.global_position
+		enemy.hit_by(5, Vector2.RIGHT, Color.RED)
+		_check("a hit still does its damage", enemy.current_health, enemy.max_health - 5)
+		_check("and leaves sparks in the block's color", [effects.sparks.size(), effects.sparks[0].color], [3, Color.RED])
+		await _physics(1)
+		await get_tree().process_frame
+		_check("reduced %s: the enemy squashes and jolts: %s" % [reduced, not reduced], [sprite.scale != scale_before, sprite.position.x > 0.0], [not reduced, not reduced])
+		_check("reduced %s: it brightens, or dims instead" % reduced, enemy.modulate.r < 1.0 if reduced else enemy.modulate.r > 1.0, true)
+		_check("but it isn't really pushed", enemy.global_position.x <= at.x, true)
+		await _physics(15)
+		await get_tree().process_frame
+		_check("and then it's back to normal", [sprite.scale, sprite.position, enemy.modulate], [scale_before, Vector2.ZERO, Color.WHITE])
+	Settings.reset()
+
+	# An attack that does nothing shows nothing.
+	await _fresh_run()
+	var effects: Node2D = main.get_node("Effects")
+	var boss := _add_enemy_scene("res://Scenes/infinite_loop.tscn", Vector2(300, 0))
+	boss.current_health = 1
+	boss.hit_by(50, Vector2.RIGHT, Color.RED)
+	_check("a hit without damage leaves no sparks", effects.sparks.size(), 0)
+
+	# The color is that of the block's subject, also when the shot lands much later.
+	BlockCatalog.apply_grant(&"monte_carlo")
+	weapon.action_ran.emit(&"monte_carlo", 1)
+	var shot := weapon.spawn_shot(player.global_position, Vector2.RIGHT, 5)
+	weapon.action_ran.emit(&"shoot_toward", 1)
+	_check("a shot keeps the color of its block", shot.color, BlockLessons.TOPICS[&"statistics"]["color"])
+
+func _test_glow_limits() -> void:
+	await _fresh_run()
+	var effects: Node2D = main.get_node("Effects")
+	for i in 30:
+		_spawn(Vector2(200 + i % 6 * 40, i / 6 * 40)).hit_by(1, Vector2.RIGHT, Color.WHITE)
+	var glowing := enemies.get_children().filter(func(e: Node2D) -> bool: return e._glow > 0.0).size()
+	_check("a big blast makes only some enemies brighten", glowing, int(effects.MAX_GLOWS))
+	_check("but all of them flinch", enemies.get_children().all(func(e: Node2D) -> bool: return e._flinch > 0.0), true)
+	_check("and sparks have a limit", effects.sparks.size() <= effects.MAX_SPARKS, true)
+	await _fresh_run()
+	var enemy := _spawn(Vector2(300, 0))
+	enemy.max_health = 9999
+	enemy.current_health = 9999
+	var glows := 0
+	for i in 60:
+		glows += int(enemy.flinch(Vector2.RIGHT, true))
+		await _physics(1)
+	_check("hit without end, an enemy brightens at most 3 times a second", glows <= 3, true)
+
+func _test_falling_apart() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var effects: Node2D = main.get_node("Effects")
+		_spawn(Vector2(300, 100)).hit_by(LETHAL, Vector2.RIGHT, Color.WHITE)
+		_check("reduced motion %s: a fallen enemy leaves pieces, and light: %s" % [reduced, not reduced], [effects.pieces.size(), effects.lights.size()], [4, 0 if reduced else 1])
+		var at: Vector2 = effects.pieces[0].at
+		await _physics(5)
+		_check("reduced motion %s: the pieces move: %s" % [reduced, not reduced], effects.pieces[0].at != at, not reduced)
+		await _physics(60)
+		_check("and all of it goes away", [effects.pieces.size(), effects.lights.size(), effects.sparks.size()], [0, 0, 0])
+		for i in 60:
+			_spawn(Vector2(300, i)).hit_by(LETHAL, Vector2.RIGHT, Color.WHITE)
+		_check("many at once stay within the limits", [effects.pieces.size() <= effects.MAX_PIECES, effects.lights.size() <= effects.MAX_LIGHTS], [true, true])
+	Settings.reset()
+	# Enemies without a picture of their own, and ones that turn or are bigger, too.
+	for scene in ["riemann_sum", "fork_bomb", "firewall", "brute_force", "race_condition", "exit_condition"]:
+		await _fresh_run()
+		var effects: Node2D = main.get_node("Effects")
+		_add_enemy_scene("res://Scenes/%s.tscn" % scene, Vector2(300, 0)).hit_by(LETHAL, Vector2.RIGHT, Color.WHITE)
+		await _physics(3)
+		_check("%s falls apart" % scene, effects.pieces.size(), 4)
+	_check("light takes a straight line and then a diagonal", main.get_node("Effects").path_to(Vector2.ZERO, Vector2(100, 30)), PackedVector2Array([Vector2.ZERO, Vector2(70, 0), Vector2(100, 30)]))
+
+func _test_boss_falls() -> void:
+	for reduced in [false, true]:
+		await _fresh_run()
+		Settings.change("reduce_motion", reduced)
+		var effects: Node2D = main.get_node("Effects")
+		var boss := _add_enemy_scene("res://Scenes/worst_case.tscn", Vector2(300, 0))
+		boss.is_boss = true
+		boss.die()
+		_check("a boss falls into more pieces", effects.pieces.size(), 25)
+		_check("reduced motion %s: time slows down: %s" % [reduced, not reduced], Engine.time_scale < 0.5, not reduced)
+		await get_tree().create_timer(1.0, true, false, true).timeout
+		_check("and it's back to normal soon", is_equal_approx(Engine.time_scale, 1.0), true)
+	Settings.reset()
+	await _fresh_run()
+	var boss := _add_enemy_scene("res://Scenes/worst_case.tscn", Vector2(300, 0))
+	boss.is_boss = true
+	boss.die()
+	SceneManager.go_to_menu()
+	for i in 3:
+		await get_tree().process_frame
+	_check("leaving in the middle of it doesn't leave the game slow", is_equal_approx(Engine.time_scale, 1.0), true)
+
 # Difficulty follows the stage clock, so it's the same however strong the player arrives.
 func _test_pacing() -> void:
 	await _fresh_run()
@@ -1072,6 +1222,8 @@ func _use_options_file(path: String, text: String) -> void:
 	Settings.use_file(path)
 
 func _test_options_menu() -> void:
+	if FileAccess.file_exists(Settings._path):  # left by an earlier test
+		DirAccess.remove_absolute(Settings._path)
 	SceneManager.go_to_menu()
 	for i in 3:
 		await get_tree().process_frame

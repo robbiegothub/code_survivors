@@ -11,13 +11,14 @@ const BLAST_RADIUS := 90.0
 
 var weapon: WeaponController
 var damage := 1
+var color: Color
 
 func _physics_process(_delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if global_position.distance_to(e.global_position) <= TRIGGER_RADIUS + e.extra_reach:
 			set_physics_process(false)
 			queue_free()
-			weapon.explode(global_position, BLAST_RADIUS, damage)
+			weapon.explode(global_position, BLAST_RADIUS, damage, color)
 			return
 
 func _draw() -> void:

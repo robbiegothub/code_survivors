@@ -82,7 +82,7 @@ func _spawn_enemy() -> float:
 	var at := edge_position()
 	add_enemy(load(kind["scene"]), at)
 	if kind.get("pair", false):
-		add_enemy(load(kind["scene"]), 2.0 * _player.global_position - at)
+		add_enemy(load(kind["scene"]), 2.0 * _screen_center() - at)
 	if not _kinds_seen.has(kind["name"]):
 		_kinds_seen[kind["name"]] = true
 		new_kind_arrived.emit(kind)
@@ -121,8 +121,12 @@ func edge_position() -> Vector2:
 	var side := 1.0 if randf() < 0.5 else -1.0
 	# Longer edges get more enemies, so they come evenly from all around.
 	if randf() < half.x / (half.x + half.y):
-		return _player.global_position + Vector2(along * half.x, side * half.y)
-	return _player.global_position + Vector2(side * half.x, along * half.y)
+		return _screen_center() + Vector2(along * half.x, side * half.y)
+	return _screen_center() + Vector2(side * half.x, along * half.y)
+
+# Not quite where the player is: the camera trails behind them.
+func _screen_center() -> Vector2:
+	return _player.global_position + _player.get_node("Camera2D").offset
 
 func _half_screen() -> Vector2:
 	return get_viewport().get_visible_rect().size / 2.0

@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 signal died
+signal struck(way: Vector2, color: Color)  # an attack got through; `way` is where it was going
 
 @export var speed: float = 101.0
 @export var max_health: int = 32.5
@@ -25,6 +26,15 @@ var _sleep_time := 0.0
 var _leak_left := 0            # damage still to come from Memory Leak
 var _leak_per_tick := 0
 var _leak_timer := 0.0
+
+# How it reacts to a hit. Only drawn: it never really moves.
+const FLINCH_SECONDS := 0.13
+const GLOW_GAP := 0.35         # at most about three times a second, however often it's hit
+const JOLT := 5.0              # pixels
+var struck_way := Vector2.ZERO
+var _flinch := 0.0             # 1 when just hit, fading to 0
+var _glow := 0.0
+var _next_glow := 0.0
 
 func _ready() -> void:
 	current_health = max_health
@@ -80,6 +90,32 @@ func take_damage(amount: int) -> void:
 	if current_health <= 0:
 		die()
 
+# An attack from the player, going this way. The color is that of the block behind it.
+func hit_by(amount: int, way: Vector2, color: Color) -> void:
+	struck_way = way
+	var before := current_health
+	take_damage(amount)
+	if current_health < before:
+		struck.emit(way, color)
+
+# Returns whether it brightens too.
+func flinch(way: Vector2, may_glow: bool) -> bool:
+	struck_way = way
+	_flinch = 1.0
+	if not may_glow or _next_glow > 0.0:
+		return false
+	_glow = 1.0
+	_next_glow = GLOW_GAP
+	return true
+
+# Smaller on a boss, which gets hit all the time.
+func flinch_squash() -> Vector2:
+	var much := 0.0 if Settings.reduce_motion else _flinch / scale.x
+	return Vector2(1.0 + 0.16 * much, 1.0 - 0.15 * much)
+
+func flinch_offset() -> Vector2:
+	return Vector2.ZERO if Settings.reduce_motion else struck_way * JOLT * _flinch / scale.x
+
 # Call before adding it to the scene.
 func make_boss(health: int, size: float) -> void:
 	is_boss = true
@@ -128,6 +164,12 @@ func _process_effects(delta: float) -> void:
 		modulate = Color(0.72, 1.45, 1.1)
 	else:
 		modulate = Color.WHITE
+	_flinch = maxf(_flinch - delta / FLINCH_SECONDS, 0.0)
+	_glow = maxf(_glow - delta / FLINCH_SECONDS, 0.0)
+	_next_glow = maxf(_next_glow - delta, 0.0)
+	if _glow > 0.0:
+		var light := lerpf(1.0, 0.65 if Settings.reduce_flashing else 1.9, _glow)
+		modulate *= Color(light, light, light)
 
 # Slide by roughly `offset` pixels, slowing to a stop.
 func push_by(offset: Vector2) -> void:

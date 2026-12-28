@@ -5,6 +5,8 @@
 [ext_resource type="Script" uid="uid://b8a5a3b0ykj4l" path="res://Scripts/weapon_controller.gd" id="3_6t5aa"]
 [ext_resource type="PackedScene" uid="uid://bide8o43rf2co" path="res://Scenes/Projectile.tscn" id="4_vgqql"]
 
+[ext_resource type="Script" path="res://Scripts/follow_camera.gd" id="5_camera"]
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_4flbx"]
 size = Vector2(27, 31)
 
@@ -22,6 +24,7 @@ position = Vector2(0, 1)
 shape = SubResource("RectangleShape2D_4flbx")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1689912446]
+script = ExtResource("5_camera")
 
 [node name="WeaponController" type="Node" parent="." unique_id=1242876922]
 script = ExtResource("3_6t5aa")

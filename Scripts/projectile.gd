@@ -6,6 +6,7 @@ var damage: int = 10
 var lifetime: float = 2.0
 var pierce: int = 0          # how many extra enemies this shot passes through
 var splits: int = 0          # how many more times this shot splits in two when it hits
+var color := Color.WHITE     # of the sparks when it hits
 var homing_target: Node2D    # if set, the shot keeps turning towards it
 var _hit: Dictionary = {}    # enemies already damaged, so a piercing shot can't double-hit one
 
@@ -39,7 +40,7 @@ func _on_body_entered(body: Node) -> void:
 		if body.blocks_shot(direction):
 			queue_free()
 			return
-		body.take_damage(damage)
+		body.hit_by(damage, direction, color)
 		if splits > 0:
 			_split()
 		if pierce > 0:
@@ -54,6 +55,7 @@ func _split() -> void:
 		child.position = position
 		child.setup(direction.rotated(SPLIT_ANGLE * side), speed, maxi(damage / 2, 1))
 		child.splits = splits - 1
+		child.color = color
 		child._hit = _hit.duplicate()
 		child.scale = scale * 0.8
 		get_parent().add_child.call_deferred(child)  # physics is mid-step here

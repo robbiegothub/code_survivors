@@ -16,7 +16,7 @@ var _mark := Node2D.new()  # over the crowd
 
 func _ready() -> void:
 	super()
-	_mark.z_index = 1
+	_mark.z_index = 2
 	_mark.draw.connect(_draw_mark)
 	add_child(_mark)
 

@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://Scripts/end_screen.gd" id="11_end"]
 [ext_resource type="Script" path="res://Scripts/game_sounds.gd" id="12_sounds"]
 [ext_resource type="Script" path="res://Scripts/vector_puzzle.gd" id="12_puzzle"]
+[ext_resource type="Script" path="res://Scripts/effects.gd" id="13_effects"]
 [ext_resource type="PackedScene" uid="uid://cblkedt7x2yqn" path="res://Scenes/BlockEditor.tscn" id="9_blked"]
 
 [sub_resource type="ShaderMaterial" id="board"]
@@ -24,6 +25,7 @@ shader_parameter/light = Vector2(0, 0)
 shader_parameter/radius = 330.0
 
 [node name="MainScene" type="Node2D" unique_id=1957162124]
+y_sort_enabled = true
 script = ExtResource("1_jw32o")
 
 [node name="Background" type="Sprite2D" parent="." unique_id=1536799007]
@@ -36,13 +38,19 @@ region_rect = Rect2(0, 0, 4608, 4608)
 script = ExtResource("ground")
 
 [node name="Puzzle" type="Node2D" parent="."]
+z_index = -3
 script = ExtResource("12_puzzle")
 
 [node name="Player" parent="." unique_id=1791252745 instance=ExtResource("2_kln2b")]
 
 [node name="Hud" parent="." unique_id=2120830592 instance=ExtResource("3_kln2b")]
 
+[node name="Effects" type="Node2D" parent="."]
+z_index = -2
+script = ExtResource("13_effects")
+
 [node name="Enemies" type="Node2D" parent="." unique_id=53576570]
+y_sort_enabled = true
 
 [node name="Spawner" type="Node" parent="." unique_id=1648936060]
 script = ExtResource("4_rgh2o")
@@ -52,6 +60,7 @@ enemy_scene = ExtResource("5_pbw6q")
 script = ExtResource("10_stage")
 
 [node name="Projectiles" type="Node2D" parent="." unique_id=82138303]
+z_index = 1
 
 [node name="LevelUpScreen" parent="." unique_id=1977707822 instance=ExtResource("7_50glp")]
 visible = false

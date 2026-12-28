@@ -1,6 +1,7 @@
 extends Sprite2D
 
-# An enemy's picture: hovers, glitches, and shows when it's asleep or leaking memory.
+# An enemy's picture: hovers, glitches, flinches when it's hit, and shows when it's asleep or
+# leaking memory.
 
 const Look := preload("res://Scripts/look.gd")
 const GLITCH_SECONDS := 0.09
@@ -8,9 +9,13 @@ const GLITCH_SECONDS := 0.09
 @export var glitches: Array[Texture2D] = []  # shown for a moment every now and then
 @export var hover := 1.5                     # pixels up and down
 
+const FEET := 18.0    # it squashes down onto these
+
 var _time := randf() * TAU
 var _next_glitch := randf_range(0.2, 1.5)
 var _had_status := false
+var _flinching := false
+var _usual_scale: Vector2
 
 @onready var _normal := texture
 @onready var _enemy: Node2D = get_parent()
@@ -22,10 +27,24 @@ func _process(delta: float) -> void:
 		offset.y = 0.0 if Settings.reduce_motion else sin(_time * 3.0) * hover / Look.ART_SCALE
 		if not glitches.is_empty():
 			_glitch(delta)
+	_flinch()
 	var has_status: bool = asleep or _enemy.is_leaking()
 	if has_status or _had_status:
 		queue_redraw()
 	_had_status = has_status
+
+func _flinch() -> void:
+	var hit: bool = _enemy._flinch > 0.0
+	if hit and not _flinching:
+		_usual_scale = scale
+	if hit:
+		var squash: Vector2 = _enemy.flinch_squash()
+		scale = _usual_scale * squash
+		position = _enemy.flinch_offset() + Vector2(0, FEET * (1.0 - squash.y))
+	elif _flinching:
+		scale = _usual_scale
+		position = Vector2.ZERO
+	_flinching = hit
 
 func _glitch(delta: float) -> void:
 	_next_glitch -= delta
